@@ -5,10 +5,12 @@ on:
         branches:
             - main
             - dev
+            - feat/co-author
     push:
         branches:
             - main
             - dev
+            - feat/co-author
 
 permissions:
     contents: read
