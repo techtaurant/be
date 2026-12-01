@@ -6,7 +6,6 @@ import java.util.UUID
 
 /**
  * 조직 엔티티
- * 조직 이름은 대소문자를 구분하지 않고 서비스 전체에서 겹칠 수 없다.
  *
  * @property name 조직 이름
  * @property description 조직 소개 (nullable)

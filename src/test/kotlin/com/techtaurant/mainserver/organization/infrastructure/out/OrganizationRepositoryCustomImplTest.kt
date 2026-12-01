@@ -57,6 +57,7 @@ class OrganizationRepositoryCustomImplTest : IntegrationTest() {
         val savedOrganization = organizationRepository.save(newOrganization(name = "Techtaurant", creator = saveCreator()))
         val organization = organizationRepository.findById(savedOrganization.id!!).orElseThrow()
         val originalCreatedAt = organization.createdAt
+        val originalUpdatedAt = organization.updatedAt
         val logoAttachmentId = UUID.randomUUID()
         organization.name = "Techtaurant Engineering"
         organization.description = "바뀐 소개"
@@ -72,6 +73,7 @@ class OrganizationRepositoryCustomImplTest : IntegrationTest() {
         assertThat(updatedOrganization.description).isEqualTo("바뀐 소개")
         assertThat(updatedOrganization.logoAttachmentId).isEqualTo(logoAttachmentId)
         assertThat(updatedOrganization.createdAt).isEqualTo(originalCreatedAt)
+        assertThat(updatedOrganization.updatedAt).isAfter(originalUpdatedAt)
     }
 
     @Test
