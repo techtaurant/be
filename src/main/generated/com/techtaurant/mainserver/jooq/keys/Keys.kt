@@ -20,6 +20,7 @@ import com.techtaurant.mainserver.jooq.tables.Links
 import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
+import com.techtaurant.mainserver.jooq.tables.Organizations
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
 import com.techtaurant.mainserver.jooq.tables.PostLikeLog
 import com.techtaurant.mainserver.jooq.tables.PostReadLog
@@ -49,6 +50,7 @@ import com.techtaurant.mainserver.jooq.tables.records.LinksRecord
 import com.techtaurant.mainserver.jooq.tables.records.NotificationArgumentsRecord
 import com.techtaurant.mainserver.jooq.tables.records.NotificationRecipientsRecord
 import com.techtaurant.mainserver.jooq.tables.records.NotificationsRecord
+import com.techtaurant.mainserver.jooq.tables.records.OrganizationsRecord
 import com.techtaurant.mainserver.jooq.tables.records.PostDailyStatsRecord
 import com.techtaurant.mainserver.jooq.tables.records.PostLikeLogRecord
 import com.techtaurant.mainserver.jooq.tables.records.PostReadLogRecord
@@ -99,6 +101,7 @@ val UK_NOTIFICATION_ARGUMENTS_NOTIFICATION_ID_TARGET_TYPE_TARGET_ID: UniqueKey<N
 val NOTIFICATION_RECIPIENTS_PKEY: UniqueKey<NotificationRecipientsRecord> = Internal.createUniqueKey(NotificationRecipients.NOTIFICATION_RECIPIENTS, DSL.name("notification_recipients_pkey"), arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.ID), true)
 val UK_NOTIFICATION_RECIPIENTS_NOTIFICATION_ID_USER_ID: UniqueKey<NotificationRecipientsRecord> = Internal.createUniqueKey(NotificationRecipients.NOTIFICATION_RECIPIENTS, DSL.name("uk_notification_recipients_notification_id_user_id"), arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.NOTIFICATION_ID, NotificationRecipients.NOTIFICATION_RECIPIENTS.USER_ID), true)
 val NOTIFICATIONS_PKEY: UniqueKey<NotificationsRecord> = Internal.createUniqueKey(Notifications.NOTIFICATIONS, DSL.name("notifications_pkey"), arrayOf(Notifications.NOTIFICATIONS.ID), true)
+val ORGANIZATIONS_PKEY: UniqueKey<OrganizationsRecord> = Internal.createUniqueKey(Organizations.ORGANIZATIONS, DSL.name("organizations_pkey"), arrayOf(Organizations.ORGANIZATIONS.ID), true)
 val POST_DAILY_STATS_PKEY: UniqueKey<PostDailyStatsRecord> = Internal.createUniqueKey(PostDailyStats.POST_DAILY_STATS, DSL.name("post_daily_stats_pkey"), arrayOf(PostDailyStats.POST_DAILY_STATS.ID), true)
 val POST_DAILY_STATS_POST_ID_STAT_DATE_KEY: UniqueKey<PostDailyStatsRecord> = Internal.createUniqueKey(PostDailyStats.POST_DAILY_STATS, DSL.name("post_daily_stats_post_id_stat_date_key"), arrayOf(PostDailyStats.POST_DAILY_STATS.POST_ID, PostDailyStats.POST_DAILY_STATS.STAT_DATE), true)
 val POST_LIKE_LOG_PKEY: UniqueKey<PostLikeLogRecord> = Internal.createUniqueKey(PostLikeLog.POST_LIKE_LOG, DSL.name("post_like_log_pkey"), arrayOf(PostLikeLog.POST_LIKE_LOG.ID), true)
@@ -151,6 +154,7 @@ val LINK_VIEW_LOG__LINK_VIEW_LOG_USER_ID_FKEY: ForeignKey<LinkViewLogRecord, Use
 val NOTIFICATION_ARGUMENTS__NOTIFICATION_TARGETS_NOTIFICATION_ID_FKEY: ForeignKey<NotificationArgumentsRecord, NotificationsRecord> = Internal.createForeignKey(NotificationArguments.NOTIFICATION_ARGUMENTS, DSL.name("notification_targets_notification_id_fkey"), arrayOf(NotificationArguments.NOTIFICATION_ARGUMENTS.NOTIFICATION_ID), com.techtaurant.mainserver.jooq.keys.NOTIFICATIONS_PKEY, arrayOf(Notifications.NOTIFICATIONS.ID), true)
 val NOTIFICATION_RECIPIENTS__NOTIFICATION_RECIPIENTS_NOTIFICATION_ID_FKEY: ForeignKey<NotificationRecipientsRecord, NotificationsRecord> = Internal.createForeignKey(NotificationRecipients.NOTIFICATION_RECIPIENTS, DSL.name("notification_recipients_notification_id_fkey"), arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.NOTIFICATION_ID), com.techtaurant.mainserver.jooq.keys.NOTIFICATIONS_PKEY, arrayOf(Notifications.NOTIFICATIONS.ID), true)
 val NOTIFICATION_RECIPIENTS__NOTIFICATION_RECIPIENTS_USER_ID_FKEY: ForeignKey<NotificationRecipientsRecord, UsersRecord> = Internal.createForeignKey(NotificationRecipients.NOTIFICATION_RECIPIENTS, DSL.name("notification_recipients_user_id_fkey"), arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
+val ORGANIZATIONS__ORGANIZATIONS_CREATED_BY_FKEY: ForeignKey<OrganizationsRecord, UsersRecord> = Internal.createForeignKey(Organizations.ORGANIZATIONS, DSL.name("organizations_created_by_fkey"), arrayOf(Organizations.ORGANIZATIONS.CREATED_BY), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
 val POST_DAILY_STATS__POST_DAILY_STATS_POST_ID_FKEY: ForeignKey<PostDailyStatsRecord, PostsRecord> = Internal.createForeignKey(PostDailyStats.POST_DAILY_STATS, DSL.name("post_daily_stats_post_id_fkey"), arrayOf(PostDailyStats.POST_DAILY_STATS.POST_ID), com.techtaurant.mainserver.jooq.keys.POSTS_PKEY, arrayOf(Posts.POSTS.ID), true)
 val POST_LIKE_LOG__POST_LIKE_LOG_POST_ID_FKEY: ForeignKey<PostLikeLogRecord, PostsRecord> = Internal.createForeignKey(PostLikeLog.POST_LIKE_LOG, DSL.name("post_like_log_post_id_fkey"), arrayOf(PostLikeLog.POST_LIKE_LOG.POST_ID), com.techtaurant.mainserver.jooq.keys.POSTS_PKEY, arrayOf(Posts.POSTS.ID), true)
 val POST_LIKE_LOG__POST_LIKE_LOG_USER_ID_FKEY: ForeignKey<PostLikeLogRecord, UsersRecord> = Internal.createForeignKey(PostLikeLog.POST_LIKE_LOG, DSL.name("post_like_log_user_id_fkey"), arrayOf(PostLikeLog.POST_LIKE_LOG.USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
