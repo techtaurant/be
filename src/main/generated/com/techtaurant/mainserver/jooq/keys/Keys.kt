@@ -20,6 +20,7 @@ import com.techtaurant.mainserver.jooq.tables.Links
 import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
+import com.techtaurant.mainserver.jooq.tables.OrganizationMembers
 import com.techtaurant.mainserver.jooq.tables.Organizations
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
 import com.techtaurant.mainserver.jooq.tables.PostLikeLog
@@ -50,6 +51,7 @@ import com.techtaurant.mainserver.jooq.tables.records.LinksRecord
 import com.techtaurant.mainserver.jooq.tables.records.NotificationArgumentsRecord
 import com.techtaurant.mainserver.jooq.tables.records.NotificationRecipientsRecord
 import com.techtaurant.mainserver.jooq.tables.records.NotificationsRecord
+import com.techtaurant.mainserver.jooq.tables.records.OrganizationMembersRecord
 import com.techtaurant.mainserver.jooq.tables.records.OrganizationsRecord
 import com.techtaurant.mainserver.jooq.tables.records.PostDailyStatsRecord
 import com.techtaurant.mainserver.jooq.tables.records.PostLikeLogRecord
@@ -101,6 +103,8 @@ val UK_NOTIFICATION_ARGUMENTS_NOTIFICATION_ID_TARGET_TYPE_TARGET_ID: UniqueKey<N
 val NOTIFICATION_RECIPIENTS_PKEY: UniqueKey<NotificationRecipientsRecord> = Internal.createUniqueKey(NotificationRecipients.NOTIFICATION_RECIPIENTS, DSL.name("notification_recipients_pkey"), arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.ID), true)
 val UK_NOTIFICATION_RECIPIENTS_NOTIFICATION_ID_USER_ID: UniqueKey<NotificationRecipientsRecord> = Internal.createUniqueKey(NotificationRecipients.NOTIFICATION_RECIPIENTS, DSL.name("uk_notification_recipients_notification_id_user_id"), arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.NOTIFICATION_ID, NotificationRecipients.NOTIFICATION_RECIPIENTS.USER_ID), true)
 val NOTIFICATIONS_PKEY: UniqueKey<NotificationsRecord> = Internal.createUniqueKey(Notifications.NOTIFICATIONS, DSL.name("notifications_pkey"), arrayOf(Notifications.NOTIFICATIONS.ID), true)
+val ORGANIZATION_MEMBERS_PKEY: UniqueKey<OrganizationMembersRecord> = Internal.createUniqueKey(OrganizationMembers.ORGANIZATION_MEMBERS, DSL.name("organization_members_pkey"), arrayOf(OrganizationMembers.ORGANIZATION_MEMBERS.ID), true)
+val UK_ORGANIZATION_MEMBERS_ORGANIZATION_ID_USER_ID: UniqueKey<OrganizationMembersRecord> = Internal.createUniqueKey(OrganizationMembers.ORGANIZATION_MEMBERS, DSL.name("uk_organization_members_organization_id_user_id"), arrayOf(OrganizationMembers.ORGANIZATION_MEMBERS.ORGANIZATION_ID, OrganizationMembers.ORGANIZATION_MEMBERS.USER_ID), true)
 val ORGANIZATIONS_PKEY: UniqueKey<OrganizationsRecord> = Internal.createUniqueKey(Organizations.ORGANIZATIONS, DSL.name("organizations_pkey"), arrayOf(Organizations.ORGANIZATIONS.ID), true)
 val POST_DAILY_STATS_PKEY: UniqueKey<PostDailyStatsRecord> = Internal.createUniqueKey(PostDailyStats.POST_DAILY_STATS, DSL.name("post_daily_stats_pkey"), arrayOf(PostDailyStats.POST_DAILY_STATS.ID), true)
 val POST_DAILY_STATS_POST_ID_STAT_DATE_KEY: UniqueKey<PostDailyStatsRecord> = Internal.createUniqueKey(PostDailyStats.POST_DAILY_STATS, DSL.name("post_daily_stats_post_id_stat_date_key"), arrayOf(PostDailyStats.POST_DAILY_STATS.POST_ID, PostDailyStats.POST_DAILY_STATS.STAT_DATE), true)
