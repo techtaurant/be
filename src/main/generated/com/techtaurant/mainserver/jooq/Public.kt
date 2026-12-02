@@ -20,6 +20,7 @@ import com.techtaurant.mainserver.jooq.tables.Links
 import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
+import com.techtaurant.mainserver.jooq.tables.Organizations
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
 import com.techtaurant.mainserver.jooq.tables.PostLikeLog
 import com.techtaurant.mainserver.jooq.tables.PostReadLog
@@ -135,6 +136,11 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
     val NOTIFICATIONS: Notifications get() = Notifications.NOTIFICATIONS
 
     /**
+     * 조직
+     */
+    val ORGANIZATIONS: Organizations get() = Organizations.ORGANIZATIONS
+
+    /**
      * The table <code>public.post_daily_stats</code>.
      */
     val POST_DAILY_STATS: PostDailyStats get() = PostDailyStats.POST_DAILY_STATS
@@ -218,6 +224,7 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
         NotificationArguments.NOTIFICATION_ARGUMENTS,
         NotificationRecipients.NOTIFICATION_RECIPIENTS,
         Notifications.NOTIFICATIONS,
+        Organizations.ORGANIZATIONS,
         PostDailyStats.POST_DAILY_STATS,
         PostLikeLog.POST_LIKE_LOG,
         PostReadLog.POST_READ_LOG,
