@@ -6,14 +6,12 @@ package com.techtaurant.mainserver.jooq.tables
 
 import com.techtaurant.mainserver.jooq.Public
 import com.techtaurant.mainserver.jooq.keys.ORGANIZATIONS_PKEY
-import com.techtaurant.mainserver.jooq.keys.ORGANIZATIONS__ORGANIZATIONS_CREATED_BY_FKEY
 import com.techtaurant.mainserver.jooq.tables.records.OrganizationsRecord
 
 import java.time.OffsetDateTime
 import java.util.UUID
 
 import kotlin.collections.Collection
-import kotlin.collections.List
 
 import org.jooq.Condition
 import org.jooq.Field
@@ -95,11 +93,6 @@ open class Organizations(
     val LOGO_ATTACHMENT_ID: TableField<OrganizationsRecord, UUID?> = createField(DSL.name("logo_attachment_id"), SQLDataType.UUID, this, "로고 첨부파일 식별자")
 
     /**
-     * The column <code>public.organizations.created_by</code>. 조직을 만든 사용자 식별자
-     */
-    val CREATED_BY: TableField<OrganizationsRecord, UUID?> = createField(DSL.name("created_by"), SQLDataType.UUID.nullable(false), this, "조직을 만든 사용자 식별자")
-
-    /**
      * The column <code>public.organizations.created_at_utc</code>.
      */
     val CREATED_AT_UTC: TableField<OrganizationsRecord, OffsetDateTime?> = createField(DSL.name("created_at_utc"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false), this, "")
@@ -129,7 +122,6 @@ open class Organizations(
     constructor(): this(DSL.name("organizations"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
     override fun getPrimaryKey(): UniqueKey<OrganizationsRecord> = ORGANIZATIONS_PKEY
-    override fun getReferences(): List<ForeignKey<OrganizationsRecord, *>> = listOf(ORGANIZATIONS__ORGANIZATIONS_CREATED_BY_FKEY)
     override fun `as`(alias: String): Organizations = Organizations(DSL.name(alias), this)
     override fun `as`(alias: Name): Organizations = Organizations(alias, this)
     override fun `as`(alias: Table<*>): Organizations = Organizations(alias.qualifiedName, this)

@@ -4,9 +4,6 @@ import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.jooq.tables.Organizations.Companion.ORGANIZATIONS
 import com.techtaurant.mainserver.jooq.tables.records.OrganizationsRecord
 import com.techtaurant.mainserver.organization.entity.Organization
-import com.techtaurant.mainserver.security.enums.OAuthProvider
-import com.techtaurant.mainserver.user.entity.User
-import com.techtaurant.mainserver.user.enums.UserRole
 import org.jooq.DSLContext
 import org.springframework.stereotype.Repository
 import java.time.Instant
@@ -27,7 +24,6 @@ class OrganizationRepositoryCustomImpl(
                 .set(ORGANIZATIONS.NAME, organization.name)
                 .set(ORGANIZATIONS.DESCRIPTION, organization.description)
                 .set(ORGANIZATIONS.LOGO_ATTACHMENT_ID, organization.logoAttachmentId)
-                .set(ORGANIZATIONS.CREATED_BY, requireNotNull(organization.creator.id))
                 .set(ORGANIZATIONS.CREATED_AT_UTC, organization.createdAt.atOffset(ZoneOffset.UTC))
                 .set(ORGANIZATIONS.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC))
                 .onConflict(ORGANIZATIONS.ID)
@@ -51,20 +47,9 @@ class OrganizationRepositoryCustomImpl(
             name = requireNotNull(name),
             description = description,
             logoAttachmentId = logoAttachmentId,
-            creator = userReference(requireNotNull(createdBy)),
         ).apply {
             id = requireNotNull(this@toOrganization.id)
             createdAt = requireNotNull(createdAtUtc).toInstant()
             updatedAt = requireNotNull(updatedAtUtc).toInstant()
         }
-
-    private fun userReference(userId: UUID): User =
-        User(
-            name = "",
-            email = "",
-            provider = OAuthProvider.GOOGLE,
-            identifier = "",
-            role = UserRole.USER,
-            profileImageUrl = "",
-        ).apply { id = userId }
 }

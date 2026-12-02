@@ -35,17 +35,13 @@ open class OrganizationsRecord() : UpdatableRecordImpl<OrganizationsRecord>(Orga
         set(value): Unit = set(3, value)
         get(): UUID? = get(3) as UUID?
 
-    open var createdBy: UUID?
-        set(value): Unit = set(4, value)
-        get(): UUID? = get(4) as UUID?
-
     open var createdAtUtc: OffsetDateTime?
-        set(value): Unit = set(5, value)
-        get(): OffsetDateTime? = get(5) as OffsetDateTime?
+        set(value): Unit = set(4, value)
+        get(): OffsetDateTime? = get(4) as OffsetDateTime?
 
     open var updatedAtUtc: OffsetDateTime?
-        set(value): Unit = set(6, value)
-        get(): OffsetDateTime? = get(6) as OffsetDateTime?
+        set(value): Unit = set(5, value)
+        get(): OffsetDateTime? = get(5) as OffsetDateTime?
 
     // -------------------------------------------------------------------------
     // Primary key information
@@ -56,12 +52,11 @@ open class OrganizationsRecord() : UpdatableRecordImpl<OrganizationsRecord>(Orga
     /**
      * Create a detached, initialised OrganizationsRecord
      */
-    constructor(id: UUID? = null, name: String? = null, description: String? = null, logoAttachmentId: UUID? = null, createdBy: UUID? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
+    constructor(id: UUID? = null, name: String? = null, description: String? = null, logoAttachmentId: UUID? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
         this.id = id
         this.name = name
         this.description = description
         this.logoAttachmentId = logoAttachmentId
-        this.createdBy = createdBy
         this.createdAtUtc = createdAtUtc
         this.updatedAtUtc = updatedAtUtc
         resetChangedOnNotNull()
