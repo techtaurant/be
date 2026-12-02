@@ -65,13 +65,14 @@ class OrganizationRepositoryCustomImplTest : IntegrationTest() {
         organization.createdAt = Instant.EPOCH
 
         // When
-        organizationRepository.save(organization)
+        val resavedOrganization = organizationRepository.save(organization)
 
         // Then
         val updatedOrganization = organizationRepository.findById(organization.id!!).orElseThrow()
         assertThat(updatedOrganization.name).isEqualTo("Techtaurant Engineering")
         assertThat(updatedOrganization.description).isEqualTo("바뀐 소개")
         assertThat(updatedOrganization.logoAttachmentId).isEqualTo(logoAttachmentId)
+        assertThat(resavedOrganization.createdAt).isEqualTo(originalCreatedAt)
         assertThat(updatedOrganization.createdAt).isEqualTo(originalCreatedAt)
         assertThat(updatedOrganization.updatedAt).isAfter(originalUpdatedAt)
     }
