@@ -1,0 +1,51 @@
+package com.techtaurant.mainserver.organization.infrastructure.`in`
+
+import com.techtaurant.mainserver.common.dto.ApiResponse
+import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
+import com.techtaurant.mainserver.organization.dto.CreateOrganizationRequest
+import com.techtaurant.mainserver.organization.dto.CreateOrganizationResponse
+import com.techtaurant.mainserver.organization.dto.UpdateOrganizationRequest
+import com.techtaurant.mainserver.organization.enums.OrganizationStatus
+import com.techtaurant.mainserver.user.enums.UserStatus
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.validation.Valid
+import java.util.UUID
+import io.swagger.v3.oas.annotations.responses.ApiResponse as SwaggerApiResponse
+
+@Tag(name = "조직", description = "조직 API")
+interface OrganizationControllerDocs {
+    @Operation(
+        summary = "조직 생성",
+        description = "조직을 만들고 만든 사람을 그 조직의 관리자(ADMIN)로 등록합니다. 조직 이름은 대소문자를 구분하지 않고 겹칠 수 없습니다",
+    )
+    @SwaggerApiResponse(responseCode = "201", description = "생성 성공")
+    @ApiErrorResponses(
+        organizations = [OrganizationStatus.ORGANIZATION_NAME_ALREADY_EXISTS],
+        users = [UserStatus.USER_NOT_FOUND],
+        includeAuthenticationErrors = true,
+        includeValidationError = true,
+    )
+    fun createOrganization(
+        @Parameter(hidden = true) userId: UUID,
+        @Valid request: CreateOrganizationRequest,
+    ): ApiResponse<CreateOrganizationResponse>
+
+    @Operation(summary = "조직 정보 수정", description = "조직 관리자가 조직 이름과 소개를 수정합니다. 요청에 없는 항목은 바꾸지 않습니다")
+    @SwaggerApiResponse(responseCode = "200", description = "수정 성공")
+    @ApiErrorResponses(
+        organizations = [
+            OrganizationStatus.ORGANIZATION_NOT_FOUND,
+            OrganizationStatus.ORGANIZATION_ADMIN_REQUIRED,
+            OrganizationStatus.ORGANIZATION_NAME_ALREADY_EXISTS,
+        ],
+        includeAuthenticationErrors = true,
+        includeValidationError = true,
+    )
+    fun updateOrganization(
+        @Parameter(hidden = true) userId: UUID,
+        @Parameter(description = "조직 ID") organizationId: UUID,
+        @Valid request: UpdateOrganizationRequest,
+    ): ApiResponse<Unit>
+}
