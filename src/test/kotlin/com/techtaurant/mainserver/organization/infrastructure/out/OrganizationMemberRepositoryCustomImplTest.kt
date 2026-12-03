@@ -133,6 +133,33 @@ class OrganizationMemberRepositoryCustomImplTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("멤버 수는 역할과 상관없이 그 조직의 멤버만 센다")
+    fun memberCountIncludesAllRolesOfTheOrganizationOnly() {
+        // Given
+        val organization = saveOrganization("Techtaurant")
+        val otherOrganization = saveOrganization("Other")
+        organizationMemberRepository.save(newMember(organization = organization, user = saveUser(), role = OrganizationRole.ADMIN))
+        organizationMemberRepository.save(newMember(organization = organization, user = saveUser(), role = OrganizationRole.MEMBER))
+        organizationMemberRepository.save(newMember(organization = otherOrganization, user = saveUser(), role = OrganizationRole.MEMBER))
+
+        // When
+        val memberCount = organizationMemberRepository.countByOrganizationId(organization.id!!)
+
+        // Then
+        assertThat(memberCount).isEqualTo(2)
+    }
+
+    @Test
+    @DisplayName("멤버가 없는 조직의 멤버 수는 0이다")
+    fun memberCountIsZeroWhenOrganizationHasNoMembers() {
+        // When
+        val memberCount = organizationMemberRepository.countByOrganizationId(UUID.randomUUID())
+
+        // Then
+        assertThat(memberCount).isZero()
+    }
+
+    @Test
     @DisplayName("저장한 멤버를 다시 저장하면 역할만 바뀌고 반환값과 조회값의 가입 시각이 같다")
     fun savingExistingMemberChangesRoleAndKeepsJoinedAt() {
         // Given
