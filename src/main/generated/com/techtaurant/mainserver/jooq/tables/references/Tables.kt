@@ -20,6 +20,7 @@ import com.techtaurant.mainserver.jooq.tables.Links
 import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
+import com.techtaurant.mainserver.jooq.tables.OrganizationMembers
 import com.techtaurant.mainserver.jooq.tables.Organizations
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
 import com.techtaurant.mainserver.jooq.tables.PostLikeLog
@@ -116,6 +117,11 @@ val NOTIFICATION_RECIPIENTS: NotificationRecipients = NotificationRecipients.NOT
  * The table <code>public.notifications</code>.
  */
 val NOTIFICATIONS: Notifications = Notifications.NOTIFICATIONS
+
+/**
+ * 조직 멤버
+ */
+val ORGANIZATION_MEMBERS: OrganizationMembers = OrganizationMembers.ORGANIZATION_MEMBERS
 
 /**
  * 조직
