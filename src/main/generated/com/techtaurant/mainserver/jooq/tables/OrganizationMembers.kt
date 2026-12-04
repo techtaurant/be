@@ -6,6 +6,8 @@ package com.techtaurant.mainserver.jooq.tables
 
 import com.techtaurant.mainserver.jooq.Public
 import com.techtaurant.mainserver.jooq.keys.ORGANIZATION_MEMBERS_PKEY
+import com.techtaurant.mainserver.jooq.keys.ORGANIZATION_MEMBERS__ORGANIZATION_MEMBERS_ORGANIZATION_ID_FKEY
+import com.techtaurant.mainserver.jooq.keys.ORGANIZATION_MEMBERS__ORGANIZATION_MEMBERS_USER_ID_FKEY
 import com.techtaurant.mainserver.jooq.keys.UK_ORGANIZATION_MEMBERS_ORGANIZATION_ID_USER_ID
 import com.techtaurant.mainserver.jooq.tables.records.OrganizationMembersRecord
 
@@ -130,6 +132,7 @@ open class OrganizationMembers(
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
     override fun getPrimaryKey(): UniqueKey<OrganizationMembersRecord> = ORGANIZATION_MEMBERS_PKEY
     override fun getUniqueKeys(): List<UniqueKey<OrganizationMembersRecord>> = listOf(UK_ORGANIZATION_MEMBERS_ORGANIZATION_ID_USER_ID)
+    override fun getReferences(): List<ForeignKey<OrganizationMembersRecord, *>> = listOf(ORGANIZATION_MEMBERS__ORGANIZATION_MEMBERS_ORGANIZATION_ID_FKEY, ORGANIZATION_MEMBERS__ORGANIZATION_MEMBERS_USER_ID_FKEY)
     override fun getChecks(): List<Check<OrganizationMembersRecord>> = listOf(
         Internal.createCheck(this, DSL.name("chk_organization_members_role"), "(((role)::text = ANY ((ARRAY['ADMIN'::character varying, 'MEMBER'::character varying])::text[])))", true)
     )
