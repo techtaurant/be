@@ -15,6 +15,8 @@ interface OrganizationMemberRepository : Repository<OrganizationMember, UUID> {
 
     fun findAllByOrganizationId(organizationId: UUID): List<OrganizationMember>
 
+    fun countByOrganizationId(organizationId: UUID): Long
+
     fun countByOrganizationIdAndRole(
         organizationId: UUID,
         role: OrganizationRole,

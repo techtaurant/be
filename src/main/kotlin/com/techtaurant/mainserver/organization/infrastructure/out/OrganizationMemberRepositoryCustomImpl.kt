@@ -57,6 +57,9 @@ class OrganizationMemberRepositoryCustomImpl(
             .fetch()
             .map { it.toOrganizationMember() }
 
+    override fun countByOrganizationId(organizationId: UUID): Long =
+        dsl.fetchCount(ORGANIZATION_MEMBERS, ORGANIZATION_MEMBERS.ORGANIZATION_ID.eq(organizationId)).toLong()
+
     override fun countByOrganizationIdAndRole(
         organizationId: UUID,
         role: OrganizationRole,
