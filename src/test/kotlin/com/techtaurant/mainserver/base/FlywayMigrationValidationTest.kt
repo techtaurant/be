@@ -123,6 +123,48 @@ class FlywayMigrationValidationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("상태·유형 컬럼은 VARCHAR가 아니라 PostgreSQL 네이티브 ENUM 타입으로 생성되고 게시물 상태 기본값은 유지된다")
+    fun statusAndTypeColumnsUseNativeEnumTypes() {
+        val enumTypeNamesByColumn =
+            jdbcTemplate.query(
+                """
+                SELECT table_name, column_name, udt_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND (table_name, column_name) IN (
+                      ('users', 'role'),
+                      ('users', 'provider'),
+                      ('posts', 'status'),
+                      ('link_crawl_runs', 'trigger_type'),
+                      ('link_crawl_runs', 'status')
+                  )
+                """.trimIndent(),
+                { rs, _ -> "${rs.getString("table_name")}.${rs.getString("column_name")}" to rs.getString("udt_name") },
+            ).toMap()
+        val postStatusDefault =
+            jdbcTemplate.queryForObject(
+                """
+                SELECT column_default
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'posts' AND column_name = 'status'
+                """.trimIndent(),
+                String::class.java,
+            )
+
+        assertThat(enumTypeNamesByColumn)
+            .containsExactlyInAnyOrderEntriesOf(
+                mapOf(
+                    "users.role" to "user_role",
+                    "users.provider" to "user_provider",
+                    "posts.status" to "post_status",
+                    "link_crawl_runs.trigger_type" to "link_crawl_run_trigger_type",
+                    "link_crawl_runs.status" to "link_crawl_run_status",
+                ),
+            )
+        assertThat(postStatusDefault).isEqualTo("'PUBLISHED'::post_status")
+    }
+
+    @Test
     @DisplayName("절대 시각 sync trigger는 old TIMESTAMP와 new TIMESTAMPTZ 컬럼을 양방향 동기화한다")
     fun temporalSyncTriggersKeepOldAndUtcColumnsAligned() {
         val oldWriterTagId = UUID.randomUUID()

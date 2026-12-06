@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.common.exception.ApiException
+import com.techtaurant.mainserver.common.jooq.postgresEnumValue
 import com.techtaurant.mainserver.jooq.tables.Categories.Companion.CATEGORIES
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats.Companion.POST_DAILY_STATS
 import com.techtaurant.mainserver.jooq.tables.PostTags.Companion.POST_TAGS
@@ -62,7 +63,7 @@ class PostRepositoryCustomImpl(
                 .set(POSTS.AUTHOR_ID, requireNotNull(post.author.id))
                 .set(POSTS.CATEGORY_ID, post.category?.id)
                 .set(POSTS.THUMBNAIL_IMAGE, post.thumbnailImage)
-                .set(POSTS.STATUS, post.status.name)
+                .set(POSTS.STATUS, postgresEnumValue("post_status", post.status))
                 .set(POSTS.CREATED_AT_UTC, post.createdAt.atOffset(ZoneOffset.UTC))
                 .set(POSTS.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC))
                 .where(POSTS.ID.eq(postId))
@@ -79,7 +80,7 @@ class PostRepositoryCustomImpl(
                 .set(POSTS.LIKE_COUNT, post.likeCount)
                 .set(POSTS.COMMENT_COUNT, post.commentCount)
                 .set(POSTS.THUMBNAIL_IMAGE, post.thumbnailImage)
-                .set(POSTS.STATUS, post.status.name)
+                .set(POSTS.STATUS, postgresEnumValue("post_status", post.status))
                 .set(POSTS.CREATED_AT_UTC, post.createdAt.atOffset(ZoneOffset.UTC))
                 .set(POSTS.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC))
                 .execute()
@@ -278,7 +279,11 @@ class PostRepositoryCustomImpl(
         return fetchPostsInOrder(
             dsl.select(POSTS.ID)
                 .from(POSTS)
-                .where(POSTS.AUTHOR_ID.eq(authorId).and(POSTS.STATUS.eq(PostStatusEnum.DRAFT.name)).and(afterCursor))
+                .where(
+                    POSTS.AUTHOR_ID.eq(authorId)
+                        .and(POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.DRAFT)))
+                        .and(afterCursor),
+                )
                 .orderBy(POSTS.UPDATED_AT_UTC.desc(), POSTS.ID.desc())
                 .limit(limit)
                 .fetch(POSTS.ID),
@@ -292,7 +297,7 @@ class PostRepositoryCustomImpl(
         fetchPostsInOrder(
             dsl.select(POSTS.ID)
                 .from(POSTS)
-                .where(POSTS.AUTHOR_ID.eq(authorId).and(POSTS.STATUS.eq(PostStatusEnum.DRAFT.name)))
+                .where(POSTS.AUTHOR_ID.eq(authorId).and(POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.DRAFT))))
                 .orderBy(POSTS.UPDATED_AT_UTC.desc(), POSTS.ID.desc())
                 .limit(limit)
                 .fetch(POSTS.ID),
@@ -318,14 +323,14 @@ class PostRepositoryCustomImpl(
     ): List<PostForSitemap> =
         dsl.select(POSTS.ID, POSTS.UPDATED_AT_UTC)
             .from(POSTS)
-            .where(POSTS.STATUS.eq(PostStatusEnum.PUBLISHED.name))
+            .where(POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PUBLISHED)))
             .and(afterId?.let { POSTS.ID.gt(it) } ?: DSL.noCondition())
             .orderBy(POSTS.ID)
             .limit(limit)
             .fetch { PostForSitemap(requireNotNull(it.value1()), requireNotNull(it.value2()).toInstant()) }
 
     override fun findPublishedPostsByIdIn(postIds: List<UUID>): List<Post> =
-        fetchPosts(fetchPostIds(POSTS.ID.`in`(postIds).and(POSTS.STATUS.eq(PostStatusEnum.PUBLISHED.name))))
+        fetchPosts(fetchPostIds(POSTS.ID.`in`(postIds).and(POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PUBLISHED)))))
 
     override fun findStaleDrafts(
         before: Instant,
@@ -333,7 +338,7 @@ class PostRepositoryCustomImpl(
         authorId: UUID?,
     ): List<Post> {
         val conditions = mutableListOf<Condition>()
-        conditions += POSTS.STATUS.eq(PostStatusEnum.DRAFT.name)
+        conditions += POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.DRAFT))
         conditions += POSTS.UPDATED_AT_UTC.lt(before.atOffset(ZoneOffset.UTC))
         authorId?.let { conditions += POSTS.AUTHOR_ID.eq(it) }
 
@@ -442,12 +447,12 @@ class PostRepositoryCustomImpl(
         visibleToUserId: UUID?,
     ): Condition =
         if (visibleToUserId != null) {
-            POSTS.STATUS.eq(PostStatusEnum.PUBLISHED.name)
-                .or(POSTS.AUTHOR_ID.eq(visibleToUserId).and(POSTS.STATUS.eq(PostStatusEnum.PRIVATE.name)))
+            POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PUBLISHED))
+                .or(POSTS.AUTHOR_ID.eq(visibleToUserId).and(POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PRIVATE))))
         } else if (statuses != null) {
-            POSTS.STATUS.`in`(statuses.map(PostStatusEnum::name))
+            POSTS.STATUS.`in`(statuses.map { status -> postgresEnumValue("post_status", status) })
         } else {
-            POSTS.STATUS.eq(PostStatusEnum.PUBLISHED.name)
+            POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PUBLISHED))
         }
 
     /**

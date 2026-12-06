@@ -88,12 +88,12 @@ open class LinkCrawlRuns(
     /**
      * The column <code>public.link_crawl_runs.trigger_type</code>.
      */
-    val TRIGGER_TYPE: TableField<LinkCrawlRunsRecord, String?> = createField(DSL.name("trigger_type"), SQLDataType.VARCHAR(20).nullable(false), this, "")
+    val TRIGGER_TYPE: TableField<LinkCrawlRunsRecord, String?> = createField(DSL.name("trigger_type"), SQLDataType.VARCHAR.nullable(false), this, "")
 
     /**
      * The column <code>public.link_crawl_runs.status</code>.
      */
-    val STATUS: TableField<LinkCrawlRunsRecord, String?> = createField(DSL.name("status"), SQLDataType.VARCHAR(20).nullable(false), this, "")
+    val STATUS: TableField<LinkCrawlRunsRecord, String?> = createField(DSL.name("status"), SQLDataType.VARCHAR.nullable(false), this, "")
 
     /**
      * The column <code>public.link_crawl_runs.collected_count</code>.

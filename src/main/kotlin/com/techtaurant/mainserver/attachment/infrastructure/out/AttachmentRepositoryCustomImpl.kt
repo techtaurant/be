@@ -4,6 +4,7 @@ import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.attachment.entity.Attachment
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
+import com.techtaurant.mainserver.common.jooq.postgresEnumValue
 import com.techtaurant.mainserver.jooq.tables.Attachments.Companion.ATTACHMENTS
 import com.techtaurant.mainserver.jooq.tables.records.AttachmentsRecord
 import org.jooq.Condition
@@ -25,9 +26,9 @@ class AttachmentRepositoryCustomImpl(
         dsl.insertInto(ATTACHMENTS)
             .set(ATTACHMENTS.ID, id)
             .set(ATTACHMENTS.REFERENCE_ID, attachment.referenceId)
-            .set(ATTACHMENTS.REFERENCE_TYPE, enumValue("attachment_reference_type", attachment.referenceType.name))
+            .set(ATTACHMENTS.REFERENCE_TYPE, postgresEnumValue("attachment_reference_type", attachment.referenceType))
             .set(ATTACHMENTS.OBJECT_KEY, attachment.objectKey)
-            .set(ATTACHMENTS.STATUS, enumValue("attachment_status", attachment.status.name))
+            .set(ATTACHMENTS.STATUS, postgresEnumValue("attachment_status", attachment.status))
             .set(ATTACHMENTS.ORIGINAL_FILE_NAME, attachment.originalFileName)
             .set(ATTACHMENTS.CONTENT_TYPE, attachment.contentType)
             .set(ATTACHMENTS.FILE_SIZE, attachment.fileSize)
@@ -36,8 +37,8 @@ class AttachmentRepositoryCustomImpl(
             .onConflict(ATTACHMENTS.ID)
             .doUpdate()
             .set(ATTACHMENTS.REFERENCE_ID, attachment.referenceId)
-            .set(ATTACHMENTS.REFERENCE_TYPE, enumValue("attachment_reference_type", attachment.referenceType.name))
-            .set(ATTACHMENTS.STATUS, enumValue("attachment_status", attachment.status.name))
+            .set(ATTACHMENTS.REFERENCE_TYPE, postgresEnumValue("attachment_reference_type", attachment.referenceType))
+            .set(ATTACHMENTS.STATUS, postgresEnumValue("attachment_status", attachment.status))
             .set(ATTACHMENTS.OBJECT_KEY, attachment.objectKey)
             .set(ATTACHMENTS.ORIGINAL_FILE_NAME, attachment.originalFileName)
             .set(ATTACHMENTS.CONTENT_TYPE, attachment.contentType)
@@ -108,7 +109,7 @@ class AttachmentRepositoryCustomImpl(
         dsl.selectFrom(ATTACHMENTS)
             .where(
                 // 컬럼을 캐스팅하면 idx_attachments_unclaimed_status_created_at의 선두 컬럼과 형태가 달라져 인덱스가 선택되지 않는다.
-                ATTACHMENTS.STATUS.eq(enumValue("attachment_status", status.name))
+                ATTACHMENTS.STATUS.eq(postgresEnumValue("attachment_status", status))
                     .and(ATTACHMENTS.REFERENCE_ID.isNull)
                     .and(ATTACHMENTS.CREATED_AT_UTC.lt(createdAtBefore.atOffset(ZoneOffset.UTC))),
             )
@@ -162,11 +163,6 @@ class AttachmentRepositoryCustomImpl(
         referenceId: UUID,
         referenceType: AttachmentReferenceType,
     ): Condition = ATTACHMENTS.REFERENCE_ID.eq(referenceId).and(ATTACHMENTS.REFERENCE_TYPE.cast(String::class.java).eq(referenceType.name))
-
-    private fun enumValue(
-        type: String,
-        value: String,
-    ) = DSL.field("cast({0} as $type)", String::class.java, DSL.value(value))
 
     private fun fetchAttachments(condition: Condition): List<Attachment> =
         dsl.selectFrom(ATTACHMENTS).where(condition).fetch().map { record -> record.toAttachment() }

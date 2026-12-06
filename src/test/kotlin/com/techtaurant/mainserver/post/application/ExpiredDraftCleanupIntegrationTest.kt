@@ -260,7 +260,7 @@ class ExpiredDraftCleanupIntegrationTest : IntegrationTest() {
 
     private fun countDrafts(): Int =
         jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM posts WHERE status = ?",
+            "SELECT COUNT(*) FROM posts WHERE status = CAST(? AS post_status)",
             Int::class.java,
             PostStatusEnum.DRAFT.name,
         )!!
