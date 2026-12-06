@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.link.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
+import com.techtaurant.mainserver.common.jooq.postgresEnumValue
 import com.techtaurant.mainserver.jooq.tables.LinkCrawlRuns.Companion.LINK_CRAWL_RUNS
 import com.techtaurant.mainserver.jooq.tables.records.LinkCrawlRunsRecord
 import com.techtaurant.mainserver.link.entity.LinkCrawlBatch
@@ -27,7 +28,8 @@ class LinkCrawlRunRepositoryCustomImpl(
         val now = Instant.now().atOffset(ZoneOffset.UTC)
         dsl.insertInto(LINK_CRAWL_RUNS)
             .set(LINK_CRAWL_RUNS.ID, id).set(LINK_CRAWL_RUNS.BATCH_ID, requireNotNull(run.batch.id))
-            .set(LINK_CRAWL_RUNS.TRIGGER_TYPE, run.triggerType.name).set(LINK_CRAWL_RUNS.STATUS, run.status.name)
+            .set(LINK_CRAWL_RUNS.TRIGGER_TYPE, postgresEnumValue("link_crawl_run_trigger_type", run.triggerType))
+            .set(LINK_CRAWL_RUNS.STATUS, postgresEnumValue("link_crawl_run_status", run.status))
             .set(LINK_CRAWL_RUNS.COLLECTED_COUNT, run.collectedCount).set(LINK_CRAWL_RUNS.NEW_LINK_COUNT, run.newLinkCount)
             .set(LINK_CRAWL_RUNS.EXISTING_LINK_COUNT, run.existingLinkCount).set(LINK_CRAWL_RUNS.SKIPPED_COUNT, run.skippedCount)
             .set(LINK_CRAWL_RUNS.FAILED_JOB_COUNT, run.failedJobCount).set(LINK_CRAWL_RUNS.ERROR_STATUS_CODE, run.errorStatusCode)
@@ -38,7 +40,8 @@ class LinkCrawlRunRepositoryCustomImpl(
             .set(LINK_CRAWL_RUNS.FINISHED_AT_UTC, run.finishedAt.atOffset(ZoneOffset.UTC))
             .set(LINK_CRAWL_RUNS.CREATED_AT_UTC, run.createdAt.atOffset(ZoneOffset.UTC)).set(LINK_CRAWL_RUNS.UPDATED_AT_UTC, now)
             .onConflict(LINK_CRAWL_RUNS.ID).doUpdate()
-            .set(LINK_CRAWL_RUNS.STATUS, run.status.name).set(LINK_CRAWL_RUNS.COLLECTED_COUNT, run.collectedCount)
+            .set(LINK_CRAWL_RUNS.STATUS, postgresEnumValue("link_crawl_run_status", run.status))
+            .set(LINK_CRAWL_RUNS.COLLECTED_COUNT, run.collectedCount)
             .set(LINK_CRAWL_RUNS.NEW_LINK_COUNT, run.newLinkCount).set(LINK_CRAWL_RUNS.EXISTING_LINK_COUNT, run.existingLinkCount)
             .set(LINK_CRAWL_RUNS.SKIPPED_COUNT, run.skippedCount).set(LINK_CRAWL_RUNS.FAILED_JOB_COUNT, run.failedJobCount)
             .set(LINK_CRAWL_RUNS.ERROR_STATUS_CODE, run.errorStatusCode).set(LINK_CRAWL_RUNS.ERROR_MESSAGE, run.errorMessage)
@@ -87,7 +90,7 @@ class LinkCrawlRunRepositoryCustomImpl(
      */
     override fun markCarriedOver(runId: UUID) {
         dsl.update(LINK_CRAWL_RUNS)
-            .set(LINK_CRAWL_RUNS.STATUS, LinkCrawlRunStatus.CARRIED_OVER.name)
+            .set(LINK_CRAWL_RUNS.STATUS, postgresEnumValue("link_crawl_run_status", LinkCrawlRunStatus.CARRIED_OVER))
             .set(LINK_CRAWL_RUNS.UPDATED_AT_UTC, Instant.now().atOffset(ZoneOffset.UTC))
             .where(LINK_CRAWL_RUNS.ID.eq(runId))
             .execute()

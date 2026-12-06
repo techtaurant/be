@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.user.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
+import com.techtaurant.mainserver.common.jooq.postgresEnumValue
 import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
 import com.techtaurant.mainserver.jooq.tables.records.UsersRecord
 import com.techtaurant.mainserver.security.enums.OAuthProvider
@@ -49,9 +50,9 @@ class UserRepositoryCustomImpl(
                 .set(USERS.ID, userId)
                 .set(USERS.NAME, user.name)
                 .set(USERS.EMAIL, user.email)
-                .set(USERS.PROVIDER, user.provider.name)
+                .set(USERS.PROVIDER, postgresEnumValue("user_provider", user.provider))
                 .set(USERS.IDENTIFIER, user.identifier)
-                .set(USERS.ROLE, user.role.name)
+                .set(USERS.ROLE, postgresEnumValue("user_role", user.role))
                 .set(USERS.PROFILE_IMAGE_URL, user.profileImageUrl)
                 .set(USERS.SERVICE_PROFILE_IMAGE_ATTACHMENT_ID, user.serviceProfileImageAttachmentId)
                 .set(USERS.CREATED_AT_UTC, now.toUtcOffsetDateTime())
@@ -76,7 +77,7 @@ class UserRepositoryCustomImpl(
         provider: OAuthProvider,
     ): User? =
         dsl.selectFrom(USERS)
-            .where(USERS.IDENTIFIER.eq(identifier).and(USERS.PROVIDER.eq(provider.name)))
+            .where(USERS.IDENTIFIER.eq(identifier).and(USERS.PROVIDER.eq(postgresEnumValue("user_provider", provider))))
             .fetchOne()
             ?.toUser()
 
@@ -93,7 +94,7 @@ class UserRepositoryCustomImpl(
 
     override fun findAllByRoleOrderByNameAsc(role: UserRole): List<User> =
         dsl.selectFrom(USERS)
-            .where(USERS.ROLE.eq(role.name))
+            .where(USERS.ROLE.eq(postgresEnumValue("user_role", role)))
             .orderBy(USERS.NAME.asc())
             .fetch()
             .map { record -> record.toUser() }
@@ -121,9 +122,9 @@ class UserRepositoryCustomImpl(
         dsl.update(USERS)
             .set(USERS.NAME, user.name)
             .set(USERS.EMAIL, user.email)
-            .set(USERS.PROVIDER, user.provider.name)
+            .set(USERS.PROVIDER, postgresEnumValue("user_provider", user.provider))
             .set(USERS.IDENTIFIER, user.identifier)
-            .set(USERS.ROLE, user.role.name)
+            .set(USERS.ROLE, postgresEnumValue("user_role", user.role))
             .set(USERS.PROFILE_IMAGE_URL, user.profileImageUrl)
             .set(USERS.SERVICE_PROFILE_IMAGE_ATTACHMENT_ID, user.serviceProfileImageAttachmentId)
             .set(USERS.UPDATED_AT_UTC, now.toUtcOffsetDateTime())

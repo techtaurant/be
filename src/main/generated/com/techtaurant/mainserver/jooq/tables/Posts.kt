@@ -146,7 +146,7 @@ open class Posts(
     /**
      * The column <code>public.posts.status</code>.
      */
-    val STATUS: TableField<PostsRecord, String?> = createField(DSL.name("status"), SQLDataType.VARCHAR(20).nullable(false).defaultValue(DSL.field(DSL.raw("'PUBLISHED'::character varying"), SQLDataType.VARCHAR)), this, "")
+    val STATUS: TableField<PostsRecord, String?> = createField(DSL.name("status"), SQLDataType.VARCHAR.nullable(false).defaultValue(DSL.field(DSL.raw("'PUBLISHED'::post_status"), SQLDataType.VARCHAR)), this, "")
 
     /**
      * The column <code>public.posts.thumbnail_image</code>.
