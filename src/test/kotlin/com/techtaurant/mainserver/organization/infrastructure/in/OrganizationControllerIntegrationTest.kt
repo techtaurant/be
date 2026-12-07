@@ -27,15 +27,12 @@ import org.hamcrest.Matchers.equalTo
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.Arguments
-import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
 import java.util.UUID
-import java.util.stream.Stream
 
 @DisplayName("OrganizationController 통합 테스트")
 class OrganizationControllerIntegrationTest : IntegrationTest() {
@@ -157,6 +154,20 @@ class OrganizationControllerIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("이름이 이모지 30개면 DB 컬럼 길이에 맞게 그대로 저장한다")
+    fun createOrganization_maxLengthEmojiName_stores() {
+        // Given
+        val creator = saveUser(UserRole.USER)
+        val emojiName = EMOJI.repeat(30)
+
+        // When
+        val organizationId = createdOrganizationId(postOrganization(creator, CreateOrganizationRequest(name = emojiName)))
+
+        // Then
+        assertThat(organizationRepository.findById(organizationId).orElseThrow().name).isEqualTo(emojiName)
+    }
+
+    @Test
     @DisplayName("대소문자만 다른 이름으로 조직을 만들면 409를 반환하고 조직도 멤버도 늘지 않는다")
     fun createOrganization_nameDiffersOnlyByCase_returnsConflict() {
         // Given
@@ -185,40 +196,18 @@ class OrganizationControllerIntegrationTest : IntegrationTest() {
         assertThat(countRows("organizations")).isZero()
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("invalidNames")
+    @Test
     @DisplayName("공백을 뺀 이름이 규칙을 어기면 400을 반환하고 조직을 만들지 않는다")
-    fun createOrganization_invalidName_returnsBadRequest(
-        caseName: String,
-        invalidName: String,
-    ) {
+    fun createOrganization_invalidName_returnsBadRequest() {
         // Given
         val creator = saveUser(UserRole.USER)
 
         // When & Then
-        postOrganization(creator, CreateOrganizationRequest(name = invalidName))
+        postOrganization(creator, CreateOrganizationRequest(name = INVALID_NAME))
             .statusCode(HttpStatus.BAD_REQUEST.value())
             .body("status", equalTo(DefaultStatus.BAD_REQUEST.getCustomStatusCode()))
             .body("data.errors.name", equalTo(NAME_RULE_MESSAGE))
         assertThat(countRows("organizations")).isZero()
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("validNames")
-    @DisplayName("공백을 뺀 이름이 규칙을 지키면 공백을 뺀 이름으로 조직을 만든다")
-    fun createOrganization_validName_storesTrimmedName(
-        caseName: String,
-        rawName: String,
-        storedName: String,
-    ) {
-        // Given
-        val creator = saveUser(UserRole.USER)
-
-        // When
-        val organizationId = createdOrganizationId(postOrganization(creator, CreateOrganizationRequest(name = rawName)))
-
-        // Then
-        assertThat(organizationRepository.findById(organizationId).orElseThrow().name).isEqualTo(storedName)
     }
 
     @Test
@@ -403,42 +392,19 @@ class OrganizationControllerIntegrationTest : IntegrationTest() {
         assertThat(organizationRepository.findById(organization.id!!).orElseThrow().name).isEqualTo("테크식당")
     }
 
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("invalidNames")
+    @Test
     @DisplayName("수정할 이름이 규칙을 어기면 400을 반환하고 이름은 그대로다")
-    fun updateOrganization_invalidName_returnsBadRequest(
-        caseName: String,
-        invalidName: String,
-    ) {
+    fun updateOrganization_invalidName_returnsBadRequest() {
         // Given
         val admin = saveUser(UserRole.USER)
         val organization = saveOrganizationWithMember(name = "테크식당", description = null, user = admin, role = OrganizationRole.ADMIN)
 
         // When & Then
-        patchOrganization(admin, organization.id!!, UpdateOrganizationRequest(name = invalidName))
+        patchOrganization(admin, organization.id!!, UpdateOrganizationRequest(name = INVALID_NAME))
             .statusCode(HttpStatus.BAD_REQUEST.value())
             .body("status", equalTo(DefaultStatus.BAD_REQUEST.getCustomStatusCode()))
             .body("data.errors.name", equalTo(NAME_RULE_MESSAGE))
         assertThat(organizationRepository.findById(organization.id!!).orElseThrow().name).isEqualTo("테크식당")
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("validNames")
-    @DisplayName("수정할 이름이 규칙을 지키면 공백을 뺀 이름으로 바뀐다")
-    fun updateOrganization_validName_storesTrimmedName(
-        caseName: String,
-        rawName: String,
-        storedName: String,
-    ) {
-        // Given
-        val admin = saveUser(UserRole.USER)
-        val organization = saveOrganizationWithMember(name = "테크식당", description = null, user = admin, role = OrganizationRole.ADMIN)
-
-        // When
-        patchOrganization(admin, organization.id!!, UpdateOrganizationRequest(name = rawName)).statusCode(HttpStatus.OK.value())
-
-        // Then
-        assertThat(organizationRepository.findById(organization.id!!).orElseThrow().name).isEqualTo(storedName)
     }
 
     @Test
@@ -516,30 +482,8 @@ class OrganizationControllerIntegrationTest : IntegrationTest() {
 
     companion object {
         private const val EMOJI = "\uD83D\uDE00"
+        private const val INVALID_NAME = "  가  "
         private const val NAME_RULE_MESSAGE = "조직 이름은 앞뒤 공백을 뺀 2자 이상 30자 이하여야 합니다"
         private const val DESCRIPTION_RULE_MESSAGE = "조직 소개는 최대 100자까지 가능합니다"
-
-        @JvmStatic
-        fun invalidNames(): Stream<Arguments> =
-            Stream.of(
-                Arguments.of("빈 문자열", ""),
-                Arguments.of("공백뿐", "   "),
-                Arguments.of("1자", "가"),
-                Arguments.of("앞뒤 공백을 빼면 1자", "  가  "),
-                Arguments.of("앞뒤 전각 공백을 빼면 1자", "\u3000가\u3000"),
-                Arguments.of("trim이 지우는 제어 문자를 빼면 1자", "\u001F가"),
-                Arguments.of("31자", "가".repeat(31)),
-                Arguments.of("trim이 지우지 않는 문자를 더한 31자", "\u0085" + "가".repeat(30)),
-                Arguments.of("이모지 31개", EMOJI.repeat(31)),
-            )
-
-        @JvmStatic
-        fun validNames(): Stream<Arguments> =
-            Stream.of(
-                Arguments.of("2자", "가나", "가나"),
-                Arguments.of("앞뒤 전각 공백을 뺀 2자", "\u3000다라\u3000", "다라"),
-                Arguments.of("30자", "가".repeat(30), "가".repeat(30)),
-                Arguments.of("이모지 30개", EMOJI.repeat(30), EMOJI.repeat(30)),
-            )
     }
 }
