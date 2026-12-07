@@ -6,12 +6,14 @@ package com.techtaurant.mainserver.jooq.tables
 
 import com.techtaurant.mainserver.jooq.Public
 import com.techtaurant.mainserver.jooq.keys.ORGANIZATIONS_PKEY
+import com.techtaurant.mainserver.jooq.keys.ORGANIZATIONS__FK_ORGANIZATIONS_LOGO_ATTACHMENT
 import com.techtaurant.mainserver.jooq.tables.records.OrganizationsRecord
 
 import java.time.OffsetDateTime
 import java.util.UUID
 
 import kotlin.collections.Collection
+import kotlin.collections.List
 
 import org.jooq.Condition
 import org.jooq.Field
@@ -122,6 +124,7 @@ open class Organizations(
     constructor(): this(DSL.name("organizations"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
     override fun getPrimaryKey(): UniqueKey<OrganizationsRecord> = ORGANIZATIONS_PKEY
+    override fun getReferences(): List<ForeignKey<OrganizationsRecord, *>> = listOf(ORGANIZATIONS__FK_ORGANIZATIONS_LOGO_ATTACHMENT)
     override fun `as`(alias: String): Organizations = Organizations(DSL.name(alias), this)
     override fun `as`(alias: Name): Organizations = Organizations(alias, this)
     override fun `as`(alias: Table<*>): Organizations = Organizations(alias.qualifiedName, this)

@@ -498,6 +498,7 @@ class AttachmentService(
             when (referenceType) {
                 AttachmentReferenceType.POST -> "posts"
                 AttachmentReferenceType.USER -> "users"
+                AttachmentReferenceType.ORGANIZATION -> "organizations"
             }
 
         return "$prefix/$referenceId/$uniqueId/$fileName"
