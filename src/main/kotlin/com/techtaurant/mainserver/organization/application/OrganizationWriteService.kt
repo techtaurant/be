@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.organization.application
 
 import com.techtaurant.mainserver.common.exception.ApiException
+import com.techtaurant.mainserver.common.exception.isViolationOf
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationRequest
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationResponse
 import com.techtaurant.mainserver.organization.dto.UpdateOrganizationRequest
@@ -70,7 +71,7 @@ class OrganizationWriteService(
         try {
             return organizationRepository.save(organization)
         } catch (exception: DataIntegrityViolationException) {
-            if (isNameUniqueConstraintViolation(exception)) {
+            if (exception.isViolationOf(ORGANIZATION_NAME_UNIQUE_CONSTRAINT)) {
                 throw ApiException(OrganizationStatus.ORGANIZATION_NAME_ALREADY_EXISTS)
             }
             throw exception
@@ -78,12 +79,6 @@ class OrganizationWriteService(
     }
 
     private fun normalizeDescription(rawDescription: String?): String? = rawDescription?.takeIf { it.isNotBlank() }
-
-    private fun isNameUniqueConstraintViolation(exception: DataIntegrityViolationException): Boolean {
-        return generateSequence<Throwable>(exception) { current -> current.cause }
-            .mapNotNull { throwable -> throwable.message }
-            .any { message -> message.contains(ORGANIZATION_NAME_UNIQUE_CONSTRAINT, ignoreCase = true) }
-    }
 
     companion object {
         private const val ORGANIZATION_NAME_UNIQUE_CONSTRAINT = "uk_organizations_name_lower"
