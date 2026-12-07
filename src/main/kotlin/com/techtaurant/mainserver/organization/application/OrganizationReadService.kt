@@ -25,12 +25,7 @@ class OrganizationReadService(
         val memberCount = organizationMemberRepository.countByOrganizationId(organizationId)
         val viewerRole = findViewerRole(organizationId, viewerId)
 
-        return OrganizationResponse.from(
-            organizationId = organizationId,
-            organization = organization,
-            memberCount = memberCount,
-            viewerRole = viewerRole,
-        )
+        return OrganizationResponse.from(organization = organization, memberCount = memberCount, viewerRole = viewerRole)
     }
 
     private fun findViewerRole(
