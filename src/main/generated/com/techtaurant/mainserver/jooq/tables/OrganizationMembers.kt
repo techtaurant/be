@@ -17,7 +17,6 @@ import java.util.UUID
 import kotlin.collections.Collection
 import kotlin.collections.List
 
-import org.jooq.Check
 import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.ForeignKey
@@ -35,7 +34,6 @@ import org.jooq.TableField
 import org.jooq.TableOptions
 import org.jooq.UniqueKey
 import org.jooq.impl.DSL
-import org.jooq.impl.Internal
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 
@@ -96,7 +94,7 @@ open class OrganizationMembers(
      * The column <code>public.organization_members.role</code>. 조직 안의 역할(ADMIN,
      * MEMBER)
      */
-    val ROLE: TableField<OrganizationMembersRecord, String?> = createField(DSL.name("role"), SQLDataType.VARCHAR(20).nullable(false), this, "조직 안의 역할(ADMIN, MEMBER)")
+    val ROLE: TableField<OrganizationMembersRecord, String?> = createField(DSL.name("role"), SQLDataType.VARCHAR.nullable(false), this, "조직 안의 역할(ADMIN, MEMBER)")
 
     /**
      * The column <code>public.organization_members.created_at_utc</code>. 조직에
@@ -133,9 +131,6 @@ open class OrganizationMembers(
     override fun getPrimaryKey(): UniqueKey<OrganizationMembersRecord> = ORGANIZATION_MEMBERS_PKEY
     override fun getUniqueKeys(): List<UniqueKey<OrganizationMembersRecord>> = listOf(UK_ORGANIZATION_MEMBERS_ORGANIZATION_ID_USER_ID)
     override fun getReferences(): List<ForeignKey<OrganizationMembersRecord, *>> = listOf(ORGANIZATION_MEMBERS__ORGANIZATION_MEMBERS_ORGANIZATION_ID_FKEY, ORGANIZATION_MEMBERS__ORGANIZATION_MEMBERS_USER_ID_FKEY)
-    override fun getChecks(): List<Check<OrganizationMembersRecord>> = listOf(
-        Internal.createCheck(this, DSL.name("chk_organization_members_role"), "(((role)::text = ANY ((ARRAY['ADMIN'::character varying, 'MEMBER'::character varying])::text[])))", true)
-    )
     override fun `as`(alias: String): OrganizationMembers = OrganizationMembers(DSL.name(alias), this)
     override fun `as`(alias: Name): OrganizationMembers = OrganizationMembers(alias, this)
     override fun `as`(alias: Table<*>): OrganizationMembers = OrganizationMembers(alias.qualifiedName, this)
