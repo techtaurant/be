@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.organization.infrastructure.`in`
 
 import com.techtaurant.mainserver.common.dto.ApiResponse
+import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationRequest
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationResponse
@@ -32,9 +33,13 @@ interface OrganizationControllerDocs {
         @Valid request: CreateOrganizationRequest,
     ): ApiResponse<CreateOrganizationResponse>
 
-    @Operation(summary = "조직 정보 수정", description = "조직 관리자가 조직 이름과 소개를 수정합니다. 요청에 없는 항목은 바꾸지 않습니다")
+    @Operation(
+        summary = "조직 정보 수정",
+        description = "조직 관리자가 이름·소개·로고를 수정합니다. 보내지 않은 항목은 바꾸지 않고, logoAttachmentId는 UUID면 교체하고 빈 문자열이면 지웁니다",
+    )
     @SwaggerApiResponse(responseCode = "200", description = "수정 성공")
     @ApiErrorResponses(
+        defaults = [DefaultStatus.BAD_REQUEST, DefaultStatus.NOT_FOUND],
         organizations = [
             OrganizationStatus.ORGANIZATION_NOT_FOUND,
             OrganizationStatus.ORGANIZATION_ADMIN_REQUIRED,

@@ -1,7 +1,10 @@
 package com.techtaurant.mainserver.organization.application
 
+import com.techtaurant.mainserver.attachment.application.AttachmentService
+import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.organization.dto.OrganizationResponse
+import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import com.techtaurant.mainserver.organization.enums.OrganizationStatus
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
@@ -14,6 +17,7 @@ import java.util.UUID
 class OrganizationReadService(
     private val organizationRepository: OrganizationRepository,
     private val organizationMemberRepository: OrganizationMemberRepository,
+    private val attachmentService: AttachmentService,
 ) {
     @Transactional(readOnly = true)
     fun getOrganization(
@@ -24,8 +28,14 @@ class OrganizationReadService(
             organizationRepository.findById(organizationId).orElseThrow { ApiException(OrganizationStatus.ORGANIZATION_NOT_FOUND) }
         val memberCount = organizationMemberRepository.countByOrganizationId(organizationId)
         val viewerRole = findViewerRole(organizationId, viewerId)
+        val logoUrl = findLogoUrl(organizationId, organization)
 
-        return OrganizationResponse.from(organization = organization, memberCount = memberCount, viewerRole = viewerRole)
+        return OrganizationResponse.from(
+            organization = organization,
+            logoUrl = logoUrl,
+            memberCount = memberCount,
+            viewerRole = viewerRole,
+        )
     }
 
     private fun findViewerRole(
@@ -38,5 +48,16 @@ class OrganizationReadService(
 
         val viewerMembership = organizationMemberRepository.findByOrganizationIdAndUserId(organizationId, viewerId)
         return viewerMembership?.role
+    }
+
+    private fun findLogoUrl(
+        organizationId: UUID,
+        organization: Organization,
+    ): String? {
+        val logoAttachmentId = organization.logoAttachmentId ?: return null
+
+        val downloadUrlByAttachmentId =
+            attachmentService.generatePresignedDownloadUrlMapByReference(organizationId, AttachmentReferenceType.ORGANIZATION)
+        return downloadUrlByAttachmentId[logoAttachmentId]
     }
 }
