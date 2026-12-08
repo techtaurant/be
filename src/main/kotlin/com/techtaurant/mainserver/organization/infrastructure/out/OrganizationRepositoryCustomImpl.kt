@@ -42,6 +42,9 @@ class OrganizationRepositoryCustomImpl(
     override fun findById(id: UUID): Optional<Organization> =
         Optional.ofNullable(dsl.selectFrom(ORGANIZATIONS).where(ORGANIZATIONS.ID.eq(id)).fetchOne()?.toOrganization())
 
+    override fun findByIdForUpdate(id: UUID): Optional<Organization> =
+        Optional.ofNullable(dsl.selectFrom(ORGANIZATIONS).where(ORGANIZATIONS.ID.eq(id)).forNoKeyUpdate().fetchOne()?.toOrganization())
+
     private fun OrganizationsRecord.toOrganization(): Organization =
         Organization(
             name = requireNotNull(name),

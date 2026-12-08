@@ -9,4 +9,6 @@ interface OrganizationRepository : Repository<Organization, UUID> {
     fun save(organization: Organization): Organization
 
     fun findById(id: UUID): Optional<Organization>
+
+    fun findByIdForUpdate(id: UUID): Optional<Organization>
 }
