@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.common.swagger
 
 import com.techtaurant.mainserver.comment.enums.CommentStatus
 import com.techtaurant.mainserver.common.status.DefaultStatus
+import com.techtaurant.mainserver.organization.enums.OrganizationStatus
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.security.jwt.JwtStatus
 import com.techtaurant.mainserver.security.oauth.status.OAuthStatus
@@ -14,6 +15,7 @@ annotation class ApiErrorResponses(
     val defaults: Array<DefaultStatus> = [],
     val jwts: Array<JwtStatus> = [],
     val oauths: Array<OAuthStatus> = [],
+    val organizations: Array<OrganizationStatus> = [],
     val posts: Array<PostStatus> = [],
     val users: Array<UserStatus> = [],
     val includeAuthenticationErrors: Boolean = false,
