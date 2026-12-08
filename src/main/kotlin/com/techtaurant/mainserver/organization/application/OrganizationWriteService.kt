@@ -1,7 +1,6 @@
 package com.techtaurant.mainserver.organization.application
 
 import com.techtaurant.mainserver.common.exception.ApiException
-import com.techtaurant.mainserver.common.exception.isViolationOf
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationRequest
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationResponse
 import com.techtaurant.mainserver.organization.dto.UpdateOrganizationRequest
@@ -14,7 +13,7 @@ import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMe
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.user.enums.UserStatus
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
-import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -70,17 +69,10 @@ class OrganizationWriteService(
     private fun saveOrganization(organization: Organization): Organization {
         try {
             return organizationRepository.save(organization)
-        } catch (exception: DataIntegrityViolationException) {
-            if (exception.isViolationOf(ORGANIZATION_NAME_UNIQUE_CONSTRAINT)) {
-                throw ApiException(OrganizationStatus.ORGANIZATION_NAME_ALREADY_EXISTS)
-            }
-            throw exception
+        } catch (exception: DuplicateKeyException) {
+            throw ApiException(OrganizationStatus.ORGANIZATION_NAME_ALREADY_EXISTS)
         }
     }
 
     private fun normalizeDescription(rawDescription: String?): String? = rawDescription?.takeIf { it.isNotBlank() }
-
-    companion object {
-        private const val ORGANIZATION_NAME_UNIQUE_CONSTRAINT = "uk_organizations_name_lower"
-    }
 }
