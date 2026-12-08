@@ -1,0 +1,20 @@
+package com.techtaurant.mainserver.organization
+
+import com.techtaurant.mainserver.security.enums.OAuthProvider
+import com.techtaurant.mainserver.user.entity.User
+import com.techtaurant.mainserver.user.enums.UserRole
+import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
+import java.util.UUID
+
+// 조직 테스트마다 같은 사용자 저장 코드를 복사하지 않으려고 한 곳에 둔다.
+fun UserRepository.saveTestUser(): User =
+    save(
+        User(
+            name = "사용자-${UUID.randomUUID()}",
+            email = "user-${UUID.randomUUID()}@example.com",
+            provider = OAuthProvider.GOOGLE,
+            identifier = "user-id-${UUID.randomUUID()}",
+            role = UserRole.USER,
+            profileImageUrl = "https://example.com/profile.jpg",
+        ),
+    )

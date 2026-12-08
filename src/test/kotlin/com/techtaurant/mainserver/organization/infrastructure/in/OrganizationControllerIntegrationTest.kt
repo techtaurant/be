@@ -421,6 +421,20 @@ class OrganizationControllerIntegrationTest : IntegrationTest() {
         assertThat(organizationRepository.findById(organization.id!!).orElseThrow().description).isEqualTo("기존 소개")
     }
 
+    @Test
+    @DisplayName("로고 attachment ID가 UUID도 빈 문자열도 아니면 400을 반환하고 로고는 그대로다")
+    fun updateOrganization_invalidLogoAttachmentId_returnsBadRequest() {
+        // Given
+        val admin = saveUser(UserRole.USER)
+        val organization = saveOrganizationWithMember(name = "테크식당", description = "기존 소개", user = admin, role = OrganizationRole.ADMIN)
+
+        // When & Then
+        patchOrganization(admin, organization.id!!, UpdateOrganizationRequest(logoAttachmentId = INVALID_LOGO_ATTACHMENT_ID))
+            .statusCode(HttpStatus.BAD_REQUEST.value())
+            .body("data.errors.logoAttachmentId", equalTo(LOGO_RULE_MESSAGE))
+        assertThat(organizationRepository.findById(organization.id!!).orElseThrow().logoAttachmentId).isNull()
+    }
+
     private fun postOrganization(
         requester: User,
         request: CreateOrganizationRequest,
@@ -485,5 +499,7 @@ class OrganizationControllerIntegrationTest : IntegrationTest() {
         private const val INVALID_NAME = "  가  "
         private const val NAME_RULE_MESSAGE = "조직 이름은 앞뒤 공백을 뺀 2자 이상 30자 이하여야 합니다"
         private const val DESCRIPTION_RULE_MESSAGE = "조직 소개는 최대 100자까지 가능합니다"
+        private const val INVALID_LOGO_ATTACHMENT_ID = "abc"
+        private const val LOGO_RULE_MESSAGE = "logoAttachmentId는 UUID 형식이거나 빈 문자열이어야 합니다"
     }
 }
