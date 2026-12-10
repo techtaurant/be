@@ -1,7 +1,5 @@
 package com.techtaurant.mainserver.organization.dto
 
-import com.techtaurant.mainserver.common.exception.ApiException
-import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.organization.entity.Organization
 import io.swagger.v3.oas.annotations.media.Schema
 import java.util.UUID
@@ -18,7 +16,7 @@ data class CreateOrganizationResponse(
     companion object {
         fun from(organization: Organization): CreateOrganizationResponse =
             CreateOrganizationResponse(
-                id = organization.id ?: throw ApiException(DefaultStatus.SERVER_ERROR, "조직을 저장했지만 ID가 채워지지 않았습니다"),
+                id = organization.id!!,
             )
     }
 }
