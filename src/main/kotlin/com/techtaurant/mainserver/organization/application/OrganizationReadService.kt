@@ -3,6 +3,7 @@ package com.techtaurant.mainserver.organization.application
 import com.techtaurant.mainserver.attachment.application.AttachmentService
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.exception.ApiException
+import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.organization.dto.OrganizationResponse
 import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.organization.enums.OrganizationRole
@@ -28,7 +29,7 @@ class OrganizationReadService(
             organizationRepository.findById(organizationId).orElseThrow { ApiException(OrganizationStatus.ORGANIZATION_NOT_FOUND) }
         val memberCount = organizationMemberRepository.countByOrganizationId(organizationId)
         val viewerRole = findViewerRole(organizationId, viewerId)
-        val logoUrl = findLogoUrl(organizationId, organization)
+        val logoUrl = findLogoUrl(organization)
 
         return OrganizationResponse.from(
             organization = organization,
@@ -50,11 +51,9 @@ class OrganizationReadService(
         return viewerMembership?.role
     }
 
-    private fun findLogoUrl(
-        organizationId: UUID,
-        organization: Organization,
-    ): String? {
+    private fun findLogoUrl(organization: Organization): String? {
         val logoAttachmentId = organization.logoAttachmentId ?: return null
+        val organizationId = organization.id ?: throw ApiException(DefaultStatus.SERVER_ERROR, "조회한 조직에 ID가 채워지지 않았습니다")
 
         val downloadUrlByAttachmentId =
             attachmentService.generatePresignedDownloadUrlMapByReference(organizationId, AttachmentReferenceType.ORGANIZATION)

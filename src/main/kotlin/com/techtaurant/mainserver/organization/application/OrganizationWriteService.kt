@@ -3,6 +3,7 @@ package com.techtaurant.mainserver.organization.application
 import com.techtaurant.mainserver.attachment.application.AttachmentService
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.exception.ApiException
+import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationRequest
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationResponse
 import com.techtaurant.mainserver.organization.dto.UpdateOrganizationRequest
@@ -73,21 +74,17 @@ class OrganizationWriteService(
         saveOrganization(organization)
 
         if (request.shouldChangeLogo()) {
-            changeLogoAndDeleteOldAttachments(
-                organizationId = organizationId,
-                organization = organization,
-                logoAttachmentId = request.parseLogoAttachmentId(),
-            )
+            changeLogoAndDeleteOldAttachments(organization = organization, logoAttachmentId = request.parseLogoAttachmentId())
         }
     }
 
     // 첨부 확정은 S3에 복사하므로 이름 중복 판정(저장) 뒤에 한다.
     // 없는 첨부 ID가 FK 위반(500)이 되지 않도록 로고 ID는 확정 뒤에 저장한다.
     private fun changeLogoAndDeleteOldAttachments(
-        organizationId: UUID,
         organization: Organization,
         logoAttachmentId: UUID?,
     ) {
+        val organizationId = organization.id ?: throw ApiException(DefaultStatus.SERVER_ERROR, "수정할 조직에 ID가 채워지지 않았습니다")
         if (logoAttachmentId != null) {
             attachmentService.confirmAttachmentsByIds(
                 referenceId = organizationId,
