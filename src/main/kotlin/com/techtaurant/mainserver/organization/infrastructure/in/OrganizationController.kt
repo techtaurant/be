@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.organization.infrastructure.`in`
 
 import com.techtaurant.mainserver.common.dto.ApiResponse
+import com.techtaurant.mainserver.organization.application.OrganizationFollowService
 import com.techtaurant.mainserver.organization.application.OrganizationWriteService
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationRequest
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationResponse
@@ -9,6 +10,7 @@ import com.techtaurant.mainserver.security.SecurityConstants
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -22,6 +24,7 @@ import java.util.UUID
 @RequestMapping("${SecurityConstants.API_PREFIX}/organizations")
 class OrganizationController(
     private val organizationWriteService: OrganizationWriteService,
+    private val organizationFollowService: OrganizationFollowService,
 ) : OrganizationControllerDocs {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -40,5 +43,24 @@ class OrganizationController(
     ): ApiResponse<Unit> {
         organizationWriteService.updateOrganization(userId, organizationId, request)
         return ApiResponse.ok(Unit)
+    }
+
+    @PostMapping("/{organizationId}/follow")
+    @ResponseStatus(HttpStatus.CREATED)
+    override fun followOrganization(
+        @AuthenticationPrincipal userId: UUID,
+        @PathVariable organizationId: UUID,
+    ): ApiResponse<Unit> {
+        organizationFollowService.follow(userId, organizationId)
+        return ApiResponse.created(Unit)
+    }
+
+    @DeleteMapping("/{organizationId}/follow")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    override fun unfollowOrganization(
+        @AuthenticationPrincipal userId: UUID,
+        @PathVariable organizationId: UUID,
+    ) {
+        organizationFollowService.unfollow(userId, organizationId)
     }
 }
