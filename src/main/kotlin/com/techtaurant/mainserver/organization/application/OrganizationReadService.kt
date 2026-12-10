@@ -7,6 +7,7 @@ import com.techtaurant.mainserver.organization.dto.OrganizationResponse
 import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import com.techtaurant.mainserver.organization.enums.OrganizationStatus
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationFollowRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import org.springframework.stereotype.Service
@@ -17,6 +18,7 @@ import java.util.UUID
 class OrganizationReadService(
     private val organizationRepository: OrganizationRepository,
     private val organizationMemberRepository: OrganizationMemberRepository,
+    private val organizationFollowRepository: OrganizationFollowRepository,
     private val attachmentService: AttachmentService,
 ) {
     @Transactional(readOnly = true)
@@ -29,12 +31,16 @@ class OrganizationReadService(
         val memberCount = organizationMemberRepository.countByOrganizationId(organizationId)
         val viewerRole = findViewerRole(organizationId, viewerId)
         val logoUrl = findLogoUrl(organization)
+        val followerCount = organizationFollowRepository.countByOrganizationId(organizationId)
+        val isFollowing = isViewerFollowing(organizationId, viewerId)
 
         return OrganizationResponse.from(
             organization = organization,
             logoUrl = logoUrl,
             memberCount = memberCount,
             viewerRole = viewerRole,
+            followerCount = followerCount,
+            isFollowing = isFollowing,
         )
     }
 
@@ -48,6 +54,17 @@ class OrganizationReadService(
 
         val viewerMembership = organizationMemberRepository.findByOrganizationIdAndUserId(organizationId, viewerId)
         return viewerMembership?.role
+    }
+
+    private fun isViewerFollowing(
+        organizationId: UUID,
+        viewerId: UUID?,
+    ): Boolean {
+        if (viewerId == null) {
+            return false
+        }
+
+        return organizationFollowRepository.existsByOrganizationIdAndUserId(organizationId, viewerId)
     }
 
     private fun findLogoUrl(organization: Organization): String? {
