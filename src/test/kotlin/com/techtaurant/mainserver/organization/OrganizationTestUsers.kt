@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.organization
 
 import com.techtaurant.mainserver.security.enums.OAuthProvider
+import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserRole
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
@@ -18,3 +19,5 @@ fun UserRepository.saveTestUser(): User =
             profileImageUrl = "https://example.com/profile.jpg",
         ),
     )
+
+fun JwtTokenProvider.accessTokenOf(user: User): String = createAccessToken(requireNotNull(user.id), user.role)
