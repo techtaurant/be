@@ -1,10 +1,9 @@
 package com.techtaurant.mainserver.link.infrastructure.out
 
 import com.techtaurant.mainserver.link.entity.LinkReadLog
-import org.springframework.data.repository.Repository
 import java.util.UUID
 
-interface LinkReadLogRepository : Repository<LinkReadLog, UUID>, LinkReadLogRepositoryCustom {
+interface LinkReadLogRepository : LinkReadLogRepositoryCustom {
     override fun save(log: LinkReadLog): LinkReadLog
 
     override fun delete(log: LinkReadLog)

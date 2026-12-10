@@ -1,10 +1,9 @@
 package com.techtaurant.mainserver.user.infrastructure.out
 
 import com.techtaurant.mainserver.user.entity.UserFollow
-import org.springframework.data.repository.Repository
 import java.util.UUID
 
-interface UserFollowRepository : Repository<UserFollow, UUID>, UserFollowRepositoryCustom {
+interface UserFollowRepository : UserFollowRepositoryCustom {
     override fun findByFollowerIdAndFollowingId(
         followerId: UUID,
         followingId: UUID,

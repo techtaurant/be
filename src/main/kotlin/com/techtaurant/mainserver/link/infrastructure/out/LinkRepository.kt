@@ -1,11 +1,10 @@
 package com.techtaurant.mainserver.link.infrastructure.out
 
 import com.techtaurant.mainserver.link.entity.Link
-import org.springframework.data.repository.Repository
 import java.util.Optional
 import java.util.UUID
 
-interface LinkRepository : Repository<Link, UUID>, LinkRepositoryCustom {
+interface LinkRepository : LinkRepositoryCustom {
     override fun save(link: Link): Link
 
     override fun saveAndFlush(link: Link): Link

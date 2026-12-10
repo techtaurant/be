@@ -1,11 +1,10 @@
 package com.techtaurant.mainserver.link.infrastructure.out
 
 import com.techtaurant.mainserver.link.entity.LinkDailyStats
-import org.springframework.data.repository.Repository
 import java.time.LocalDate
 import java.util.UUID
 
-interface LinkDailyStatsRepository : Repository<LinkDailyStats, UUID>, LinkDailyStatsRepositoryCustom {
+interface LinkDailyStatsRepository : LinkDailyStatsRepositoryCustom {
     override fun save(stats: LinkDailyStats): LinkDailyStats
 
     override fun saveAndFlush(stats: LinkDailyStats): LinkDailyStats

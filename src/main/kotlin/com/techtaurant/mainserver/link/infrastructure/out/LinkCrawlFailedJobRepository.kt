@@ -2,11 +2,10 @@ package com.techtaurant.mainserver.link.infrastructure.out
 
 import com.techtaurant.mainserver.link.entity.LinkCrawlFailedJob
 import org.springframework.data.domain.Pageable
-import org.springframework.data.repository.Repository
 import java.util.Optional
 import java.util.UUID
 
-interface LinkCrawlFailedJobRepository : Repository<LinkCrawlFailedJob, UUID>, LinkCrawlFailedJobRepositoryCustom {
+interface LinkCrawlFailedJobRepository : LinkCrawlFailedJobRepositoryCustom {
     override fun findById(id: UUID): Optional<LinkCrawlFailedJob>
 
     override fun findAllByLastRunIdAndResolvedAtIsNullOrderByCreatedAtAsc(runId: UUID): List<LinkCrawlFailedJob>

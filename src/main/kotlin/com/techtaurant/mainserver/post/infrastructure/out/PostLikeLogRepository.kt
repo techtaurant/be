@@ -1,10 +1,9 @@
 package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.techtaurant.mainserver.post.entity.PostLikeLog
-import org.springframework.data.repository.Repository
 import java.util.UUID
 
-interface PostLikeLogRepository : Repository<PostLikeLog, UUID>, PostLikeLogRepositoryCustom {
+interface PostLikeLogRepository : PostLikeLogRepositoryCustom {
     override fun save(log: PostLikeLog): PostLikeLog
 
     override fun delete(log: PostLikeLog)

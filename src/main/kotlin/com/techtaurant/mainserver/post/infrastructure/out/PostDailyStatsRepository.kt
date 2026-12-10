@@ -1,11 +1,10 @@
 package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.techtaurant.mainserver.post.entity.PostDailyStats
-import org.springframework.data.repository.Repository
 import java.time.LocalDate
 import java.util.UUID
 
-interface PostDailyStatsRepository : Repository<PostDailyStats, UUID>, PostDailyStatsRepositoryCustom {
+interface PostDailyStatsRepository : PostDailyStatsRepositoryCustom {
     override fun save(stats: PostDailyStats): PostDailyStats
 
     override fun saveAll(stats: Iterable<PostDailyStats>): List<PostDailyStats>

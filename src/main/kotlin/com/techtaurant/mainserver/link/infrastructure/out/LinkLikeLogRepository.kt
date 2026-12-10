@@ -1,10 +1,9 @@
 package com.techtaurant.mainserver.link.infrastructure.out
 
 import com.techtaurant.mainserver.link.entity.LinkLikeLog
-import org.springframework.data.repository.Repository
 import java.util.UUID
 
-interface LinkLikeLogRepository : Repository<LinkLikeLog, UUID>, LinkLikeLogRepositoryCustom {
+interface LinkLikeLogRepository : LinkLikeLogRepositoryCustom {
     override fun save(log: LinkLikeLog): LinkLikeLog
 
     override fun saveAndFlush(log: LinkLikeLog): LinkLikeLog

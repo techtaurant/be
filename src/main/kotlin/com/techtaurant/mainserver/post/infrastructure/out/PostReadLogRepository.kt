@@ -1,10 +1,9 @@
 package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.techtaurant.mainserver.post.entity.PostReadLog
-import org.springframework.data.repository.Repository
 import java.util.UUID
 
-interface PostReadLogRepository : Repository<PostReadLog, UUID>, PostReadLogRepositoryCustom {
+interface PostReadLogRepository : PostReadLogRepositoryCustom {
     override fun save(log: PostReadLog): PostReadLog
 
     override fun delete(log: PostReadLog)

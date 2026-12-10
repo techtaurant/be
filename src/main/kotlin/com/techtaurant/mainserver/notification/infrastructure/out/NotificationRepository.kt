@@ -1,10 +1,9 @@
 package com.techtaurant.mainserver.notification.infrastructure.out
 
 import com.techtaurant.mainserver.notification.entity.Notification
-import org.springframework.data.repository.Repository
 import java.util.UUID
 
-interface NotificationRepository : Repository<Notification, UUID>, NotificationRepositoryCustom {
+interface NotificationRepository : NotificationRepositoryCustom {
     override fun save(notification: Notification): Notification
 
     override fun deleteAll(notifications: Iterable<Notification>)

@@ -1,11 +1,10 @@
 package com.techtaurant.mainserver.comment.infrastructure.out
 
 import com.techtaurant.mainserver.comment.entity.Comment
-import org.springframework.data.repository.Repository
 import java.util.Optional
 import java.util.UUID
 
-interface CommentRepository : Repository<Comment, UUID>, CommentRepositoryCustom {
+interface CommentRepository : CommentRepositoryCustom {
     override fun findById(id: UUID): Optional<Comment>
 
     override fun existsById(id: UUID): Boolean

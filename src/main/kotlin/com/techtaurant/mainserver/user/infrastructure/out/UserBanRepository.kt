@@ -1,10 +1,9 @@
 package com.techtaurant.mainserver.user.infrastructure.out
 
 import com.techtaurant.mainserver.user.entity.UserBan
-import org.springframework.data.repository.Repository
 import java.util.UUID
 
-interface UserBanRepository : Repository<UserBan, UUID>, UserBanRepositoryCustom {
+interface UserBanRepository : UserBanRepositoryCustom {
     override fun findByUserIdAndBannedUserId(
         userId: UUID,
         bannedUserId: UUID,

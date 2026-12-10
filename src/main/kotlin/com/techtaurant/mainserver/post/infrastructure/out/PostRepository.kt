@@ -1,12 +1,11 @@
 package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.techtaurant.mainserver.post.entity.Post
-import org.springframework.data.repository.Repository
 import java.time.Instant
 import java.util.Optional
 import java.util.UUID
 
-interface PostRepository : Repository<Post, UUID>, PostRepositoryCustom {
+interface PostRepository : PostRepositoryCustom {
     override fun findById(id: UUID): Optional<Post>
 
     override fun findAllById(ids: Iterable<UUID>): List<Post>

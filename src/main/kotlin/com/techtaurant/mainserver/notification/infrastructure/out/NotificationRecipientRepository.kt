@@ -2,11 +2,10 @@ package com.techtaurant.mainserver.notification.infrastructure.out
 
 import com.techtaurant.mainserver.notification.entity.NotificationRecipient
 import org.springframework.data.domain.Pageable
-import org.springframework.data.repository.Repository
 import java.time.Instant
 import java.util.UUID
 
-interface NotificationRecipientRepository : Repository<NotificationRecipient, UUID>, NotificationRecipientRepositoryCustom {
+interface NotificationRecipientRepository : NotificationRecipientRepositoryCustom {
     override fun save(recipient: NotificationRecipient): NotificationRecipient
 
     override fun saveAll(recipients: Iterable<NotificationRecipient>): List<NotificationRecipient>

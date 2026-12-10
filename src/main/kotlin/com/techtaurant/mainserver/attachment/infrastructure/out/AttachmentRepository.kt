@@ -3,11 +3,10 @@ package com.techtaurant.mainserver.attachment.infrastructure.out
 import com.techtaurant.mainserver.attachment.entity.Attachment
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
-import org.springframework.data.repository.Repository
 import java.time.Instant
 import java.util.UUID
 
-interface AttachmentRepository : Repository<Attachment, UUID>, AttachmentRepositoryCustom {
+interface AttachmentRepository : AttachmentRepositoryCustom {
     override fun save(attachment: Attachment): Attachment
 
     override fun saveAll(attachments: Iterable<Attachment>): List<Attachment>

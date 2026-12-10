@@ -2,10 +2,9 @@ package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.techtaurant.mainserver.post.entity.Category
 import com.techtaurant.mainserver.user.entity.User
-import org.springframework.data.repository.Repository
 import java.util.UUID
 
-interface CategoryRepository : Repository<Category, UUID>, CategoryRepositoryCustom {
+interface CategoryRepository : CategoryRepositoryCustom {
     override fun save(category: Category): Category
 
     override fun deleteAllInBatch()
