@@ -1,14 +1,24 @@
 package com.techtaurant.mainserver.notification.infrastructure.out
 
 import com.techtaurant.mainserver.notification.entity.Notification
+import com.techtaurant.mainserver.notification.enums.NotificationTargetType
+import com.techtaurant.mainserver.notification.enums.NotificationType
 import java.util.UUID
 
-interface NotificationRepository : NotificationRepositoryCustom {
-    override fun save(notification: Notification): Notification
+interface NotificationRepository {
+    fun save(notification: Notification): Notification
 
-    override fun deleteAll(notifications: Iterable<Notification>)
+    fun deleteAll(notifications: Iterable<Notification>)
 
-    override fun findAll(): List<Notification>
+    fun findAll(): List<Notification>
 
-    override fun findById(id: UUID): java.util.Optional<Notification>
+    fun findById(id: UUID): java.util.Optional<Notification>
+
+    fun findAllByTypeAndActorAndTarget(
+        type: NotificationType,
+        actorUserId: UUID,
+        targetType: NotificationTargetType,
+        targetId: UUID,
+        actorTargetType: NotificationTargetType = NotificationTargetType.USER,
+    ): List<Notification>
 }

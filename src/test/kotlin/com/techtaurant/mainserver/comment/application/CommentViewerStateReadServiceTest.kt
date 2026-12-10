@@ -3,7 +3,7 @@ package com.techtaurant.mainserver.comment.application
 import com.techtaurant.mainserver.comment.entity.Comment
 import com.techtaurant.mainserver.comment.entity.CommentLikeLog
 import com.techtaurant.mainserver.comment.infrastructure.out.CommentLikeLogRepository
-import com.techtaurant.mainserver.comment.infrastructure.out.CommentRepositoryCustom
+import com.techtaurant.mainserver.comment.infrastructure.out.CommentRepository
 import com.techtaurant.mainserver.common.enums.LikeStatus
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.security.enums.OAuthProvider
@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 
 class CommentViewerStateReadServiceTest {
-    private val commentRepository: CommentRepositoryCustom = mockk()
+    private val commentRepository: CommentRepository = mockk()
     private val commentLikeLogRepository: CommentLikeLogRepository = mockk()
     private val userBanService: UserBanService = mockk()
     private val commentViewerStateReadService =

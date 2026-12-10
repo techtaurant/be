@@ -6,17 +6,31 @@ import com.techtaurant.mainserver.user.enums.UserRole
 import java.util.Optional
 import java.util.UUID
 
-interface UserRepository : UserRepositoryCustom {
-    override fun findById(id: UUID): Optional<User>
+interface UserRepository {
+    fun findById(id: UUID): Optional<User>
 
-    override fun findAllById(ids: Iterable<UUID>): List<User>
+    fun findAllById(ids: Iterable<UUID>): List<User>
 
-    override fun findByIdentifierAndProvider(
+    fun findAll(): List<User>
+
+    fun existsById(id: UUID): Boolean
+
+    fun count(): Long
+
+    fun save(user: User): User
+
+    fun saveAndFlush(user: User): User
+
+    fun delete(user: User)
+
+    fun deleteAllInBatch()
+
+    fun findByIdentifierAndProvider(
         identifier: String,
         provider: OAuthProvider,
     ): User?
 
-    override fun findByNameContainingIgnoreCaseOrderByNameAsc(name: String): List<User>
+    fun findByNameContainingIgnoreCaseOrderByNameAsc(name: String): List<User>
 
-    override fun findAllByRoleOrderByNameAsc(role: UserRole): List<User>
+    fun findAllByRoleOrderByNameAsc(role: UserRole): List<User>
 }

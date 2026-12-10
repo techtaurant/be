@@ -1,14 +1,21 @@
 package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.techtaurant.mainserver.post.entity.Tag
+import java.util.Optional
 import java.util.UUID
 
-interface TagRepository : TagRepositoryCustom {
-    override fun findByName(name: String): Tag?
+interface TagRepository {
+    fun save(tag: Tag): Tag
 
-    override fun findByNameIn(names: Collection<String>): List<Tag>
+    fun saveAndFlush(tag: Tag): Tag
 
-    override fun findAllWithPostCount(
+    fun findById(id: UUID): Optional<Tag>
+
+    fun findByName(name: String): Tag?
+
+    fun findByNameIn(names: Collection<String>): List<Tag>
+
+    fun findAllWithPostCount(
         name: String?,
         limit: Int,
     ): List<TagWithPostCountProjection>
@@ -23,7 +30,7 @@ interface TagRepository : TagRepositoryCustom {
      * - postCount가 커서보다 작거나
      * - postCount가 같으면 id가 커서보다 큰 항목
      */
-    override fun findAllWithPostCountAfterCursor(
+    fun findAllWithPostCountAfterCursor(
         name: String?,
         lastPostCount: Long,
         lastTagId: UUID,

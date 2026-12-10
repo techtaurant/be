@@ -4,10 +4,16 @@ import com.techtaurant.mainserver.link.entity.LinkCrawlRun
 import java.util.Optional
 import java.util.UUID
 
-interface LinkCrawlRunRepository : LinkCrawlRunRepositoryCustom {
-    override fun save(run: LinkCrawlRun): LinkCrawlRun
+interface LinkCrawlRunRepository {
+    fun save(run: LinkCrawlRun): LinkCrawlRun
 
-    override fun findById(id: UUID): Optional<LinkCrawlRun>
+    fun findById(id: UUID): Optional<LinkCrawlRun>
 
-    override fun existsById(id: UUID): Boolean
+    fun existsById(id: UUID): Boolean
+
+    fun findAllByBatchIdOrderByStartedAtDesc(batchId: UUID): List<LinkCrawlRun>
+
+    fun findAllByIdIn(ids: Collection<UUID>): List<LinkCrawlRun>
+
+    fun markCarriedOver(runId: UUID)
 }

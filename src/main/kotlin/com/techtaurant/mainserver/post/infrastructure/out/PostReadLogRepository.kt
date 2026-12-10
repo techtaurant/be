@@ -3,14 +3,14 @@ package com.techtaurant.mainserver.post.infrastructure.out
 import com.techtaurant.mainserver.post.entity.PostReadLog
 import java.util.UUID
 
-interface PostReadLogRepository : PostReadLogRepositoryCustom {
-    override fun save(log: PostReadLog): PostReadLog
+interface PostReadLogRepository {
+    fun save(log: PostReadLog): PostReadLog
 
-    override fun delete(log: PostReadLog)
+    fun delete(log: PostReadLog)
 
-    override fun deleteAllInBatch()
+    fun deleteAllInBatch()
 
-    override fun findById(id: UUID): java.util.Optional<PostReadLog>
+    fun findById(id: UUID): java.util.Optional<PostReadLog>
 
     /**
      * 특정 게시물에 대한 특정 사용자의 읽음 기록을 조회합니다.
@@ -19,7 +19,7 @@ interface PostReadLogRepository : PostReadLogRepositoryCustom {
      * @param userId 사용자 ID
      * @return 읽음 기록 (없으면 null)
      */
-    override fun findByPostIdAndUserId(
+    fun findByPostIdAndUserId(
         postId: UUID,
         userId: UUID,
     ): PostReadLog?
@@ -31,7 +31,7 @@ interface PostReadLogRepository : PostReadLogRepositoryCustom {
      * @param userId 사용자 ID
      * @return 읽음 기록 존재 여부
      */
-    override fun existsByPostIdAndUserId(
+    fun existsByPostIdAndUserId(
         postId: UUID,
         userId: UUID,
     ): Boolean
@@ -44,7 +44,7 @@ interface PostReadLogRepository : PostReadLogRepositoryCustom {
      * @param postIds 게시물 ID 목록
      * @return 읽음 기록 목록
      */
-    override fun findByUserIdAndPostIdIn(
+    fun findByUserIdAndPostIdIn(
         userId: UUID,
         postIds: List<UUID>,
     ): List<PostReadLog>
