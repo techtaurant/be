@@ -134,8 +134,8 @@ jooq {
                 includes =
                     "attachments|categories|comment_like_log|comments|link_crawl_batches|link_crawl_failed_jobs|" +
                     "link_crawl_runs|link_daily_stats|link_like_log|link_read_log|link_tags|link_view_log|links|" +
-                    "notification_arguments|notification_recipients|notifications|organization_members|organizations|" +
-                    "post_daily_stats|post_like_log|" +
+                    "notification_arguments|notification_recipients|notifications|" +
+                    "organization_follows|organization_members|organizations|post_daily_stats|post_like_log|" +
                     "post_read_log|post_tags|post_view_log|posts|tags|user_bans|user_follows|user_links|user_refresh_tokens|user_tokens|users"
                 forcedTypes =
                     listOf(
