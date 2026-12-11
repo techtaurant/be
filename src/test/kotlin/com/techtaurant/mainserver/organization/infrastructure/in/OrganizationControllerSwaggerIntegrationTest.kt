@@ -3,6 +3,7 @@ package com.techtaurant.mainserver.organization.infrastructure.`in`
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.common.status.StatusIfs
 import com.techtaurant.mainserver.organization.enums.OrganizationStatus
 import com.techtaurant.mainserver.security.jwt.JwtStatus
@@ -40,6 +41,12 @@ class OrganizationControllerSwaggerIntegrationTest : IntegrationTest() {
                     method = "patch",
                     httpStatusCode = "404",
                     status = OrganizationStatus.ORGANIZATION_NOT_FOUND,
+                ),
+                DocumentedError(
+                    path = ORGANIZATION_PATH,
+                    method = "patch",
+                    httpStatusCode = "404",
+                    status = DefaultStatus.NOT_FOUND,
                 ),
                 DocumentedError(
                     path = ORGANIZATION_PATH,

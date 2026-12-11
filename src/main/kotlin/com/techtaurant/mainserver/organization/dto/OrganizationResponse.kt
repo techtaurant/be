@@ -1,7 +1,5 @@
 package com.techtaurant.mainserver.organization.dto
 
-import com.techtaurant.mainserver.common.exception.ApiException
-import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import io.swagger.v3.oas.annotations.media.Schema
@@ -25,7 +23,7 @@ data class OrganizationResponse(
     )
     val description: String?,
     @field:Schema(
-        description = "조직 로고 URL. 로고가 없거나 로고 기능이 제공되기 전까지는 항상 null",
+        description = "조직 로고 다운로드 URL. 로고가 없으면 null이며, URL은 일정 시간이 지나면 만료됩니다",
         example = "https://cdn.example.com/organizations/logo.png",
         requiredMode = Schema.RequiredMode.NOT_REQUIRED,
         nullable = true,
@@ -46,14 +44,15 @@ data class OrganizationResponse(
     companion object {
         fun from(
             organization: Organization,
+            logoUrl: String?,
             memberCount: Long,
             viewerRole: OrganizationRole?,
         ): OrganizationResponse =
             OrganizationResponse(
-                id = organization.id ?: throw ApiException(DefaultStatus.SERVER_ERROR, "조회한 조직에 ID가 채워지지 않았습니다"),
+                id = organization.id!!,
                 name = organization.name,
                 description = organization.description,
-                logoUrl = null,
+                logoUrl = logoUrl,
                 // 글과 조직이 아직 연결되지 않아 글 수는 항상 0이다.
                 postCount = 0,
                 memberCount = memberCount,

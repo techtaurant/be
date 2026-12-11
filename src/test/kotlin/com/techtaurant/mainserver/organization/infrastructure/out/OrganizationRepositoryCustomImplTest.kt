@@ -1,7 +1,9 @@
 package com.techtaurant.mainserver.organization.infrastructure.out
 
+import com.techtaurant.mainserver.attachment.infrastructure.out.AttachmentRepository
 import com.techtaurant.mainserver.base.IntegrationTest
 import com.techtaurant.mainserver.organization.entity.Organization
+import com.techtaurant.mainserver.organization.saveTestAttachment
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.DisplayName
@@ -9,18 +11,20 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.dao.DataIntegrityViolationException
 import java.time.Instant
-import java.util.UUID
 
 @DisplayName("조직 저장소 통합 테스트")
 class OrganizationRepositoryCustomImplTest : IntegrationTest() {
     @Autowired
     private lateinit var organizationRepository: OrganizationRepository
 
+    @Autowired
+    private lateinit var attachmentRepository: AttachmentRepository
+
     @Test
     @DisplayName("저장한 조직은 UUIDv7 식별자와 입력한 값으로 조회된다")
     fun savedOrganizationIsFoundWithStoredValues() {
         // Given
-        val logoAttachmentId = UUID.randomUUID()
+        val logoAttachmentId = attachmentRepository.saveTestAttachment().id
 
         // When
         val savedOrganization =
@@ -48,7 +52,7 @@ class OrganizationRepositoryCustomImplTest : IntegrationTest() {
         val organization = organizationRepository.findById(savedOrganization.id!!).orElseThrow()
         val originalCreatedAt = organization.createdAt
         val originalUpdatedAt = organization.updatedAt
-        val logoAttachmentId = UUID.randomUUID()
+        val logoAttachmentId = attachmentRepository.saveTestAttachment().id
         organization.name = "Techtaurant Engineering"
         organization.description = "바뀐 소개"
         organization.logoAttachmentId = logoAttachmentId
@@ -77,6 +81,21 @@ class OrganizationRepositoryCustomImplTest : IntegrationTest() {
         assertThatThrownBy { organizationRepository.save(newOrganization(name = "foo")) }
             .isInstanceOf(DataIntegrityViolationException::class.java)
             .hasMessageContaining("uk_organizations_name_lower")
+    }
+
+    @Test
+    @DisplayName("로고 첨부를 지우면 조직의 로고 ID가 비워진다")
+    fun deletingLogoAttachmentClearsOrganizationLogo() {
+        // Given
+        val logoAttachment = attachmentRepository.saveTestAttachment()
+        val organization =
+            organizationRepository.save(Organization(name = "Techtaurant", description = null, logoAttachmentId = logoAttachment.id))
+
+        // When
+        attachmentRepository.deleteAll(listOf(logoAttachment))
+
+        // Then
+        assertThat(organizationRepository.findById(organization.id!!).orElseThrow().logoAttachmentId).isNull()
     }
 
     private fun newOrganization(name: String): Organization = Organization(name = name, description = null, logoAttachmentId = null)

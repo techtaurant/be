@@ -1,5 +1,7 @@
 package com.techtaurant.mainserver.organization.application
 
+import com.techtaurant.mainserver.attachment.application.AttachmentService
+import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationRequest
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationResponse
@@ -23,6 +25,7 @@ class OrganizationWriteService(
     private val organizationRepository: OrganizationRepository,
     private val organizationMemberRepository: OrganizationMemberRepository,
     private val userRepository: UserRepository,
+    private val attachmentService: AttachmentService,
 ) {
     @Transactional
     fun createOrganization(
@@ -50,12 +53,16 @@ class OrganizationWriteService(
         organizationId: UUID,
         request: UpdateOrganizationRequest,
     ) {
-        val organization =
-            organizationRepository.findById(organizationId).orElseThrow { ApiException(OrganizationStatus.ORGANIZATION_NOT_FOUND) }
+        if (organizationRepository.findById(organizationId).isEmpty) {
+            throw ApiException(OrganizationStatus.ORGANIZATION_NOT_FOUND)
+        }
         val member = organizationMemberRepository.findByOrganizationIdAndUserId(organizationId, userId)
         if (member?.role != OrganizationRole.ADMIN) {
             throw ApiException(OrganizationStatus.ORGANIZATION_ADMIN_REQUIRED)
         }
+
+        val organization =
+            organizationRepository.findByIdForUpdate(organizationId).orElseThrow { ApiException(OrganizationStatus.ORGANIZATION_NOT_FOUND) }
 
         if (request.name != null) {
             organization.name = normalizeOrganizationName(request.name)
@@ -64,6 +71,33 @@ class OrganizationWriteService(
             organization.description = normalizeDescription(request.description)
         }
         saveOrganization(organization)
+
+        if (request.shouldChangeLogo()) {
+            changeLogoAndDeleteOldAttachments(organization = organization, logoAttachmentId = request.parseLogoAttachmentId())
+        }
+    }
+
+    // 첨부 확정은 S3에 복사하므로 이름 중복 판정(저장) 뒤에 한다.
+    // 없는 첨부 ID가 FK 위반(500)이 되지 않도록 로고 ID는 확정 뒤에 저장한다.
+    private fun changeLogoAndDeleteOldAttachments(
+        organization: Organization,
+        logoAttachmentId: UUID?,
+    ) {
+        val organizationId = organization.id!!
+        if (logoAttachmentId != null) {
+            attachmentService.confirmAttachmentsByIds(
+                referenceId = organizationId,
+                referenceType = AttachmentReferenceType.ORGANIZATION,
+                attachmentIds = listOf(logoAttachmentId),
+            )
+        }
+        organization.logoAttachmentId = logoAttachmentId
+        organizationRepository.save(organization)
+        attachmentService.deleteOrphanedAttachmentsByIds(
+            referenceId = organizationId,
+            referenceType = AttachmentReferenceType.ORGANIZATION,
+            keepAttachmentIds = listOfNotNull(logoAttachmentId),
+        )
     }
 
     private fun saveOrganization(organization: Organization): Organization {
