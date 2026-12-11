@@ -55,6 +55,24 @@ class OrganizationControllerSwaggerIntegrationTest : IntegrationTest() {
                     status = OrganizationStatus.ORGANIZATION_NAME_ALREADY_EXISTS,
                 ),
                 DocumentedError(
+                    path = ORGANIZATION_FOLLOW_PATH,
+                    method = "post",
+                    httpStatusCode = "404",
+                    status = OrganizationStatus.ORGANIZATION_NOT_FOUND,
+                ),
+                DocumentedError(
+                    path = ORGANIZATION_FOLLOW_PATH,
+                    method = "post",
+                    httpStatusCode = "404",
+                    status = UserStatus.USER_NOT_FOUND,
+                ),
+                DocumentedError(
+                    path = ORGANIZATION_FOLLOW_PATH,
+                    method = "delete",
+                    httpStatusCode = "404",
+                    status = OrganizationStatus.ORGANIZATION_NOT_FOUND,
+                ),
+                DocumentedError(
                     path = OPEN_ORGANIZATION_PATH,
                     method = "get",
                     httpStatusCode = "401",
@@ -105,6 +123,7 @@ class OrganizationControllerSwaggerIntegrationTest : IntegrationTest() {
     private companion object {
         const val ORGANIZATIONS_PATH = "/api/organizations"
         const val ORGANIZATION_PATH = "/api/organizations/{organizationId}"
+        const val ORGANIZATION_FOLLOW_PATH = "/api/organizations/{organizationId}/follow"
         const val OPEN_ORGANIZATION_PATH = "/open-api/organizations/{organizationId}"
     }
 

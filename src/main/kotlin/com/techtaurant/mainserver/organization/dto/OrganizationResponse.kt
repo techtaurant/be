@@ -40,6 +40,10 @@ data class OrganizationResponse(
         nullable = true,
     )
     val viewerRole: OrganizationRole?,
+    @field:Schema(description = "조직 팔로워 수", example = "12", requiredMode = Schema.RequiredMode.REQUIRED)
+    val followerCount: Long,
+    @field:Schema(description = "보는 사람이 이 조직을 팔로우 중인지. 비로그인이면 false", example = "true", requiredMode = Schema.RequiredMode.REQUIRED)
+    val isFollowing: Boolean,
 ) {
     companion object {
         fun from(
@@ -47,6 +51,8 @@ data class OrganizationResponse(
             logoUrl: String?,
             memberCount: Long,
             viewerRole: OrganizationRole?,
+            followerCount: Long,
+            isFollowing: Boolean,
         ): OrganizationResponse =
             OrganizationResponse(
                 id = organization.id!!,
@@ -57,6 +63,8 @@ data class OrganizationResponse(
                 postCount = 0,
                 memberCount = memberCount,
                 viewerRole = viewerRole,
+                followerCount = followerCount,
+                isFollowing = isFollowing,
             )
     }
 }

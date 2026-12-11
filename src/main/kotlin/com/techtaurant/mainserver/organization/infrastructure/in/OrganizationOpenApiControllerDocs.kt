@@ -15,7 +15,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse as SwaggerApiResponse
 interface OrganizationOpenApiControllerDocs {
     @Operation(
         summary = "조직 프로필 조회",
-        description = "조직의 이름, 소개, 멤버 수와 보는 사람의 역할을 조회합니다. 비로그인 사용자도 조회할 수 있으며 이때 viewerRole은 null입니다",
+        description = "조직의 이름, 소개, 멤버 수, 팔로워 수와 보는 사람의 역할·팔로우 여부를 조회합니다. 비로그인 사용자도 조회할 수 있으며 이때 viewerRole은 null, isFollowing은 false입니다",
     )
     @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
     @ApiErrorResponses(

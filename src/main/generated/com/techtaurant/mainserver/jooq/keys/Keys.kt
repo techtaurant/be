@@ -20,6 +20,7 @@ import com.techtaurant.mainserver.jooq.tables.Links
 import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
+import com.techtaurant.mainserver.jooq.tables.OrganizationFollows
 import com.techtaurant.mainserver.jooq.tables.OrganizationMembers
 import com.techtaurant.mainserver.jooq.tables.Organizations
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
@@ -51,6 +52,7 @@ import com.techtaurant.mainserver.jooq.tables.records.LinksRecord
 import com.techtaurant.mainserver.jooq.tables.records.NotificationArgumentsRecord
 import com.techtaurant.mainserver.jooq.tables.records.NotificationRecipientsRecord
 import com.techtaurant.mainserver.jooq.tables.records.NotificationsRecord
+import com.techtaurant.mainserver.jooq.tables.records.OrganizationFollowsRecord
 import com.techtaurant.mainserver.jooq.tables.records.OrganizationMembersRecord
 import com.techtaurant.mainserver.jooq.tables.records.OrganizationsRecord
 import com.techtaurant.mainserver.jooq.tables.records.PostDailyStatsRecord
@@ -103,6 +105,8 @@ val UK_NOTIFICATION_ARGUMENTS_NOTIFICATION_ID_TARGET_TYPE_TARGET_ID: UniqueKey<N
 val NOTIFICATION_RECIPIENTS_PKEY: UniqueKey<NotificationRecipientsRecord> = Internal.createUniqueKey(NotificationRecipients.NOTIFICATION_RECIPIENTS, DSL.name("notification_recipients_pkey"), arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.ID), true)
 val UK_NOTIFICATION_RECIPIENTS_NOTIFICATION_ID_USER_ID: UniqueKey<NotificationRecipientsRecord> = Internal.createUniqueKey(NotificationRecipients.NOTIFICATION_RECIPIENTS, DSL.name("uk_notification_recipients_notification_id_user_id"), arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.NOTIFICATION_ID, NotificationRecipients.NOTIFICATION_RECIPIENTS.USER_ID), true)
 val NOTIFICATIONS_PKEY: UniqueKey<NotificationsRecord> = Internal.createUniqueKey(Notifications.NOTIFICATIONS, DSL.name("notifications_pkey"), arrayOf(Notifications.NOTIFICATIONS.ID), true)
+val ORGANIZATION_FOLLOWS_PKEY: UniqueKey<OrganizationFollowsRecord> = Internal.createUniqueKey(OrganizationFollows.ORGANIZATION_FOLLOWS, DSL.name("organization_follows_pkey"), arrayOf(OrganizationFollows.ORGANIZATION_FOLLOWS.ID), true)
+val UK_ORGANIZATION_FOLLOWS_ORGANIZATION_ID_USER_ID: UniqueKey<OrganizationFollowsRecord> = Internal.createUniqueKey(OrganizationFollows.ORGANIZATION_FOLLOWS, DSL.name("uk_organization_follows_organization_id_user_id"), arrayOf(OrganizationFollows.ORGANIZATION_FOLLOWS.ORGANIZATION_ID, OrganizationFollows.ORGANIZATION_FOLLOWS.USER_ID), true)
 val ORGANIZATION_MEMBERS_PKEY: UniqueKey<OrganizationMembersRecord> = Internal.createUniqueKey(OrganizationMembers.ORGANIZATION_MEMBERS, DSL.name("organization_members_pkey"), arrayOf(OrganizationMembers.ORGANIZATION_MEMBERS.ID), true)
 val UK_ORGANIZATION_MEMBERS_ORGANIZATION_ID_USER_ID: UniqueKey<OrganizationMembersRecord> = Internal.createUniqueKey(OrganizationMembers.ORGANIZATION_MEMBERS, DSL.name("uk_organization_members_organization_id_user_id"), arrayOf(OrganizationMembers.ORGANIZATION_MEMBERS.ORGANIZATION_ID, OrganizationMembers.ORGANIZATION_MEMBERS.USER_ID), true)
 val ORGANIZATIONS_PKEY: UniqueKey<OrganizationsRecord> = Internal.createUniqueKey(Organizations.ORGANIZATIONS, DSL.name("organizations_pkey"), arrayOf(Organizations.ORGANIZATIONS.ID), true)
@@ -158,6 +162,8 @@ val LINK_VIEW_LOG__LINK_VIEW_LOG_USER_ID_FKEY: ForeignKey<LinkViewLogRecord, Use
 val NOTIFICATION_ARGUMENTS__NOTIFICATION_TARGETS_NOTIFICATION_ID_FKEY: ForeignKey<NotificationArgumentsRecord, NotificationsRecord> = Internal.createForeignKey(NotificationArguments.NOTIFICATION_ARGUMENTS, DSL.name("notification_targets_notification_id_fkey"), arrayOf(NotificationArguments.NOTIFICATION_ARGUMENTS.NOTIFICATION_ID), com.techtaurant.mainserver.jooq.keys.NOTIFICATIONS_PKEY, arrayOf(Notifications.NOTIFICATIONS.ID), true)
 val NOTIFICATION_RECIPIENTS__NOTIFICATION_RECIPIENTS_NOTIFICATION_ID_FKEY: ForeignKey<NotificationRecipientsRecord, NotificationsRecord> = Internal.createForeignKey(NotificationRecipients.NOTIFICATION_RECIPIENTS, DSL.name("notification_recipients_notification_id_fkey"), arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.NOTIFICATION_ID), com.techtaurant.mainserver.jooq.keys.NOTIFICATIONS_PKEY, arrayOf(Notifications.NOTIFICATIONS.ID), true)
 val NOTIFICATION_RECIPIENTS__NOTIFICATION_RECIPIENTS_USER_ID_FKEY: ForeignKey<NotificationRecipientsRecord, UsersRecord> = Internal.createForeignKey(NotificationRecipients.NOTIFICATION_RECIPIENTS, DSL.name("notification_recipients_user_id_fkey"), arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
+val ORGANIZATION_FOLLOWS__ORGANIZATION_FOLLOWS_ORGANIZATION_ID_FKEY: ForeignKey<OrganizationFollowsRecord, OrganizationsRecord> = Internal.createForeignKey(OrganizationFollows.ORGANIZATION_FOLLOWS, DSL.name("organization_follows_organization_id_fkey"), arrayOf(OrganizationFollows.ORGANIZATION_FOLLOWS.ORGANIZATION_ID), com.techtaurant.mainserver.jooq.keys.ORGANIZATIONS_PKEY, arrayOf(Organizations.ORGANIZATIONS.ID), true)
+val ORGANIZATION_FOLLOWS__ORGANIZATION_FOLLOWS_USER_ID_FKEY: ForeignKey<OrganizationFollowsRecord, UsersRecord> = Internal.createForeignKey(OrganizationFollows.ORGANIZATION_FOLLOWS, DSL.name("organization_follows_user_id_fkey"), arrayOf(OrganizationFollows.ORGANIZATION_FOLLOWS.USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
 val ORGANIZATION_MEMBERS__ORGANIZATION_MEMBERS_ORGANIZATION_ID_FKEY: ForeignKey<OrganizationMembersRecord, OrganizationsRecord> = Internal.createForeignKey(OrganizationMembers.ORGANIZATION_MEMBERS, DSL.name("organization_members_organization_id_fkey"), arrayOf(OrganizationMembers.ORGANIZATION_MEMBERS.ORGANIZATION_ID), com.techtaurant.mainserver.jooq.keys.ORGANIZATIONS_PKEY, arrayOf(Organizations.ORGANIZATIONS.ID), true)
 val ORGANIZATION_MEMBERS__ORGANIZATION_MEMBERS_USER_ID_FKEY: ForeignKey<OrganizationMembersRecord, UsersRecord> = Internal.createForeignKey(OrganizationMembers.ORGANIZATION_MEMBERS, DSL.name("organization_members_user_id_fkey"), arrayOf(OrganizationMembers.ORGANIZATION_MEMBERS.USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
 val ORGANIZATIONS__FK_ORGANIZATIONS_LOGO_ATTACHMENT: ForeignKey<OrganizationsRecord, AttachmentsRecord> = Internal.createForeignKey(Organizations.ORGANIZATIONS, DSL.name("fk_organizations_logo_attachment"), arrayOf(Organizations.ORGANIZATIONS.LOGO_ATTACHMENT_ID), com.techtaurant.mainserver.jooq.keys.ATTACHMENTS_PKEY, arrayOf(Attachments.ATTACHMENTS.ID), true)
