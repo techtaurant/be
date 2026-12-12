@@ -78,6 +78,25 @@ class OrganizationJoinRequestJooqRepository(
             .map { it.toOrganizationJoinRequest() }
     }
 
+    // 같은 조직·사용자의 PENDING 요청은 부분 유니크 인덱스로 하나뿐이다.
+    // 처리 기한이 지난 요청도 돌려주므로, 대기 중인지는 호출하는 쪽이 isPendingAt으로 판정한다.
+    override fun findPendingByOrganizationIdAndRequesterUserId(
+        organizationId: UUID,
+        requesterUserId: UUID,
+    ): OrganizationJoinRequest? =
+        dsl.selectFrom(ORGANIZATION_JOIN_REQUESTS)
+            .where(
+                ORGANIZATION_JOIN_REQUESTS.ORGANIZATION_ID.eq(organizationId)
+                    .and(ORGANIZATION_JOIN_REQUESTS.REQUESTER_USER_ID.eq(requesterUserId))
+                    .and(
+                        ORGANIZATION_JOIN_REQUESTS.STATUS.eq(
+                            postgresEnumValue("organization_join_request_status", OrganizationJoinRequestStatus.PENDING),
+                        ),
+                    ),
+            )
+            .fetchOne()
+            ?.toOrganizationJoinRequest()
+
     private fun OrganizationJoinRequestsRecord.toOrganizationJoinRequest(): OrganizationJoinRequest =
         OrganizationJoinRequest(
             organization = organizationReference(requireNotNull(organizationId)),

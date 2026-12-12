@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.organization.dto
 
 import com.techtaurant.mainserver.organization.entity.Organization
+import com.techtaurant.mainserver.organization.enums.OrganizationJoinRequestStatus
 import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import io.swagger.v3.oas.annotations.media.Schema
 import java.util.UUID
@@ -44,6 +45,16 @@ data class OrganizationResponse(
     val followerCount: Long,
     @field:Schema(description = "보는 사람이 이 조직을 팔로우 중인지. 비로그인이면 false", example = "true", requiredMode = Schema.RequiredMode.REQUIRED)
     val isFollowing: Boolean,
+    @field:Schema(description = "조직이 비멤버의 가입 요청을 받는지", example = "true", requiredMode = Schema.RequiredMode.REQUIRED)
+    val isAcceptingJoinRequests: Boolean,
+    @field:Schema(
+        description = "보는 사람이 이 조직에 보낸 가입 요청 상태. 대기 중인 요청이 있으면 PENDING, 비로그인이거나 대기 중인 요청이 없으면 null",
+        example = "PENDING",
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+        nullable = true,
+        allowableValues = ["PENDING"],
+    )
+    val viewerJoinRequestStatus: OrganizationJoinRequestStatus?,
 ) {
     companion object {
         fun from(
@@ -53,6 +64,7 @@ data class OrganizationResponse(
             viewerRole: OrganizationRole?,
             followerCount: Long,
             isFollowing: Boolean,
+            viewerJoinRequestStatus: OrganizationJoinRequestStatus?,
         ): OrganizationResponse =
             OrganizationResponse(
                 id = organization.id!!,
@@ -65,6 +77,8 @@ data class OrganizationResponse(
                 viewerRole = viewerRole,
                 followerCount = followerCount,
                 isFollowing = isFollowing,
+                isAcceptingJoinRequests = organization.isAcceptingJoinRequests,
+                viewerJoinRequestStatus = viewerJoinRequestStatus,
             )
     }
 }

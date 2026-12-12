@@ -25,6 +25,11 @@ CREATE UNIQUE INDEX uk_organization_join_requests_organization_id_requester_user
 CREATE INDEX idx_organization_join_requests_organization_id
     ON organization_join_requests (organization_id);
 
+-- 보는 사람의 가입 요청 상태와 요청 취소는 요청한 사용자로 찾고, 사용자 삭제 시 CASCADE도 같은 컬럼으로 요청을 찾는다.
+-- 상태 값은 바인딩 변수로 전달되어 부분 인덱스가 선택되지 않을 수 있으므로 일반 인덱스로 둔다.
+CREATE INDEX idx_organization_join_requests_requester_user_id
+    ON organization_join_requests (requester_user_id);
+
 COMMENT ON TABLE organization_join_requests IS '조직 가입 요청';
 COMMENT ON COLUMN organization_join_requests.requester_user_id IS '가입을 요청한 사용자';
 COMMENT ON COLUMN organization_join_requests.resolver_user_id IS '요청을 승인하거나 거절한 관리자(처리 전이거나 관리자가 삭제되면 NULL)';
