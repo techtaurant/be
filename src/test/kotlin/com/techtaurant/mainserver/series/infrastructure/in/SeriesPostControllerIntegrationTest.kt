@@ -1,0 +1,326 @@
+package com.techtaurant.mainserver.series.infrastructure.`in`
+
+import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.organization.entity.Organization
+import com.techtaurant.mainserver.organization.enums.OrganizationRole
+import com.techtaurant.mainserver.organization.enums.OrganizationStatus
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
+import com.techtaurant.mainserver.organization.requestAs
+import com.techtaurant.mainserver.organization.saveTestMember
+import com.techtaurant.mainserver.organization.saveTestOrganization
+import com.techtaurant.mainserver.organization.saveTestUser
+import com.techtaurant.mainserver.post.entity.Post
+import com.techtaurant.mainserver.post.enums.PostStatus
+import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
+import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
+import com.techtaurant.mainserver.series.entity.Series
+import com.techtaurant.mainserver.series.enums.SeriesStatus
+import com.techtaurant.mainserver.series.infrastructure.out.SeriesPostRepository
+import com.techtaurant.mainserver.series.infrastructure.out.SeriesRepository
+import com.techtaurant.mainserver.user.entity.User
+import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
+import io.restassured.http.ContentType
+import io.restassured.response.ValidatableResponse
+import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers.contains
+import org.hamcrest.Matchers.equalTo
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpStatus
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+@DisplayName("시리즈 글 추가·빼기·순서 변경 통합 테스트")
+class SeriesPostControllerIntegrationTest : IntegrationTest() {
+    @Autowired
+    private lateinit var organizationRepository: OrganizationRepository
+
+    @Autowired
+    private lateinit var organizationMemberRepository: OrganizationMemberRepository
+
+    @Autowired
+    private lateinit var userRepository: UserRepository
+
+    @Autowired
+    private lateinit var seriesRepository: SeriesRepository
+
+    @Autowired
+    private lateinit var seriesPostRepository: SeriesPostRepository
+
+    @Autowired
+    private lateinit var postRepository: PostRepository
+
+    @Autowired
+    private lateinit var jwtTokenProvider: JwtTokenProvider
+
+    @Test
+    @DisplayName("주인은 개인 시리즈 맨 뒤에 보낸 순서대로 글을 담고, 이미 담긴 글과 겹친 ID는 건너뛴다")
+    fun addSeriesPosts_personalSeries_appendsInRequestOrder() {
+        // Given
+        val owner = userRepository.saveTestUser()
+        val seriesId = savePersonalSeries(owner)
+        val (firstPostId, secondPostId, thirdPostId) = List(3) { savePost(owner) }
+        seriesPostRepository.appendPost(seriesId, firstPostId)
+
+        // When
+        addPosts(owner, seriesId, listOf(thirdPostId, firstPostId, secondPostId, thirdPostId)).statusCode(HttpStatus.OK.value())
+
+        // Then
+        assertThat(seriesPostRepository.findPostIdsBySeriesId(seriesId)).containsExactly(firstPostId, thirdPostId, secondPostId)
+    }
+
+    @Test
+    @DisplayName("다른 조직 글·남의 글·개인 시리즈에 넣는 조직 글·비공개 글·없는 글을 보내면 거절하고 아무것도 담지 않는다")
+    fun addSeriesPosts_notAllowedPost_rejectsWholeRequest() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization("테크식당")
+        val otherOrganization = organizationRepository.saveTestOrganization("다른식당")
+        val member = saveMember(organization, OrganizationRole.MEMBER)
+        val otherMember = saveMember(organization, OrganizationRole.MEMBER)
+        val organizationSeriesId = saveOrganizationSeries(organization, member)
+        val personalSeriesId = savePersonalSeries(member)
+        val organizationPostId = savePost(otherMember, organizationId = organization.id)
+        val rejectedPostIdsBySeriesId =
+            mapOf(
+                organizationSeriesId to
+                    listOf(
+                        savePost(member, organizationId = otherOrganization.id),
+                        savePost(member),
+                        savePost(otherMember, organizationId = organization.id, status = PostStatusEnum.PRIVATE),
+                    ),
+                personalSeriesId to listOf(savePost(otherMember), savePost(member, organizationId = organization.id)),
+            )
+
+        // When & Then
+        rejectedPostIdsBySeriesId.forEach { (seriesId, rejectedPostIds) ->
+            rejectedPostIds.forEach { rejectedPostId ->
+                addPosts(member, seriesId, listOf(organizationPostId, rejectedPostId))
+                    .statusCode(HttpStatus.FORBIDDEN.value())
+                    .body("status", equalTo(SeriesStatus.SERIES_POST_NOT_ALLOWED.getCustomStatusCode()))
+            }
+        }
+        addPosts(member, organizationSeriesId, listOf(organizationPostId, UUID.randomUUID()))
+            .statusCode(HttpStatus.NOT_FOUND.value())
+            .body("status", equalTo(PostStatus.POST_NOT_FOUND.getCustomStatusCode()))
+        assertThat(seriesPostRepository.findPostIdsBySeriesId(organizationSeriesId)).isEmpty()
+        assertThat(seriesPostRepository.findPostIdsBySeriesId(personalSeriesId)).isEmpty()
+
+        // 만든 사람이 아닌 멤버의 조직 글도 조직 시리즈에는 담을 수 있다.
+        addPosts(member, organizationSeriesId, listOf(organizationPostId)).statusCode(HttpStatus.OK.value())
+        assertThat(seriesPostRepository.findPostIdsBySeriesId(organizationSeriesId)).containsExactly(organizationPostId)
+    }
+
+    @Test
+    @DisplayName("조직 시리즈는 만든 사람이 아닌 멤버도 글을 다루고, 비멤버와 개인 시리즈의 다른 사용자는 403을 받는다")
+    fun manageSeriesPosts_permission_memberOfOrganizationOrOwner() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val creator = saveMember(organization, OrganizationRole.MEMBER)
+        val otherMember = saveMember(organization, OrganizationRole.MEMBER)
+        val outsider = userRepository.saveTestUser()
+        val organizationSeriesId = saveOrganizationSeries(organization, creator)
+        val (firstPostId, secondPostId) = List(2) { savePost(creator, organizationId = organization.id) }
+        val owner = userRepository.saveTestUser()
+        val personalSeriesId = savePersonalSeries(owner)
+
+        // When & Then
+        addPosts(otherMember, organizationSeriesId, listOf(firstPostId, secondPostId)).statusCode(HttpStatus.OK.value())
+        updatePostOrder(otherMember, organizationSeriesId, listOf(secondPostId, firstPostId)).statusCode(HttpStatus.OK.value())
+        removePost(otherMember, organizationSeriesId, firstPostId).statusCode(HttpStatus.NO_CONTENT.value())
+        assertThat(seriesPostRepository.findPostIdsBySeriesId(organizationSeriesId)).containsExactly(secondPostId)
+        assertThat(postRepository.existsById(firstPostId)).isTrue()
+
+        addPosts(outsider, organizationSeriesId, listOf(firstPostId))
+            .statusCode(HttpStatus.FORBIDDEN.value())
+            .body("status", equalTo(OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED.getCustomStatusCode()))
+        getCandidatePosts(outsider, organizationSeriesId, keyword = null)
+            .statusCode(HttpStatus.FORBIDDEN.value())
+            .body("status", equalTo(OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED.getCustomStatusCode()))
+        addPosts(outsider, personalSeriesId, listOf(savePost(outsider)))
+            .statusCode(HttpStatus.FORBIDDEN.value())
+            .body("status", equalTo(SeriesStatus.CANNOT_MODIFY_OTHERS_SERIES.getCustomStatusCode()))
+        removePost(creator, organizationSeriesId, firstPostId)
+            .statusCode(HttpStatus.NOT_FOUND.value())
+            .body("status", equalTo(SeriesStatus.SERIES_POST_NOT_FOUND.getCustomStatusCode()))
+    }
+
+    @Test
+    @DisplayName("순서 교체는 지금 담긴 글과 같은 집합일 때만 반영하고, 빠지거나 더해지거나 겹친 목록은 409를 반환한다")
+    fun updateSeriesPostOrder_differentPostSet_returnsConflict() {
+        // Given
+        val owner = userRepository.saveTestUser()
+        val seriesId = savePersonalSeries(owner)
+        val (firstPostId, secondPostId, thirdPostId) = List(3) { savePost(owner) }
+        listOf(firstPostId, secondPostId, thirdPostId).forEach { seriesPostRepository.appendPost(seriesId, it) }
+        val staleOrders =
+            listOf(
+                listOf(thirdPostId, firstPostId),
+                listOf(thirdPostId, secondPostId, firstPostId, savePost(owner)),
+                listOf(thirdPostId, firstPostId, firstPostId),
+            )
+
+        // When & Then
+        staleOrders.forEach { staleOrder ->
+            updatePostOrder(owner, seriesId, staleOrder)
+                .statusCode(HttpStatus.CONFLICT.value())
+                .body("status", equalTo(SeriesStatus.SERIES_POST_ORDER_MISMATCH.getCustomStatusCode()))
+        }
+        assertThat(seriesPostRepository.findPostIdsBySeriesId(seriesId)).containsExactly(firstPostId, secondPostId, thirdPostId)
+
+        updatePostOrder(owner, seriesId, listOf(thirdPostId, firstPostId, secondPostId)).statusCode(HttpStatus.OK.value())
+        assertThat(seriesPostRepository.findPostIdsBySeriesId(seriesId)).containsExactly(thirdPostId, firstPostId, secondPostId)
+    }
+
+    @Test
+    @DisplayName("글 추가와 예전 목록으로 보낸 순서 교체가 동시에 오면 시리즈 잠금으로 차례로 처리해 담긴 글과 순서가 어긋나지 않는다")
+    fun addAndReorderSeriesPosts_concurrently_keepsConsistentOrder() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val (adder, reorderer) = List(2) { saveMember(organization, OrganizationRole.MEMBER) }
+        val seriesId = saveOrganizationSeries(organization, adder)
+        val (firstPostId, secondPostId) = List(2) { savePost(adder, organizationId = organization.id) }
+        listOf(firstPostId, secondPostId).forEach { seriesPostRepository.appendPost(seriesId, it) }
+        val addedPostIds = List(2) { savePost(reorderer, organizationId = organization.id) }
+        val startLatch = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(3)
+
+        // When
+        val addStatusFutures =
+            addedPostIds.map { postId ->
+                executor.submit<Int> {
+                    startLatch.await()
+                    addPosts(adder, seriesId, listOf(postId)).extract().statusCode()
+                }
+            }
+        val reorderStatusFuture =
+            executor.submit<Int> {
+                startLatch.await()
+                updatePostOrder(reorderer, seriesId, listOf(secondPostId, firstPostId)).extract().statusCode()
+            }
+        startLatch.countDown()
+        val addStatusCodes = addStatusFutures.map { it.get(10, TimeUnit.SECONDS) }
+        val reorderStatusCode = reorderStatusFuture.get(10, TimeUnit.SECONDS)
+        executor.shutdown()
+
+        // Then
+        assertThat(addStatusCodes).containsOnly(HttpStatus.OK.value())
+        val savedPostIds = seriesPostRepository.findPostIdsBySeriesId(seriesId)
+        assertThat(savedPostIds).containsExactlyInAnyOrderElementsOf(listOf(firstPostId, secondPostId) + addedPostIds)
+        val expectedFirstTwo =
+            if (reorderStatusCode == HttpStatus.OK.value()) {
+                listOf(
+                    secondPostId,
+                    firstPostId,
+                )
+            } else {
+                listOf(firstPostId, secondPostId)
+            }
+        assertThat(reorderStatusCode).isIn(HttpStatus.OK.value(), HttpStatus.CONFLICT.value())
+        assertThat(savedPostIds.take(2)).isEqualTo(expectedFirstTwo)
+    }
+
+    @Test
+    @DisplayName("후보 조회는 담을 수 있는 발행 글만 제목 검색어로 찾고, 이미 담겼는지와 다른 시리즈에 담긴 수를 알려 준다")
+    fun getSeriesCandidatePosts_returnsAddablePostsWithSeriesState() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val member = saveMember(organization, OrganizationRole.MEMBER)
+        val seriesId = saveOrganizationSeries(organization, member)
+        val otherSeriesId = saveOrganizationSeries(organization, member)
+        val containedPostId = savePost(member, organizationId = organization.id, title = "코틀린 100% 입문")
+        val sharedPostId = savePost(member, organizationId = organization.id, title = "코틀린 코루틴")
+        savePost(member, organizationId = organization.id, title = "자바 입문")
+        savePost(member, organizationId = organization.id, title = "코틀린 비공개", status = PostStatusEnum.PRIVATE)
+        savePost(member, title = "코틀린 개인 글")
+        seriesPostRepository.appendPost(seriesId, containedPostId)
+        listOf(containedPostId, sharedPostId).forEach { seriesPostRepository.appendPost(otherSeriesId, it) }
+
+        // When & Then
+        getCandidatePosts(member, seriesId, keyword = "코틀린")
+            .statusCode(HttpStatus.OK.value())
+            .body("data.postId", contains(sharedPostId.toString(), containedPostId.toString()))
+            .body("data.alreadyInSeries", contains(false, true))
+            .body("data.otherSeriesCount", contains(1, 1))
+            .body("data[0].authorName", equalTo(member.name))
+        getCandidatePosts(member, seriesId, keyword = "100%")
+            .body("data.postId", contains(containedPostId.toString()))
+    }
+
+    private fun saveMember(
+        organization: Organization,
+        role: OrganizationRole,
+    ): User {
+        val user = userRepository.saveTestUser()
+        organizationMemberRepository.saveTestMember(organization, user, role)
+        return user
+    }
+
+    private fun savePersonalSeries(owner: User): UUID =
+        seriesRepository.save(Series(ownerUser = owner, ownerOrganization = null, creator = owner, title = "시리즈", description = null)).id!!
+
+    private fun saveOrganizationSeries(
+        organization: Organization,
+        creator: User,
+    ): UUID =
+        seriesRepository.save(
+            Series(ownerUser = null, ownerOrganization = organization, creator = creator, title = "시리즈", description = null),
+        ).id!!
+
+    private fun savePost(
+        author: User,
+        organizationId: UUID? = null,
+        title: String = "글",
+        status: PostStatusEnum = PostStatusEnum.PUBLISHED,
+    ): UUID =
+        postRepository.save(Post(title = title, content = "본문", author = author, status = status, organizationId = organizationId)).id!!
+
+    private fun addPosts(
+        requester: User,
+        seriesId: UUID,
+        postIds: List<UUID>,
+    ): ValidatableResponse =
+        jwtTokenProvider.requestAs(requester)
+            .contentType(ContentType.JSON)
+            .body(mapOf("postIds" to postIds))
+            .`when`()
+            .post("/api/series/{seriesId}/posts", seriesId)
+            .then()
+
+    private fun removePost(
+        requester: User,
+        seriesId: UUID,
+        postId: UUID,
+    ): ValidatableResponse =
+        jwtTokenProvider.requestAs(requester)
+            .`when`()
+            .delete("/api/series/{seriesId}/posts/{postId}", seriesId, postId)
+            .then()
+
+    private fun updatePostOrder(
+        requester: User,
+        seriesId: UUID,
+        postIds: List<UUID>,
+    ): ValidatableResponse =
+        jwtTokenProvider.requestAs(requester)
+            .contentType(ContentType.JSON)
+            .body(mapOf("postIds" to postIds))
+            .`when`()
+            .put("/api/series/{seriesId}/posts/order", seriesId)
+            .then()
+
+    private fun getCandidatePosts(
+        requester: User,
+        seriesId: UUID,
+        keyword: String?,
+    ): ValidatableResponse =
+        jwtTokenProvider.requestAs(requester)
+            .apply { keyword?.let { queryParam("keyword", it) } }
+            .`when`()
+            .get("/api/series/{seriesId}/candidate-posts", seriesId)
+            .then()
+}
