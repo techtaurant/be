@@ -80,6 +80,18 @@
         <td>나를 팔로우한 사용자의 프로필</td>
         <td>USER의 targetId로 해당 사용자의 프로필 화면으로 이동합니다. 수신자 본인은 arguments에서 제외되어 내려오므로 USER는 항상 팔로우한 사용자입니다.</td>
     </tr>
+    <tr>
+        <td><code>ORGANIZATION_INVITE</code></td>
+        <td>USER, ORGANIZATION</td>
+        <td>내가 받은 조직 초대 목록</td>
+        <td>내가 받은 조직 초대 목록(<code>GET /api/users/me/organization-invites</code>) 화면으로 이동해 ORGANIZATION의 targetId와 같은 <code>organizationId</code>의 초대를 강조합니다. USER는 초대한 관리자입니다. 목록에 그 초대가 없으면(수락·거절·취소·만료) ORGANIZATION의 targetId로 조직 페이지로 이동합니다.</td>
+    </tr>
+    <tr>
+        <td><code>CONTENT_DELETED_BY_ADMIN</code></td>
+        <td>USER, ORGANIZATION, POST 또는 SERIES</td>
+        <td>글·시리즈를 삭제한 조직의 페이지</td>
+        <td>삭제된 글·시리즈는 열 수 없으므로 ORGANIZATION의 targetId로 조직 페이지로 이동합니다. POST가 있으면 삭제된 것이 글, SERIES가 있으면 시리즈이고, 그 targetId는 이미 삭제된 ID입니다. USER는 삭제한 조직 관리자입니다.</td>
+    </tr>
     </tbody>
 </table>
 </div>
