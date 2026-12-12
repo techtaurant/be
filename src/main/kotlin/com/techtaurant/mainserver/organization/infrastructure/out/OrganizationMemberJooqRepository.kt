@@ -58,6 +58,15 @@ class OrganizationMemberJooqRepository(
             .fetch()
             .map { it.toOrganizationMember() }
 
+    override fun deleteByOrganizationIdAndUserId(
+        organizationId: UUID,
+        userId: UUID,
+    ) {
+        dsl.deleteFrom(ORGANIZATION_MEMBERS)
+            .where(ORGANIZATION_MEMBERS.ORGANIZATION_ID.eq(organizationId).and(ORGANIZATION_MEMBERS.USER_ID.eq(userId)))
+            .execute()
+    }
+
     override fun countByOrganizationId(organizationId: UUID): Long =
         dsl.fetchCount(ORGANIZATION_MEMBERS, ORGANIZATION_MEMBERS.ORGANIZATION_ID.eq(organizationId)).toLong()
 
