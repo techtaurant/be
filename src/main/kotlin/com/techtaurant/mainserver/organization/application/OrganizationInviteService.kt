@@ -13,9 +13,11 @@ import com.techtaurant.mainserver.organization.entity.OrganizationMember
 import com.techtaurant.mainserver.organization.enums.OrganizationInviteCandidateState
 import com.techtaurant.mainserver.organization.enums.OrganizationInviteResult
 import com.techtaurant.mainserver.organization.enums.OrganizationInviteStatus
+import com.techtaurant.mainserver.organization.enums.OrganizationJoinRequestStatus
 import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import com.techtaurant.mainserver.organization.enums.OrganizationStatus
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationInviteRepository
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationJoinRequestRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.user.application.UserProfileImageReadService
@@ -34,6 +36,7 @@ class OrganizationInviteService(
     private val organizationRepository: OrganizationRepository,
     private val organizationMemberRepository: OrganizationMemberRepository,
     private val organizationInviteRepository: OrganizationInviteRepository,
+    private val organizationJoinRequestRepository: OrganizationJoinRequestRepository,
     private val userRepository: UserRepository,
     private val userReadService: UserReadService,
     private val userProfileImageReadService: UserProfileImageReadService,
@@ -165,6 +168,7 @@ class OrganizationInviteService(
         organizationMemberRepository.save(OrganizationMember(organization = invite.organization, user = invite.invitee, role = invite.role))
         invite.status = OrganizationInviteStatus.ACCEPTED
         organizationInviteRepository.save(invite)
+        cancelPendingJoinRequest(invite.organization.id!!, userId)
     }
 
     @Transactional
@@ -199,6 +203,20 @@ class OrganizationInviteService(
             throw ApiException(OrganizationStatus.ORGANIZATION_INVITE_NOT_FOUND)
         }
         return invite
+    }
+
+    // 초대 수락으로 멤버가 된 사용자의 대기 가입 요청을 남겨 두면 관리자의 대기 목록에 멤버의 요청이 계속 보이므로 함께 취소한다.
+    private fun cancelPendingJoinRequest(
+        organizationId: UUID,
+        requesterUserId: UUID,
+    ) {
+        val joinRequest = organizationJoinRequestRepository.findPendingByOrganizationIdAndRequesterUserId(organizationId, requesterUserId)
+        if (joinRequest == null || !joinRequest.isPendingAt(Instant.now())) {
+            return
+        }
+
+        joinRequest.status = OrganizationJoinRequestStatus.CANCELED
+        organizationJoinRequestRepository.save(joinRequest)
     }
 
     private fun getInvite(inviteId: UUID): OrganizationInvite =

@@ -21,6 +21,7 @@ enum class OrganizationStatus(
     ORGANIZATION_NOT_ACCEPTING_JOIN_REQUESTS(HttpStatus.FORBIDDEN.value(), 9011, "가입 요청을 받지 않는 조직입니다"),
     ORGANIZATION_JOIN_REQUEST_ALREADY_EXISTS(HttpStatus.CONFLICT.value(), 9012, "이미 대기 중인 조직 가입 요청이 있습니다"),
     ORGANIZATION_JOIN_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND.value(), 9013, "대기 중인 조직 가입 요청을 찾을 수 없습니다"),
+    ORGANIZATION_JOIN_REQUEST_ALREADY_RESOLVED(HttpStatus.CONFLICT.value(), 9014, "이미 처리된 조직 가입 요청입니다"),
     ;
 
     override fun getHttpStatusCode(): Int = httpStatusCode
