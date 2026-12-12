@@ -2,9 +2,11 @@ package com.techtaurant.mainserver.organization.infrastructure.`in`
 
 import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.organization.application.OrganizationFollowService
+import com.techtaurant.mainserver.organization.application.OrganizationMemberService
 import com.techtaurant.mainserver.organization.application.OrganizationWriteService
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationRequest
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationResponse
+import com.techtaurant.mainserver.organization.dto.UpdateOrganizationMemberRoleRequest
 import com.techtaurant.mainserver.organization.dto.UpdateOrganizationRequest
 import com.techtaurant.mainserver.security.SecurityConstants
 import jakarta.validation.Valid
@@ -25,6 +27,7 @@ import java.util.UUID
 class OrganizationController(
     private val organizationWriteService: OrganizationWriteService,
     private val organizationFollowService: OrganizationFollowService,
+    private val organizationMemberService: OrganizationMemberService,
 ) : OrganizationControllerDocs {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -62,5 +65,26 @@ class OrganizationController(
         @PathVariable organizationId: UUID,
     ) {
         organizationFollowService.unfollow(userId, organizationId)
+    }
+
+    @PatchMapping("/{organizationId}/members/{targetUserId}")
+    override fun updateMemberRole(
+        @AuthenticationPrincipal userId: UUID,
+        @PathVariable organizationId: UUID,
+        @PathVariable targetUserId: UUID,
+        @RequestBody request: UpdateOrganizationMemberRoleRequest,
+    ): ApiResponse<Unit> {
+        organizationMemberService.updateMemberRole(userId, organizationId, targetUserId, request.role)
+        return ApiResponse.ok(Unit)
+    }
+
+    @DeleteMapping("/{organizationId}/members/{targetUserId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    override fun deleteMember(
+        @AuthenticationPrincipal userId: UUID,
+        @PathVariable organizationId: UUID,
+        @PathVariable targetUserId: UUID,
+    ) {
+        organizationMemberService.deleteMember(userId, organizationId, targetUserId)
     }
 }
