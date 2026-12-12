@@ -18,6 +18,11 @@ CREATE UNIQUE INDEX uk_organization_invites_pending_organization_id_invitee_user
     ON organization_invites (organization_id, invitee_user_id)
     WHERE status = 'PENDING';
 
+-- 받은 초대 목록은 초대받은 사용자로 찾고, 사용자 삭제 시 CASCADE도 같은 컬럼으로 초대를 찾는다.
+-- 상태 값은 바인딩 변수로 전달되어 부분 인덱스가 선택되지 않을 수 있으므로 일반 인덱스로 둔다.
+CREATE INDEX idx_organization_invites_invitee_user_id
+    ON organization_invites (invitee_user_id);
+
 COMMENT ON TABLE organization_invites IS '조직 초대';
 COMMENT ON COLUMN organization_invites.invitee_user_id IS '초대받은 사용자';
 COMMENT ON COLUMN organization_invites.inviter_user_id IS '초대한 관리자';

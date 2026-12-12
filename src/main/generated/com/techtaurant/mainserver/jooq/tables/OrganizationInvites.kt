@@ -5,6 +5,7 @@ package com.techtaurant.mainserver.jooq.tables
 
 
 import com.techtaurant.mainserver.jooq.Public
+import com.techtaurant.mainserver.jooq.indexes.IDX_ORGANIZATION_INVITES_INVITEE_USER_ID
 import com.techtaurant.mainserver.jooq.indexes.UK_ORGANIZATION_INVITES_PENDING_ORGANIZATION_ID_INVITEE_USER_ID
 import com.techtaurant.mainserver.jooq.keys.ORGANIZATION_INVITES_PKEY
 import com.techtaurant.mainserver.jooq.keys.ORGANIZATION_INVITES__ORGANIZATION_INVITES_INVITEE_USER_ID_FKEY
@@ -148,7 +149,7 @@ open class OrganizationInvites(
      */
     constructor(): this(DSL.name("organization_invites"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
-    override fun getIndexes(): List<Index> = listOf(UK_ORGANIZATION_INVITES_PENDING_ORGANIZATION_ID_INVITEE_USER_ID)
+    override fun getIndexes(): List<Index> = listOf(IDX_ORGANIZATION_INVITES_INVITEE_USER_ID, UK_ORGANIZATION_INVITES_PENDING_ORGANIZATION_ID_INVITEE_USER_ID)
     override fun getPrimaryKey(): UniqueKey<OrganizationInvitesRecord> = ORGANIZATION_INVITES_PKEY
     override fun getReferences(): List<ForeignKey<OrganizationInvitesRecord, *>> = listOf(ORGANIZATION_INVITES__ORGANIZATION_INVITES_INVITEE_USER_ID_FKEY, ORGANIZATION_INVITES__ORGANIZATION_INVITES_INVITER_USER_ID_FKEY, ORGANIZATION_INVITES__ORGANIZATION_INVITES_ORGANIZATION_ID_FKEY)
     override fun `as`(alias: String): OrganizationInvites = OrganizationInvites(DSL.name(alias), this)
