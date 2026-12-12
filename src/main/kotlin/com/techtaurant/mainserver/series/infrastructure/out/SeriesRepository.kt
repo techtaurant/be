@@ -14,5 +14,8 @@ interface SeriesRepository {
 
     fun findAllByOwnerOrganizationId(ownerOrganizationId: UUID): List<Series>
 
+    // 글이 담긴 시리즈를 만든 순서대로 돌려준다.
+    fun findAllByPostId(postId: UUID): List<Series>
+
     fun deleteById(seriesId: UUID)
 }

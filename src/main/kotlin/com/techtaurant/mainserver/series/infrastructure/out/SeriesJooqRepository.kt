@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.series.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.jooq.tables.Series.Companion.SERIES
+import com.techtaurant.mainserver.jooq.tables.SeriesPosts.Companion.SERIES_POSTS
 import com.techtaurant.mainserver.jooq.tables.records.SeriesRecord
 import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.security.enums.OAuthProvider
@@ -67,6 +68,15 @@ class SeriesJooqRepository(
         dsl.selectFrom(SERIES)
             .where(SERIES.OWNER_ORGANIZATION_ID.eq(ownerOrganizationId))
             .fetch()
+            .map { it.toSeries() }
+
+    override fun findAllByPostId(postId: UUID): List<Series> =
+        dsl.select(SERIES.asterisk())
+            .from(SERIES)
+            .join(SERIES_POSTS).on(SERIES_POSTS.SERIES_ID.eq(SERIES.ID))
+            .where(SERIES_POSTS.POST_ID.eq(postId))
+            .orderBy(SERIES.CREATED_AT_UTC, SERIES.ID)
+            .fetchInto(SERIES)
             .map { it.toSeries() }
 
     // 담긴 글 연결(series_posts)은 FK ON DELETE CASCADE로 함께 지워지고 글은 남는다.
