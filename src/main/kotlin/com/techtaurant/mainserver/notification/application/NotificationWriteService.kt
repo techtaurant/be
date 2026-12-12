@@ -178,21 +178,39 @@ class NotificationWriteService(
         actorUserId: UUID,
         recipientUserIds: List<UUID>,
         organizationId: UUID,
-    ): UUID {
-        val actor = resolveActor(actorUserId)
-        val recipients = resolveRecipients(recipientUserIds)
-        organizationRepository.getOrganization(organizationId)
-
-        return createNotification(
-            type = NotificationType.ORGANIZATION_INVITE,
-            recipients = recipients,
-            argumentSpecs =
-                listOf(
-                    NotificationArgumentSpec(NotificationTargetType.USER, actor.id!!),
-                    NotificationArgumentSpec(NotificationTargetType.ORGANIZATION, organizationId),
-                ),
+    ): UUID =
+        createActorOrganizationNotification(
+            NotificationType.ORGANIZATION_INVITE,
+            actorUserId,
+            recipientUserIds,
+            organizationId,
         )
-    }
+
+    @Transactional
+    fun createOrganizationJoinRequestedNotification(
+        actorUserId: UUID,
+        recipientUserIds: List<UUID>,
+        organizationId: UUID,
+    ): UUID =
+        createActorOrganizationNotification(
+            NotificationType.ORGANIZATION_JOIN_REQUESTED,
+            actorUserId,
+            recipientUserIds,
+            organizationId,
+        )
+
+    @Transactional
+    fun createOrganizationJoinApprovedNotification(
+        actorUserId: UUID,
+        recipientUserId: UUID,
+        organizationId: UUID,
+    ): UUID =
+        createActorOrganizationNotification(
+            NotificationType.ORGANIZATION_JOIN_APPROVED,
+            actorUserId,
+            listOf(recipientUserId),
+            organizationId,
+        )
 
     @Transactional
     fun createPostDeletedByAdminNotification(
@@ -249,6 +267,27 @@ class NotificationWriteService(
         if (notifications.isNotEmpty()) {
             notificationRepository.deleteAll(notifications)
         }
+    }
+
+    private fun createActorOrganizationNotification(
+        type: NotificationType,
+        actorUserId: UUID,
+        recipientUserIds: List<UUID>,
+        organizationId: UUID,
+    ): UUID {
+        val actor = resolveActor(actorUserId)
+        val recipients = resolveRecipients(recipientUserIds)
+        organizationRepository.getOrganization(organizationId)
+
+        return createNotification(
+            type = type,
+            recipients = recipients,
+            argumentSpecs =
+                listOf(
+                    NotificationArgumentSpec(NotificationTargetType.USER, actor.id!!),
+                    NotificationArgumentSpec(NotificationTargetType.ORGANIZATION, organizationId),
+                ),
+        )
     }
 
     // 글과 시리즈는 삭제되면 행이 사라지므로 존재를 확인하지 않고 ID만 남긴다. 삭제 전후 어느 시점에 불러도 같은 알림이 된다.

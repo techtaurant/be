@@ -167,4 +167,24 @@ class OrganizationController(
     ): ApiResponse<List<OrganizationJoinRequestResponse>> {
         return ApiResponse.ok(organizationJoinRequestService.getPendingJoinRequests(userId, organizationId))
     }
+
+    @PostMapping("/{organizationId}/join-requests/{joinRequestId}/approve")
+    override fun approveJoinRequest(
+        @AuthenticationPrincipal userId: UUID,
+        @PathVariable organizationId: UUID,
+        @PathVariable joinRequestId: UUID,
+    ): ApiResponse<Unit> {
+        organizationJoinRequestService.approveJoinRequest(userId, organizationId, joinRequestId)
+        return ApiResponse.ok(Unit)
+    }
+
+    @PostMapping("/{organizationId}/join-requests/{joinRequestId}/reject")
+    override fun rejectJoinRequest(
+        @AuthenticationPrincipal userId: UUID,
+        @PathVariable organizationId: UUID,
+        @PathVariable joinRequestId: UUID,
+    ): ApiResponse<Unit> {
+        organizationJoinRequestService.rejectJoinRequest(userId, organizationId, joinRequestId)
+        return ApiResponse.ok(Unit)
+    }
 }
