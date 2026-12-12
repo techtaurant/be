@@ -14,6 +14,9 @@ interface OrganizationMemberRepository {
 
     fun findAllByOrganizationId(organizationId: UUID): List<OrganizationMember>
 
+    // 사용자가 멤버인 조직을 가입한 순서대로 돌려준다.
+    fun findAllByUserId(userId: UUID): List<OrganizationMember>
+
     fun findAllByUserIdAndOrganizationIdIn(
         userId: UUID,
         organizationIds: Collection<UUID>,
