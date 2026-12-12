@@ -137,16 +137,19 @@ class OrganizationPostWriteIntegrationTest : IntegrationTest() {
     }
 
     @Test
-    @DisplayName("조직 글을 발행하면 조직 팔로워에게만 새 글 알림이 가고 작성자 팔로워와 조직을 팔로우한 작성자 본인은 받지 않는다")
-    fun createPost_published_notifiesOrganizationFollowersOnly() {
+    @DisplayName("조직 글을 발행하면 조직 팔로워와 작성자 팔로워에게 새 글 알림이 한 번씩 가고 조직을 팔로우한 작성자 본인은 받지 않는다")
+    fun createPost_published_notifiesOrganizationAndAuthorFollowersOnce() {
         // Given
         val organization = organizationRepository.saveTestOrganization()
         val member = saveMember(organization, OrganizationRole.MEMBER)
         val organizationFollower = userRepository.saveTestUser()
         val authorFollower = userRepository.saveTestUser()
+        val bothFollower = userRepository.saveTestUser()
         organizationFollowRepository.saveIfAbsent(OrganizationFollow(organization = organization, user = organizationFollower))
         organizationFollowRepository.saveIfAbsent(OrganizationFollow(organization = organization, user = member))
+        organizationFollowRepository.saveIfAbsent(OrganizationFollow(organization = organization, user = bothFollower))
         userFollowRepository.save(UserFollow(follower = authorFollower, following = member))
+        userFollowRepository.save(UserFollow(follower = bothFollower, following = member))
 
         // When
         val postId = createPost(member, organization.id, categoryPath = null).statusCode(HttpStatus.CREATED.value()).extractPostId()
@@ -156,7 +159,10 @@ class OrganizationPostWriteIntegrationTest : IntegrationTest() {
             .body("data.content", hasSize<Any>(1))
             .body("data.content[0].type", equalTo("FOLLOWER_POST"))
             .body("data.content[0].arguments.targetId", contains(member.id.toString(), postId.toString()))
-        getNotifications(authorFollower).body("data.content", hasSize<Any>(0))
+        getNotifications(authorFollower)
+            .body("data.content", hasSize<Any>(1))
+            .body("data.content[0].type", equalTo("FOLLOWER_POST"))
+        getNotifications(bothFollower).body("data.content", hasSize<Any>(1))
         getNotifications(member).body("data.content", hasSize<Any>(0))
     }
 
