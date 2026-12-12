@@ -24,6 +24,7 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.verify
+import io.mockk.verifyOrder
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
@@ -260,6 +261,28 @@ class PostWriteServiceValidationTest {
             assertThat(leafCategory?.depth).isEqualTo(2)
             assertThat(leafCategory?.parent).isEqualTo(existingRoot)
             verify(exactly = 1) { categoryRepository.save(any()) }
+        }
+
+        @Test
+        @DisplayName("사용자 카테고리는 단계마다 사용자 소유자 유형·ID·경로로 만든 락 안에서 찾거나 만든다")
+        fun createPost_withNestedCategoryPath_locksEachLevelByUserOwner() {
+            // given
+            every { categoryRepository.findByUserAndPath(author, any()) } returns null
+            every { categoryRepository.save(any()) } answers {
+                firstArg<Category>().apply { id = UUID.randomUUID() }
+            }
+
+            // when
+            postWriteService.createPost(
+                author.id!!,
+                CreatePostRequest(title = "제목", content = "본문", categoryPath = "java/spring"),
+            )
+
+            // then
+            verifyOrder {
+                distributedLock.withLockAndTransaction<Category>("category:USER:${author.id}:java", any(), any())
+                distributedLock.withLockAndTransaction<Category>("category:USER:${author.id}:java/spring", any(), any())
+            }
         }
     }
 

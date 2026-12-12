@@ -322,7 +322,8 @@ class PostWriteService(
         for ((index, curPathSegment) in pathSegments.withIndex()) {
             totalPath = if (totalPath.isEmpty()) curPathSegment else "$totalPath/$curPathSegment"
 
-            val lockKey = "category:${user.id}:$totalPath"
+            // 카테고리 소유자가 사용자 또는 조직이므로 락 키에 소유자 유형을 넣어 category:{소유자 유형}:{소유자 ID}:{경로} 형식으로 맞춘다.
+            val lockKey = "category:USER:${user.id}:$totalPath"
             parentCategory =
                 distributedLock.withLockAndTransaction(lockKey) {
                     categoryRepository.findByUserAndPath(user, totalPath)
