@@ -13,6 +13,7 @@ import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.post.infrastructure.out.PostCoauthorRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.series.entity.Series
@@ -54,6 +55,9 @@ class SeriesPostControllerIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var postRepository: PostRepository
+
+    @Autowired
+    private lateinit var postCoauthorRepository: PostCoauthorRepository
 
     @Autowired
     private lateinit var jwtTokenProvider: JwtTokenProvider
@@ -249,6 +253,30 @@ class SeriesPostControllerIntegrationTest : IntegrationTest() {
             .body("data[0].authorName", equalTo(member.name))
         getCandidatePosts(member, seriesId, keyword = "100%")
             .body("data.postId", contains(containedPostId.toString()))
+    }
+
+    @Test
+    @DisplayName("개인 시리즈에는 주인이 공동 저자로 참여한 개인 글을 담고 후보로 보여 주지만, 공동 저자로 참여한 조직 글은 담지 않는다")
+    fun addSeriesPosts_personalSeries_containsCoauthoredPersonalPost() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val owner = saveMember(organization, OrganizationRole.MEMBER)
+        val author = saveMember(organization, OrganizationRole.MEMBER)
+        val seriesId = savePersonalSeries(owner)
+        val coauthoredPostId = savePost(author, title = "공동 저자 글")
+        val coauthoredOrganizationPostId = savePost(author, organizationId = organization.id, title = "공동 저자 조직 글")
+        savePost(author, title = "남의 글")
+        listOf(coauthoredPostId, coauthoredOrganizationPostId).forEach { postCoauthorRepository.saveCoauthors(it, listOf(owner.id!!)) }
+
+        // When & Then
+        getCandidatePosts(owner, seriesId, keyword = null)
+            .statusCode(HttpStatus.OK.value())
+            .body("data.postId", contains(coauthoredPostId.toString()))
+        addPosts(owner, seriesId, listOf(coauthoredOrganizationPostId))
+            .statusCode(HttpStatus.FORBIDDEN.value())
+            .body("status", equalTo(SeriesStatus.SERIES_POST_NOT_ALLOWED.getCustomStatusCode()))
+        addPosts(owner, seriesId, listOf(coauthoredPostId)).statusCode(HttpStatus.OK.value())
+        assertThat(seriesPostRepository.findPostIdsBySeriesId(seriesId)).containsExactly(coauthoredPostId)
     }
 
     private fun saveMember(
