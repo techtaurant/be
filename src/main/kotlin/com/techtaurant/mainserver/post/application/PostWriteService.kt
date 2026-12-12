@@ -280,14 +280,17 @@ class PostWriteService(
         organizationMemberRepository.validateMember(organizationId, userId)
     }
 
-    // 조직 글은 작성자 팔로워가 아니라 조직 팔로워에게 알린다. 조직을 팔로우한 작성자 본인은 받는 사람에서 뺀다.
+    // 조직 글은 작성자 팔로워와 조직 팔로워 모두에게 알린다. 두 목록에 다 있는 사람은 한 번만 받고,
+    // 조직을 팔로우한 작성자 본인은 받는 사람에서 뺀다.
     private fun createFollowerPostNotification(post: Post) {
         val authorId = post.author.id ?: return
+        val authorFollowerIds = userFollowRepository.findFollowerIdsByFollowingId(authorId)
         val followerIds =
             if (post.organizationId == null) {
-                userFollowRepository.findFollowerIdsByFollowingId(authorId)
+                authorFollowerIds
             } else {
-                organizationFollowRepository.findFollowerIdsByOrganizationId(post.organizationId) - authorId
+                val organizationFollowerIds = organizationFollowRepository.findFollowerIdsByOrganizationId(post.organizationId)
+                (authorFollowerIds + organizationFollowerIds).distinct() - authorId
             }
         if (followerIds.isEmpty()) {
             return
