@@ -21,6 +21,7 @@ import com.techtaurant.mainserver.post.entity.Tag
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.post.infrastructure.out.CategoryRepository
+import com.techtaurant.mainserver.post.infrastructure.out.PostCoauthorRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserStatus
@@ -44,6 +45,7 @@ class PostWriteService(
     private val organizationMemberRepository: OrganizationMemberRepository,
     private val organizationFollowRepository: OrganizationFollowRepository,
     private val postPermissionPolicy: PostPermissionPolicy,
+    private val postCoauthorRepository: PostCoauthorRepository,
 ) {
     companion object {
         private const val MAX_CATEGORY_DEPTH = 5
@@ -55,12 +57,14 @@ class PostWriteService(
      * DRAFT 상태일 경우 빈 제목/본문에 기본값을 설정하고, PUBLISHED/PRIVATE 상태일 경우 제목/본문이 필수입니다.
      * 썸네일은 상태와 무관하게 저장하며, DRAFT는 첨부를 확정하지 않으므로 tmp 경로의 미확정 첨부를 그대로 가리킵니다.
      * 발행 대상 조직을 지정하면 그 조직 멤버만 작성할 수 있고, 카테고리는 조직 카테고리에서 찾거나 만듭니다.
+     * 공동 저자는 작성자와 서로 팔로우하는 사용자만, 조직 글이면 그 조직 멤버만 지정할 수 있습니다.
      *
      * @param userId 작성자 ID
      * @param request 게시물 생성 요청
      * @return 생성된 게시물 응답
      * @throws ApiException 카테고리 depth 초과 시 CATEGORY_DEPTH_EXCEEDED, 필수 필드 누락 시 TITLE_REQUIRED/CONTENT_REQUIRED,
-     * 없는 조직이면 ORGANIZATION_NOT_FOUND, 조직 멤버가 아니면 ORGANIZATION_MEMBER_REQUIRED
+     * 없는 조직이면 ORGANIZATION_NOT_FOUND, 조직 멤버가 아니면 ORGANIZATION_MEMBER_REQUIRED,
+     * 공동 저자가 작성자 본인이면 CANNOT_ADD_SELF_AS_COAUTHOR, 맞팔로우가 아니면 COAUTHOR_NOT_MUTUAL_FOLLOW, 조직 비멤버면 COAUTHOR_NOT_ORGANIZATION_MEMBER
      */
     @Transactional
     fun createPost(
@@ -69,6 +73,8 @@ class PostWriteService(
     ): PostResponse {
         val author = findUserById(userId)
         request.organizationId?.let { organizationId -> validateOrganizationWriter(organizationId, userId) }
+        val coauthorIds = request.coauthorIds.orEmpty().distinct()
+        validateNewCoauthors(userId, request.organizationId, coauthorIds)
         val status = request.status ?: PostStatusEnum.PUBLISHED
 
         val title =
@@ -115,6 +121,7 @@ class PostWriteService(
                 request.thumbnailAttachmentId,
             )
         val savedPost = postRepository.save(post)
+        postCoauthorRepository.saveCoauthors(savedPost.id!!, coauthorIds)
 
         // thumbnail_image는 attachments를 참조하는 FK라, 존재하지 않는 첨부 ID가 오면
         // 존재 검증보다 먼저 쓰일 경우 NOT_FOUND 대신 FK 위반으로 실패한다.
@@ -147,7 +154,8 @@ class PostWriteService(
 
     /**
      * 게시물을 수정합니다.
-     * 요청에 포함된 필드만 업데이트하며, 작성자 권한을 검증합니다. 조직 글은 그 조직 멤버인 작성자만 고칠 수 있습니다.
+     * 요청에 포함된 필드만 업데이트하며, 작성자 또는 공동 저자인지 검증합니다. 조직 글은 그 조직 멤버인 작성자와 공동 저자만 고칠 수 있습니다.
+     * 공동 저자 목록은 작성자만 바꿀 수 있고, 새로 더하는 사용자만 맞팔로우와 조직 멤버 여부를 확인합니다.
      * 상태 전환 시 DRAFT를 제외한 상태는 제목과 본문이 필수입니다.
      * DRAFT 상태에서는 생성 경로와 동일하게 첨부 확정과 orphan 정리 없이 첨부 소유와 썸네일만 기록합니다.
      * 본문, 첨부 목록, 썸네일 중 하나라도 전달되면 본문 참조와 현재 썸네일을 기준으로 orphan 첨부를 정리합니다.
@@ -157,7 +165,8 @@ class PostWriteService(
      * @param userId 요청 사용자 ID
      * @return 수정된 게시물 응답
      * @throws ApiException 게시물 없음(POST_NOT_FOUND), 권한 없음(CANNOT_MODIFY_OTHERS_POST), 조직을 떠난 작성자(ORGANIZATION_MEMBER_REQUIRED),
-     * 필수 필드 누락(TITLE_REQUIRED/CONTENT_REQUIRED)
+     * 필수 필드 누락(TITLE_REQUIRED/CONTENT_REQUIRED), 공동 저자 목록을 바꾸려는 공동 저자(CANNOT_MODIFY_COAUTHORS),
+     * 공동 저자 검증 실패(CANNOT_ADD_SELF_AS_COAUTHOR/COAUTHOR_NOT_MUTUAL_FOLLOW/COAUTHOR_NOT_ORGANIZATION_MEMBER)
      */
     @Transactional
     fun updatePost(
@@ -173,6 +182,7 @@ class PostWriteService(
             throw ApiException(resolvePermissionDeniedStatus(post, userId))
         }
 
+        request.coauthorIds?.let { coauthorIds -> replaceCoauthors(post, coauthorIds.distinct(), userId) }
         request.title?.let { post.title = it }
         request.content?.let { post.content = it }
         request.categoryPath?.let { post.category = resolveCategory(it, post.author, post.organizationId) }
@@ -286,6 +296,56 @@ class PostWriteService(
         post: Post,
         userId: UUID,
     ): StatusIfs = if (post.author.id == userId) OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED else PostStatus.CANNOT_MODIFY_OTHERS_POST
+
+    // 공동 저자는 작성자가 맞팔로우하는 사람 중에서 고르므로 목록은 작성자만 바꾼다.
+    // 이미 지정된 공동 저자는 그 뒤 팔로우를 끊거나 조직을 떠나도 목록을 다시 보낼 때 막지 않도록 새로 더하는 사용자만 검증한다.
+    private fun replaceCoauthors(
+        post: Post,
+        requestedCoauthorIds: List<UUID>,
+        editorId: UUID,
+    ) {
+        val postId = post.id!!
+        val currentCoauthorIds = postCoauthorRepository.findCoauthorIdsByPostId(postId).toSet()
+        if (requestedCoauthorIds.toSet() == currentCoauthorIds) {
+            return
+        }
+        if (post.author.id != editorId) {
+            throw ApiException(PostStatus.CANNOT_MODIFY_COAUTHORS)
+        }
+
+        val addedCoauthorIds = requestedCoauthorIds.filterNot { it in currentCoauthorIds }
+        validateNewCoauthors(editorId, post.organizationId, addedCoauthorIds)
+        postCoauthorRepository.deleteCoauthorsExcept(postId, requestedCoauthorIds)
+        postCoauthorRepository.saveCoauthors(postId, addedCoauthorIds)
+    }
+
+    private fun validateNewCoauthors(
+        authorId: UUID,
+        organizationId: UUID?,
+        coauthorIds: List<UUID>,
+    ) {
+        if (coauthorIds.isEmpty()) {
+            return
+        }
+        if (authorId in coauthorIds) {
+            throw ApiException(PostStatus.CANNOT_ADD_SELF_AS_COAUTHOR)
+        }
+
+        val mutualFollowUserIds = userFollowRepository.findMutualFollowUserIds(authorId).toSet()
+        if (!mutualFollowUserIds.containsAll(coauthorIds)) {
+            throw ApiException(PostStatus.COAUTHOR_NOT_MUTUAL_FOLLOW)
+        }
+
+        val isEveryCoauthorOrganizationMember =
+            organizationId == null ||
+                coauthorIds.all {
+                        coauthorId ->
+                    organizationMemberRepository.findByOrganizationIdAndUserId(organizationId, coauthorId) != null
+                }
+        if (!isEveryCoauthorOrganizationMember) {
+            throw ApiException(PostStatus.COAUTHOR_NOT_ORGANIZATION_MEMBER)
+        }
+    }
 
     private fun findUserById(userId: UUID): User {
         return userRepository.findById(userId).orElseThrow {

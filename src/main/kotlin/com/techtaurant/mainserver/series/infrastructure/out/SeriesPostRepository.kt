@@ -34,7 +34,7 @@ interface SeriesPostRepository {
         postId: UUID,
     ): Int
 
-    // 조직 시리즈면 그 조직 글을, 개인 시리즈면 주인의 개인 글을 발행 글 중에서 최신순으로 찾는다.
+    // 조직 시리즈면 그 조직 글을, 개인 시리즈면 주인이 쓰거나 공동 저자로 참여한 개인 글을 발행 글 중에서 최신순으로 찾는다.
     fun findCandidatePosts(
         series: Series,
         titleKeyword: String?,
