@@ -8,10 +8,12 @@ import com.techtaurant.mainserver.jooq.Public
 import com.techtaurant.mainserver.jooq.indexes.IDX_CATEGORIES_PARENT_ID
 import com.techtaurant.mainserver.jooq.indexes.IDX_CATEGORIES_PATH
 import com.techtaurant.mainserver.jooq.indexes.IDX_CATEGORIES_USER_ID
+import com.techtaurant.mainserver.jooq.indexes.UK_CATEGORIES_ORGANIZATION_ID_PATH
 import com.techtaurant.mainserver.jooq.keys.CATEGORIES_PKEY
 import com.techtaurant.mainserver.jooq.keys.CATEGORIES_USER_PATH_UNIQUE
 import com.techtaurant.mainserver.jooq.keys.CATEGORIES__CATEGORIES_PARENT_ID_FKEY
 import com.techtaurant.mainserver.jooq.keys.CATEGORIES__CATEGORIES_USER_ID_FKEY
+import com.techtaurant.mainserver.jooq.keys.CATEGORIES__FK_CATEGORIES_ORGANIZATION_ID
 import com.techtaurant.mainserver.jooq.tables.records.CategoriesRecord
 
 import java.time.LocalDateTime
@@ -118,9 +120,10 @@ open class Categories(
     val UPDATED_AT: TableField<CategoriesRecord, LocalDateTime?> = createField(DSL.name("updated_at"), SQLDataType.LOCALDATETIME(6).nullable(false).defaultValue(DSL.field(DSL.raw("CURRENT_TIMESTAMP"), SQLDataType.LOCALDATETIME)), this, "")
 
     /**
-     * The column <code>public.categories.user_id</code>.
+     * The column <code>public.categories.user_id</code>. 카테고리를 가진 사용자(조직 카테고리면
+     * NULL)
      */
-    val USER_ID: TableField<CategoriesRecord, UUID?> = createField(DSL.name("user_id"), SQLDataType.UUID.nullable(false), this, "")
+    val USER_ID: TableField<CategoriesRecord, UUID?> = createField(DSL.name("user_id"), SQLDataType.UUID, this, "카테고리를 가진 사용자(조직 카테고리면 NULL)")
 
     /**
      * The column <code>public.categories.created_at_utc</code>.
@@ -131,6 +134,12 @@ open class Categories(
      * The column <code>public.categories.updated_at_utc</code>.
      */
     val UPDATED_AT_UTC: TableField<CategoriesRecord, OffsetDateTime?> = createField(DSL.name("updated_at_utc"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "")
+
+    /**
+     * The column <code>public.categories.organization_id</code>. 카테고리를 가진
+     * 조직(사용자 카테고리면 NULL)
+     */
+    val ORGANIZATION_ID: TableField<CategoriesRecord, UUID?> = createField(DSL.name("organization_id"), SQLDataType.UUID, this, "카테고리를 가진 조직(사용자 카테고리면 NULL)")
 
     private constructor(alias: Name, aliased: Table<CategoriesRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<CategoriesRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
@@ -151,12 +160,13 @@ open class Categories(
      */
     constructor(): this(DSL.name("categories"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
-    override fun getIndexes(): List<Index> = listOf(IDX_CATEGORIES_PARENT_ID, IDX_CATEGORIES_PATH, IDX_CATEGORIES_USER_ID)
+    override fun getIndexes(): List<Index> = listOf(IDX_CATEGORIES_PARENT_ID, IDX_CATEGORIES_PATH, IDX_CATEGORIES_USER_ID, UK_CATEGORIES_ORGANIZATION_ID_PATH)
     override fun getPrimaryKey(): UniqueKey<CategoriesRecord> = CATEGORIES_PKEY
     override fun getUniqueKeys(): List<UniqueKey<CategoriesRecord>> = listOf(CATEGORIES_USER_PATH_UNIQUE)
-    override fun getReferences(): List<ForeignKey<CategoriesRecord, *>> = listOf(CATEGORIES__CATEGORIES_PARENT_ID_FKEY, CATEGORIES__CATEGORIES_USER_ID_FKEY)
+    override fun getReferences(): List<ForeignKey<CategoriesRecord, *>> = listOf(CATEGORIES__CATEGORIES_PARENT_ID_FKEY, CATEGORIES__CATEGORIES_USER_ID_FKEY, CATEGORIES__FK_CATEGORIES_ORGANIZATION_ID)
     override fun getChecks(): List<Check<CategoriesRecord>> = listOf(
-        Internal.createCheck(this, DSL.name("categories_depth_check"), "(((depth >= 1) AND (depth <= 5)))", true)
+        Internal.createCheck(this, DSL.name("categories_depth_check"), "(((depth >= 1) AND (depth <= 5)))", true),
+        Internal.createCheck(this, DSL.name("ck_categories_single_owner"), "((num_nonnulls(user_id, organization_id) = 1))", true)
     )
     override fun `as`(alias: String): Categories = Categories(DSL.name(alias), this)
     override fun `as`(alias: Name): Categories = Categories(alias, this)
