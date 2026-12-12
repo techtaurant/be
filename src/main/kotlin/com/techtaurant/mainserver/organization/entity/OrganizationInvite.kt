@@ -17,4 +17,7 @@ class OrganizationInvite(
     val role: OrganizationRole,
     val expiresAt: Instant,
     var status: OrganizationInviteStatus = OrganizationInviteStatus.PENDING,
-) : EntityBase()
+) : EntityBase() {
+    // 만료는 배치 없이 읽는 시점에 판정하므로, 상태가 PENDING이어도 만료 시각이 지났으면 대기 중이 아니다.
+    fun isPendingAt(now: Instant): Boolean = status == OrganizationInviteStatus.PENDING && expiresAt.isAfter(now)
+}

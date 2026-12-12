@@ -23,7 +23,7 @@ class OrganizationMemberService(
         role: OrganizationRole,
     ) {
         lockOrganization(organizationId)
-        validateAdmin(organizationId, userId)
+        organizationMemberRepository.validateAdmin(organizationId, userId)
         val targetMember = getMember(organizationId, targetUserId)
         if (targetMember.role == OrganizationRole.ADMIN && role != OrganizationRole.ADMIN) {
             validateAnotherAdminExists(organizationId)
@@ -42,7 +42,7 @@ class OrganizationMemberService(
         lockOrganization(organizationId)
         // 본인 탈퇴는 역할과 상관없이 허용하고, 다른 멤버를 내보내는 것만 관리자로 제한한다.
         if (userId != targetUserId) {
-            validateAdmin(organizationId, userId)
+            organizationMemberRepository.validateAdmin(organizationId, userId)
         }
         val targetMember = getMember(organizationId, targetUserId)
         if (targetMember.role == OrganizationRole.ADMIN) {
@@ -55,17 +55,7 @@ class OrganizationMemberService(
     // 같은 조직의 역할 변경·내보내기를 조직 행 잠금으로 줄 세운다.
     // 잠그지 않으면 두 관리자가 동시에 서로를 강등하거나 함께 탈퇴할 때 둘 다 관리자 수를 2로 읽어 관리자가 0명이 된다.
     private fun lockOrganization(organizationId: UUID) {
-        organizationRepository.findByIdForUpdate(organizationId).orElseThrow { ApiException(OrganizationStatus.ORGANIZATION_NOT_FOUND) }
-    }
-
-    private fun validateAdmin(
-        organizationId: UUID,
-        userId: UUID,
-    ) {
-        val requester = organizationMemberRepository.findByOrganizationIdAndUserId(organizationId, userId)
-        if (requester?.role != OrganizationRole.ADMIN) {
-            throw ApiException(OrganizationStatus.ORGANIZATION_ADMIN_REQUIRED)
-        }
+        organizationRepository.getOrganizationForUpdate(organizationId)
     }
 
     private fun getMember(
