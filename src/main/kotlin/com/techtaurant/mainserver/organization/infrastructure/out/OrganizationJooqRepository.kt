@@ -45,6 +45,9 @@ class OrganizationJooqRepository(
     override fun findByIdForUpdate(id: UUID): Optional<Organization> =
         Optional.ofNullable(dsl.selectFrom(ORGANIZATIONS).where(ORGANIZATIONS.ID.eq(id)).forNoKeyUpdate().fetchOne()?.toOrganization())
 
+    override fun findAllByIdIn(ids: Collection<UUID>): List<Organization> =
+        dsl.selectFrom(ORGANIZATIONS).where(ORGANIZATIONS.ID.`in`(ids)).fetch().map { it.toOrganization() }
+
     private fun OrganizationsRecord.toOrganization(): Organization =
         Organization(
             name = requireNotNull(name),
