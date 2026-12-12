@@ -29,4 +29,13 @@ interface UserFollowRepository {
     fun findAllByFollowingIdOrderByCreatedAtDesc(followingId: UUID): List<UserFollow>
 
     fun findFollowerIdsByFollowingId(followingId: UUID): List<UUID>
+
+    // 두 사용자가 서로를 팔로우하고 있을 때만 true다. 한쪽만 팔로우하면 false다.
+    fun existsMutualFollow(
+        firstUserId: UUID,
+        secondUserId: UUID,
+    ): Boolean
+
+    // 사용자와 서로 팔로우하는 사용자 ID를 그 사용자가 최근에 팔로우한 순서대로 돌려준다.
+    fun findMutualFollowUserIds(userId: UUID): List<UUID>
 }
