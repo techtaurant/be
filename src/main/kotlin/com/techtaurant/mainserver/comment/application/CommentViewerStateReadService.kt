@@ -3,7 +3,7 @@ package com.techtaurant.mainserver.comment.application
 import com.techtaurant.mainserver.comment.dto.CommentViewerStateResponse
 import com.techtaurant.mainserver.comment.entity.CommentLikeLog
 import com.techtaurant.mainserver.comment.infrastructure.out.CommentLikeLogRepository
-import com.techtaurant.mainserver.comment.infrastructure.out.CommentRepositoryCustom
+import com.techtaurant.mainserver.comment.infrastructure.out.CommentRepository
 import com.techtaurant.mainserver.common.enums.LikeStatus
 import com.techtaurant.mainserver.user.application.UserBanService
 import org.springframework.stereotype.Service
@@ -13,7 +13,7 @@ import java.util.UUID
 @Service
 @Transactional(readOnly = true)
 class CommentViewerStateReadService(
-    private val commentRepository: CommentRepositoryCustom,
+    private val commentRepository: CommentRepository,
     private val commentLikeLogRepository: CommentLikeLogRepository,
     private val userBanService: UserBanService,
 ) {

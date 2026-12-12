@@ -1,25 +1,24 @@
 package com.techtaurant.mainserver.link.infrastructure.out
 
 import com.techtaurant.mainserver.link.entity.LinkReadLog
-import org.springframework.data.repository.Repository
 import java.util.UUID
 
-interface LinkReadLogRepository : Repository<LinkReadLog, UUID>, LinkReadLogRepositoryCustom {
-    override fun save(log: LinkReadLog): LinkReadLog
+interface LinkReadLogRepository {
+    fun save(log: LinkReadLog): LinkReadLog
 
-    override fun delete(log: LinkReadLog)
+    fun delete(log: LinkReadLog)
 
-    override fun findByUserIdAndLinkId(
+    fun findByUserIdAndLinkId(
         userId: UUID,
         linkId: UUID,
     ): LinkReadLog?
 
-    override fun existsByUserIdAndLinkId(
+    fun existsByUserIdAndLinkId(
         userId: UUID,
         linkId: UUID,
     ): Boolean
 
-    override fun findByUserIdAndLinkIdIn(
+    fun findByUserIdAndLinkIdIn(
         userId: UUID,
         linkIds: List<UUID>,
     ): List<LinkReadLog>

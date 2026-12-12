@@ -1,23 +1,17 @@
 package com.techtaurant.mainserver.comment.infrastructure.out
 
+import com.techtaurant.mainserver.comment.dto.CommentCursor
 import com.techtaurant.mainserver.comment.entity.Comment
-import org.springframework.data.repository.Repository
+import com.techtaurant.mainserver.comment.enums.CommentSortType
 import java.util.Optional
 import java.util.UUID
 
-interface CommentRepository : Repository<Comment, UUID>, CommentRepositoryCustom {
-    override fun findById(id: UUID): Optional<Comment>
+interface CommentRepository {
+    fun save(comment: Comment): Comment
 
-    override fun existsById(id: UUID): Boolean
+    fun saveAll(comments: Iterable<Comment>): List<Comment>
 
-    /**
-     * 게시물의 삭제되지 않은 댓글을 생성 시간 오름차순으로 조회합니다.
-     * 대댓글은 부모 댓글 다음에 오도록 정렬됩니다.
-     *
-     * @param postId 게시물 ID
-     * @return 댓글 목록 (생성 시간 오름차순)
-     */
-    override fun findByPostIdAndDeletedAtIsNullOrderByCreatedAtAsc(postId: UUID): List<Comment>
+    fun deleteAllInBatch()
 
     /**
      * 댓글의 좋아요수를 원자적으로 1 증가시킵니다.
@@ -31,7 +25,7 @@ interface CommentRepository : Repository<Comment, UUID>, CommentRepositoryCustom
      *
      * @param commentId 좋아요수를 증가시킬 댓글 ID
      */
-    override fun incrementLikeCount(commentId: UUID)
+    fun incrementLikeCount(commentId: UUID)
 
     /**
      * 댓글의 좋아요수를 원자적으로 1 감소시킵니다.
@@ -45,19 +39,72 @@ interface CommentRepository : Repository<Comment, UUID>, CommentRepositoryCustom
      *
      * @param commentId 좋아요수를 감소시킬 댓글 ID
      */
-    override fun decrementLikeCount(commentId: UUID)
+    fun decrementLikeCount(commentId: UUID)
 
     /**
      * 부모 댓글의 대댓글 수를 원자적으로 1 증가시킵니다.
      *
      * @param commentId 부모 댓글 ID
      */
-    override fun incrementReplyCount(commentId: UUID)
+    fun incrementReplyCount(commentId: UUID)
 
     /**
      * 부모 댓글의 대댓글 수를 원자적으로 1 감소시킵니다.
      *
      * @param commentId 부모 댓글 ID
      */
-    override fun decrementReplyCount(commentId: UUID)
+    fun decrementReplyCount(commentId: UUID)
+
+    /**
+     * 게시물의 삭제되지 않은 댓글을 생성 시간 오름차순으로 조회합니다.
+     * 대댓글은 부모 댓글 다음에 오도록 정렬됩니다.
+     *
+     * @param postId 게시물 ID
+     * @return 댓글 목록 (생성 시간 오름차순)
+     */
+    fun findByPostIdAndDeletedAtIsNullOrderByCreatedAtAsc(postId: UUID): List<Comment>
+
+    fun findById(id: UUID): Optional<Comment>
+
+    fun existsById(id: UUID): Boolean
+
+    /**
+     * 삭제된 댓글을 포함해 댓글 ID 목록에 해당하는 댓글을 조회합니다.
+     *
+     * @param commentIds 댓글 ID 목록
+     * @return 댓글 목록
+     */
+    fun findCommentsByIdsIncludingDeleted(commentIds: List<UUID>): List<Comment>
+
+    /**
+     * 삭제된 댓글을 포함해 부모 댓글 목록을 조회합니다. (depth=0)
+     *
+     * @param postId 게시물 ID
+     * @param cursor 커서 (null이면 첫 페이지)
+     * @param size 페이지 크기
+     * @param sortType 정렬 타입
+     * @return 부모 댓글 목록
+     */
+    fun findParentCommentsIncludingDeletedWithConditions(
+        postId: UUID,
+        cursor: CommentCursor?,
+        size: Int,
+        sortType: CommentSortType,
+    ): List<Comment>
+
+    /**
+     * 삭제된 댓글을 포함해 대댓글 목록을 조회합니다. (depth=1)
+     *
+     * @param parentId 부모 댓글 ID
+     * @param cursor 커서 (null이면 첫 페이지)
+     * @param size 페이지 크기
+     * @param sortType 정렬 타입
+     * @return 대댓글 목록
+     */
+    fun findRepliesIncludingDeletedWithConditions(
+        parentId: UUID,
+        cursor: CommentCursor?,
+        size: Int,
+        sortType: CommentSortType,
+    ): List<Comment>
 }

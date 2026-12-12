@@ -1,11 +1,10 @@
 package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.techtaurant.mainserver.post.entity.PostViewLog
-import org.springframework.data.repository.Repository
 import java.util.UUID
 
-interface PostViewLogRepository : Repository<PostViewLog, UUID>, PostViewLogRepositoryCustom {
-    override fun save(log: PostViewLog): PostViewLog
+interface PostViewLogRepository {
+    fun save(log: PostViewLog): PostViewLog
 
     /**
      * 특정 사용자가 조회한 게시글 ID 목록을 조회합니다.
@@ -15,7 +14,7 @@ interface PostViewLogRepository : Repository<PostViewLog, UUID>, PostViewLogRepo
      * @param postIds 확인할 게시글 ID 목록
      * @return 사용자가 조회한 게시글 ID 목록
      */
-    override fun findDistinctPostIdsByUserIdAndPostIdIn(
+    fun findDistinctPostIdsByUserIdAndPostIdIn(
         userId: UUID,
         postIds: List<UUID>,
     ): List<UUID>

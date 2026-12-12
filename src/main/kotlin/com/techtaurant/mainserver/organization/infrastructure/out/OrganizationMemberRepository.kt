@@ -2,10 +2,9 @@ package com.techtaurant.mainserver.organization.infrastructure.out
 
 import com.techtaurant.mainserver.organization.entity.OrganizationMember
 import com.techtaurant.mainserver.organization.enums.OrganizationRole
-import org.springframework.data.repository.Repository
 import java.util.UUID
 
-interface OrganizationMemberRepository : Repository<OrganizationMember, UUID> {
+interface OrganizationMemberRepository {
     fun save(member: OrganizationMember): OrganizationMember
 
     fun findByOrganizationIdAndUserId(
