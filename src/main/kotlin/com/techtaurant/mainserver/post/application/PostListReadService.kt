@@ -1,12 +1,15 @@
 package com.techtaurant.mainserver.post.application
 
 import com.techtaurant.mainserver.common.dto.CursorPageResponse
+import com.techtaurant.mainserver.organization.application.getOrganization
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.post.dto.CategoryResponse
 import com.techtaurant.mainserver.post.dto.DraftListItemResponse
 import com.techtaurant.mainserver.post.dto.PostCursor
 import com.techtaurant.mainserver.post.dto.PostListItemResponse
 import com.techtaurant.mainserver.post.dto.PostListTagResponse
 import com.techtaurant.mainserver.post.dto.PostMetadataResponse
+import com.techtaurant.mainserver.post.dto.PostOrganizationResponse
 import com.techtaurant.mainserver.post.dto.PostViewerStateResponse
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.PostPeriod
@@ -32,6 +35,8 @@ class PostListReadService(
     private val userProfileImageResolver: UserProfileImageResolver,
     private val expiredDraftCleanupService: ExpiredDraftCleanupService,
     private val postPermissionPolicy: PostPermissionPolicy,
+    private val postOrganizationResolver: PostOrganizationResolver,
+    private val organizationRepository: OrganizationRepository,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -71,18 +76,62 @@ class PostListReadService(
         tagIds: List<UUID>? = null,
         keyword: String? = null,
     ): CursorPageResponse<PostListItemResponse> {
+        val visibilityScope = PostVisibilityScope.from(currentUserId = currentUserId, authorId = authorId)
         val postPage =
             getPostPage(
                 cursor = cursor,
                 size = size,
                 period = period,
                 sortType = sortType,
-                currentUserId = currentUserId,
-                authorId = authorId,
+                visibilityScope = visibilityScope,
                 categoryId = categoryId,
                 tagIds = tagIds,
                 keyword = keyword,
             )
+
+        return toPostListPage(postPage, currentUserId)
+    }
+
+    /**
+     * 조직에 발행된 게시물 목록을 커서 기반 페이지네이션으로 조회
+     *
+     * 공개 글과 보는 사람 본인의 비공개 글을 반환하며, 보는 사람이 차단한 작성자의 글은 제외합니다.
+     * 조직이 없으면 ORGANIZATION_NOT_FOUND 예외를 던집니다.
+     *
+     * @param organizationId 조직 ID
+     * @param categoryId 조직 카테고리 필터 (null이면 전체)
+     */
+    fun getOrganizationPosts(
+        organizationId: UUID,
+        cursor: String?,
+        size: Int,
+        period: PostPeriod,
+        sortType: PostSortType,
+        categoryId: UUID?,
+        currentUserId: UUID?,
+    ): CursorPageResponse<PostListItemResponse> {
+        organizationRepository.getOrganization(organizationId)
+
+        val visibilityScope = PostVisibilityScope.OrganizationVisible(organizationId = organizationId, currentUserId = currentUserId)
+        val postPage =
+            getPostPage(
+                cursor = cursor,
+                size = size,
+                period = period,
+                sortType = sortType,
+                visibilityScope = visibilityScope,
+                categoryId = categoryId,
+                tagIds = null,
+                keyword = null,
+            )
+
+        return toPostListPage(postPage, currentUserId)
+    }
+
+    private fun toPostListPage(
+        postPage: CursorPageResponse<Post>,
+        currentUserId: UUID?,
+    ): CursorPageResponse<PostListItemResponse> {
         val content = postPage.content
 
         val metadataByPostId =
@@ -97,6 +146,7 @@ class PostListReadService(
         val permissionByPostId = postPermissionPolicy.getPostPermissions(content, currentUserId)
         val authorProfileImageUrlByUserId =
             userProfileImageResolver.resolve(content.map { it.author }.distinctBy { it.id })
+        val organizationByOrganizationId = postOrganizationResolver.resolve(content)
 
         return CursorPageResponse(
             content =
@@ -109,6 +159,7 @@ class PostListReadService(
                         permission = permissionByPostId.getValue(postId),
                         authorProfileImageUrl =
                             authorProfileImageUrlByUserId[post.author.id] ?: post.author.getFallbackProfileImageUrl(),
+                        organization = post.organizationId?.let { organizationByOrganizationId[it] },
                     )
                 },
             nextCursor = postPage.nextCursor,
@@ -122,8 +173,7 @@ class PostListReadService(
         size: Int,
         period: PostPeriod,
         sortType: PostSortType,
-        currentUserId: UUID?,
-        authorId: UUID?,
+        visibilityScope: PostVisibilityScope,
         categoryId: UUID?,
         tagIds: List<UUID>?,
         keyword: String?,
@@ -135,7 +185,6 @@ class PostListReadService(
             return emptyPostPage()
         }
 
-        val visibilityScope = PostVisibilityScope.from(currentUserId = currentUserId, authorId = authorId)
         val sortedPosts =
             postRepository.findPostsWithConditions(
                 cursor = postCursor,
@@ -149,6 +198,7 @@ class PostListReadService(
                 tagIds = normalizedTagIds,
                 viewerId = visibilityScope.viewerId,
                 keyword = keyword,
+                organizationId = visibilityScope.organizationId,
             )
         val hasNext = sortedPosts.size > size
         val contentWithSortValues = sortedPosts.take(size)
@@ -281,6 +331,7 @@ class PostListReadService(
         viewerState: PostViewerStateResponse?,
         permission: PostPermission,
         authorProfileImageUrl: String,
+        organization: PostOrganizationResponse?,
     ): PostListItemResponse {
         return PostListItemResponse(
             id = post.id!!,
@@ -289,6 +340,7 @@ class PostListReadService(
             authorId = post.author.id!!,
             authorName = post.author.name,
             authorProfileImageUrl = authorProfileImageUrl,
+            organization = organization,
             thumbnailUrl = metadata.thumbnailUrl,
             category = post.category?.let(CategoryResponse::from),
             isRead = viewerState?.isRead ?: false,

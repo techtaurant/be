@@ -19,6 +19,8 @@ data class PostListItemResponse(
     val authorName: String,
     @field:Schema(description = "작성자 프로필 이미지 URL")
     val authorProfileImageUrl: String,
+    @field:Schema(description = "게시물이 발행된 조직 (개인 글이면 null)", nullable = true)
+    val organization: PostOrganizationResponse?,
     @field:Schema(description = "게시물 썸네일 이미지 URL")
     val thumbnailUrl: String,
     @field:Schema(description = "게시물 카테고리")
