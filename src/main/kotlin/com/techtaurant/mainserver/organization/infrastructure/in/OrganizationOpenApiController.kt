@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.organization.infrastructure.`in`
 
 import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.organization.application.OrganizationReadService
+import com.techtaurant.mainserver.organization.dto.OrganizationMemberResponse
 import com.techtaurant.mainserver.organization.dto.OrganizationResponse
 import com.techtaurant.mainserver.security.SecurityConstants
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -22,5 +23,12 @@ class OrganizationOpenApiController(
         @AuthenticationPrincipal userId: UUID?,
     ): ApiResponse<OrganizationResponse> {
         return ApiResponse.ok(organizationReadService.getOrganization(organizationId, userId))
+    }
+
+    @GetMapping("/{organizationId}/members")
+    override fun getMembers(
+        @PathVariable organizationId: UUID,
+    ): ApiResponse<List<OrganizationMemberResponse>> {
+        return ApiResponse.ok(organizationReadService.getMembers(organizationId))
     }
 }

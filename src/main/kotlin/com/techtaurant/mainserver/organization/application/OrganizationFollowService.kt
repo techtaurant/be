@@ -1,9 +1,7 @@
 package com.techtaurant.mainserver.organization.application
 
 import com.techtaurant.mainserver.common.exception.ApiException
-import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.organization.entity.OrganizationFollow
-import com.techtaurant.mainserver.organization.enums.OrganizationStatus
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationFollowRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.user.enums.UserStatus
@@ -23,7 +21,7 @@ class OrganizationFollowService(
         userId: UUID,
         organizationId: UUID,
     ) {
-        val organization = getOrganization(organizationId)
+        val organization = organizationRepository.getOrganization(organizationId)
         // 탈퇴한 사용자의 토큰도 인증 필터를 통과하므로 팔로우를 저장하기 전에 사용자가 있는지 확인한다.
         val user = userRepository.findById(userId).orElseThrow { ApiException(UserStatus.USER_NOT_FOUND) }
 
@@ -35,11 +33,8 @@ class OrganizationFollowService(
         userId: UUID,
         organizationId: UUID,
     ) {
-        getOrganization(organizationId)
+        organizationRepository.getOrganization(organizationId)
 
         organizationFollowRepository.deleteByOrganizationIdAndUserId(organizationId, userId)
     }
-
-    private fun getOrganization(organizationId: UUID): Organization =
-        organizationRepository.findById(organizationId).orElseThrow { ApiException(OrganizationStatus.ORGANIZATION_NOT_FOUND) }
 }
