@@ -48,7 +48,7 @@ interface PostControllerDocs {
 
     @Operation(
         summary = "게시물 수정",
-        description = "게시물의 내용을 수정하거나 상태를 전환합니다. 작성자만 수정 가능합니다.",
+        description = "게시물의 내용을 수정하거나 상태를 전환합니다. 작성자만 수정 가능하며, 조직 글은 그 조직 멤버인 작성자만 수정할 수 있습니다.",
     )
     @SwaggerApiResponse(
         responseCode = "200",
@@ -62,6 +62,7 @@ interface PostControllerDocs {
             ),
             ApiErrorCodeResponse(JwtStatus::class, ["AUTHENTICATION_REQUIRED"]),
             ApiErrorCodeResponse(LockStatus::class, ["LOCK_ACQUISITION_FAILED"]),
+            ApiErrorCodeResponse(OrganizationStatus::class, ["ORGANIZATION_MEMBER_REQUIRED"]),
             ApiErrorCodeResponse(DefaultStatus::class, ["UNKNOWN_EXCEPTION"]),
         ],
     )
@@ -113,13 +114,16 @@ interface PostControllerDocs {
 
     @Operation(
         summary = "게시물 삭제",
-        description = "게시물과 연관된 S3 첨부파일을 함께 삭제합니다. 작성자만 삭제 가능합니다.",
+        description =
+            "게시물과 연관된 S3 첨부파일을 함께 삭제합니다. 작성자만 삭제 가능하며, 조직 글은 그 조직 멤버인 작성자와 조직 관리자가 삭제할 수 있습니다. " +
+                "조직 관리자가 다른 멤버의 글을 삭제하면 작성자에게 CONTENT_DELETED_BY_ADMIN 알림을 보냅니다.",
     )
     @SwaggerApiResponse(responseCode = "204", description = "삭제 성공")
     @ApiErrorCodeResponses(
         [
             ApiErrorCodeResponse(PostStatus::class, ["POST_NOT_FOUND", "CANNOT_MODIFY_OTHERS_POST"]),
             ApiErrorCodeResponse(JwtStatus::class, ["AUTHENTICATION_REQUIRED"]),
+            ApiErrorCodeResponse(OrganizationStatus::class, ["ORGANIZATION_MEMBER_REQUIRED"]),
             ApiErrorCodeResponse(DefaultStatus::class, ["UNKNOWN_EXCEPTION"]),
         ],
     )

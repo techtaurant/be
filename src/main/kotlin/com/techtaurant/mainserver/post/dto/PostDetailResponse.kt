@@ -23,6 +23,8 @@ import java.util.UUID
  * @property likeStatus 현재 사용자의 좋아요 상태
  * @property status 게시물 상태 (DRAFT: 임시저장, PUBLISHED: 발행, PRIVATE: 비공개)
  * @property isRead 현재 사용자가 읽음 표시한 게시물인지 여부 (비회원은 항상 false)
+ * @property canEdit 현재 사용자가 수정할 수 있는 게시물인지 여부 (비회원은 항상 false)
+ * @property canDelete 현재 사용자가 삭제할 수 있는 게시물인지 여부 (비회원은 항상 false)
  * @property thumbnailAttachmentId 대표 썸네일로 지정된 첨부 ID
  * @property attachmentPresignedUrls attachmentId와 presigned URL 매핑 목록
  * @property createdAt 작성일
@@ -54,6 +56,10 @@ data class PostDetailResponse(
     val status: PostStatusEnum,
     @field:Schema(description = "현재 사용자가 읽음 표시한 게시물인지 여부")
     val isRead: Boolean,
+    @field:Schema(description = "현재 사용자가 이 게시물을 수정할 수 있는지 여부 (비회원은 항상 false)")
+    val canEdit: Boolean,
+    @field:Schema(description = "현재 사용자가 이 게시물을 삭제할 수 있는지 여부 (조직 관리자는 다른 멤버의 조직 글도 true, 비회원은 항상 false)")
+    val canDelete: Boolean,
     @field:Schema(
         description =
             "대표 썸네일로 지정된 첨부 ID (지정하지 않았으면 null). " +
@@ -76,6 +82,8 @@ data class PostDetailResponse(
          * @param post 게시물 엔티티
          * @param likeStatus 현재 사용자의 좋아요 상태
          * @param isRead 현재 사용자가 읽음 표시한 게시물인지 여부
+         * @param canEdit 현재 사용자가 수정할 수 있는 게시물인지 여부
+         * @param canDelete 현재 사용자가 삭제할 수 있는 게시물인지 여부
          * @param attachmentPresignedUrls attachmentId와 presigned URL 매핑 목록
          * @return 게시물 상세 응답 DTO
          */
@@ -83,6 +91,8 @@ data class PostDetailResponse(
             post: Post,
             likeStatus: LikeStatus,
             isRead: Boolean,
+            canEdit: Boolean,
+            canDelete: Boolean,
             authorProfileImageUrl: String,
             content: String = post.content,
             attachmentPresignedUrls: List<PostDetailAttachmentPresignedUrlResponse> = emptyList(),
@@ -100,6 +110,8 @@ data class PostDetailResponse(
                 likeStatus = likeStatus,
                 status = post.status,
                 isRead = isRead,
+                canEdit = canEdit,
+                canDelete = canDelete,
                 thumbnailAttachmentId = post.thumbnailImage,
                 attachmentPresignedUrls = attachmentPresignedUrls,
                 createdAt = post.createdAt,

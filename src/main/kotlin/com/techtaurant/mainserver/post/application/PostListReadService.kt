@@ -31,6 +31,7 @@ class PostListReadService(
     private val postViewerStateReadService: PostViewerStateReadService,
     private val userProfileImageResolver: UserProfileImageResolver,
     private val expiredDraftCleanupService: ExpiredDraftCleanupService,
+    private val postPermissionPolicy: PostPermissionPolicy,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -93,6 +94,7 @@ class PostListReadService(
                 ?.let { postViewerStateReadService.getPostViewerStatesForPosts(it, content) }
                 ?.associateBy { it.postId }
                 .orEmpty()
+        val permissionByPostId = postPermissionPolicy.getPostPermissions(content, currentUserId)
         val authorProfileImageUrlByUserId =
             userProfileImageResolver.resolve(content.map { it.author }.distinctBy { it.id })
 
@@ -104,6 +106,7 @@ class PostListReadService(
                         post = post,
                         metadata = metadataByPostId.getValue(postId),
                         viewerState = viewerStateByPostId[postId],
+                        permission = permissionByPostId.getValue(postId),
                         authorProfileImageUrl =
                             authorProfileImageUrlByUserId[post.author.id] ?: post.author.getFallbackProfileImageUrl(),
                     )
@@ -276,6 +279,7 @@ class PostListReadService(
         post: Post,
         metadata: PostMetadataResponse,
         viewerState: PostViewerStateResponse?,
+        permission: PostPermission,
         authorProfileImageUrl: String,
     ): PostListItemResponse {
         return PostListItemResponse(
@@ -293,6 +297,8 @@ class PostListReadService(
             likeCount = metadata.likeCount,
             commentCount = metadata.commentCount,
             status = metadata.status,
+            canEdit = permission.canEdit,
+            canDelete = permission.canDelete,
             createdAt = post.createdAt,
             updatedAt = post.updatedAt,
         )
