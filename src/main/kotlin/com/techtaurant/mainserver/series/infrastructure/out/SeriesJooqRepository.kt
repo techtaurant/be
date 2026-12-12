@@ -57,6 +57,18 @@ class SeriesJooqRepository(
             .fetchOne()
             ?.toSeries()
 
+    override fun findAllByOwnerUserId(ownerUserId: UUID): List<Series> =
+        dsl.selectFrom(SERIES)
+            .where(SERIES.OWNER_USER_ID.eq(ownerUserId))
+            .fetch()
+            .map { it.toSeries() }
+
+    override fun findAllByOwnerOrganizationId(ownerOrganizationId: UUID): List<Series> =
+        dsl.selectFrom(SERIES)
+            .where(SERIES.OWNER_ORGANIZATION_ID.eq(ownerOrganizationId))
+            .fetch()
+            .map { it.toSeries() }
+
     // 담긴 글 연결(series_posts)은 FK ON DELETE CASCADE로 함께 지워지고 글은 남는다.
     override fun deleteById(seriesId: UUID) {
         dsl.deleteFrom(SERIES)

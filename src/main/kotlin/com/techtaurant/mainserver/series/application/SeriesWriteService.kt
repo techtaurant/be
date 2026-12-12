@@ -4,7 +4,6 @@ import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.notification.application.NotificationWriteService
 import com.techtaurant.mainserver.organization.application.getOrganization
 import com.techtaurant.mainserver.organization.application.validateMember
-import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import com.techtaurant.mainserver.organization.enums.OrganizationStatus
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
@@ -32,6 +31,7 @@ class SeriesWriteService(
     private val organizationRepository: OrganizationRepository,
     private val organizationMemberRepository: OrganizationMemberRepository,
     private val notificationWriteService: NotificationWriteService,
+    private val seriesPermissionPolicy: SeriesPermissionPolicy,
 ) {
     @Transactional
     fun createSeries(
@@ -114,7 +114,7 @@ class SeriesWriteService(
 
         val requesterRole = organizationMemberRepository.findByOrganizationIdAndUserId(ownerOrganizationId, userId)?.role
         val isCreator = series.creator.id == userId
-        val canManage = (isCreator && requesterRole != null) || requesterRole == OrganizationRole.ADMIN
+        val canManage = seriesPermissionPolicy.decideSeriesPermission(series, userId, requesterRole).canManage
         if (!canManage) {
             // 자기 시리즈인데 거절됐다면 조직을 떠난 만든 사람이므로 남의 시리즈와 구분해 알려 준다.
             val deniedStatus = if (isCreator) OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED else SeriesStatus.CANNOT_MODIFY_OTHERS_SERIES
