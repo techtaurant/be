@@ -7,4 +7,8 @@ interface SeriesRepository {
     fun save(series: Series): Series
 
     fun findById(seriesId: UUID): Series?
+
+    fun findByIdForUpdate(seriesId: UUID): Series?
+
+    fun deleteById(seriesId: UUID)
 }

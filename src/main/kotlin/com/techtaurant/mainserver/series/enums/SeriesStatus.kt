@@ -9,6 +9,7 @@ enum class SeriesStatus(
     private val description: String,
 ) : StatusIfs {
     SERIES_NOT_FOUND(HttpStatus.NOT_FOUND.value(), 10001, "시리즈를 찾을 수 없습니다"),
+    CANNOT_MODIFY_OTHERS_SERIES(HttpStatus.FORBIDDEN.value(), 10002, "다른 사용자의 시리즈를 수정할 수 없습니다"),
     ;
 
     override fun getHttpStatusCode(): Int = httpStatusCode
