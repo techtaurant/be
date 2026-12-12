@@ -14,6 +14,11 @@ interface CategoryRepository {
         path: String,
     ): Category?
 
+    fun findByOrganizationIdAndPath(
+        organizationId: UUID,
+        path: String,
+    ): Category?
+
     /**
      * 유저의 전체 카테고리 조회
      */

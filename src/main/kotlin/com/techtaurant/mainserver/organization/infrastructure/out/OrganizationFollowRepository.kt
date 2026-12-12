@@ -13,6 +13,8 @@ interface OrganizationFollowRepository {
 
     fun countByOrganizationId(organizationId: UUID): Long
 
+    fun findFollowerIdsByOrganizationId(organizationId: UUID): List<UUID>
+
     fun existsByOrganizationIdAndUserId(
         organizationId: UUID,
         userId: UUID,
