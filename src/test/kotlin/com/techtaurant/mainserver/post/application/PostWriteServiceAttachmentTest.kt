@@ -53,6 +53,7 @@ class PostWriteServiceAttachmentTest {
             organizationRepository = mockk(),
             organizationMemberRepository = mockk(),
             organizationFollowRepository = mockk(),
+            postPermissionPolicy = PostPermissionPolicy(mockk()),
         )
 
     private lateinit var author: User

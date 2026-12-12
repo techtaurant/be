@@ -1,6 +1,5 @@
 package com.techtaurant.mainserver.post.dto
 
-import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
@@ -36,41 +35,12 @@ data class PostListItemResponse(
     val commentCount: Long,
     @field:Schema(description = "게시물 상태 (DRAFT: 임시저장, PUBLISHED: 발행, PRIVATE: 비공개)")
     val status: PostStatusEnum,
+    @field:Schema(description = "로그인한 사용자가 이 게시물을 수정할 수 있는지 여부 (비회원은 항상 false)")
+    val canEdit: Boolean,
+    @field:Schema(description = "로그인한 사용자가 이 게시물을 삭제할 수 있는지 여부 (조직 관리자는 다른 멤버의 조직 글도 true, 비회원은 항상 false)")
+    val canDelete: Boolean,
     @field:Schema(description = "작성일")
     val createdAt: Instant,
     @field:Schema(description = "최종 수정일")
     val updatedAt: Instant,
-) {
-    companion object {
-        /**
-         * @deprecated PostListReadService.convertToResponse()를 사용하세요.
-         * 이 메서드는 썸네일과 읽음 여부를 처리하지 않습니다.
-         */
-        @Deprecated(
-            message = "Use PostListReadService.convertToResponse() instead",
-            level = DeprecationLevel.WARNING,
-        )
-        fun from(
-            post: Post,
-            authorProfileImageUrl: String,
-        ): PostListItemResponse =
-            PostListItemResponse(
-                id = post.id!!,
-                title = post.title,
-                content = post.content.take(2000),
-                authorId = post.author.id!!,
-                authorName = post.author.name,
-                authorProfileImageUrl = authorProfileImageUrl,
-                thumbnailUrl = "",
-                category = post.category?.let(CategoryResponse::from),
-                isRead = false,
-                tags = post.tags.map { PostListTagResponse.from(it) },
-                viewCount = post.viewCount,
-                likeCount = post.likeCount,
-                commentCount = post.commentCount,
-                status = post.status,
-                createdAt = post.createdAt,
-                updatedAt = post.updatedAt,
-            )
-    }
-}
+)

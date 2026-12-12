@@ -4,9 +4,11 @@ import com.techtaurant.mainserver.attachment.application.AttachmentService
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.lock.DistributedLock
+import com.techtaurant.mainserver.common.status.StatusIfs
 import com.techtaurant.mainserver.notification.application.NotificationWriteService
 import com.techtaurant.mainserver.organization.application.getOrganization
 import com.techtaurant.mainserver.organization.application.validateMember
+import com.techtaurant.mainserver.organization.enums.OrganizationStatus
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationFollowRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
@@ -41,6 +43,7 @@ class PostWriteService(
     private val organizationRepository: OrganizationRepository,
     private val organizationMemberRepository: OrganizationMemberRepository,
     private val organizationFollowRepository: OrganizationFollowRepository,
+    private val postPermissionPolicy: PostPermissionPolicy,
 ) {
     companion object {
         private const val MAX_CATEGORY_DEPTH = 5
@@ -144,7 +147,7 @@ class PostWriteService(
 
     /**
      * 게시물을 수정합니다.
-     * 요청에 포함된 필드만 업데이트하며, 작성자 권한을 검증합니다.
+     * 요청에 포함된 필드만 업데이트하며, 작성자 권한을 검증합니다. 조직 글은 그 조직 멤버인 작성자만 고칠 수 있습니다.
      * 상태 전환 시 DRAFT를 제외한 상태는 제목과 본문이 필수입니다.
      * DRAFT 상태에서는 생성 경로와 동일하게 첨부 확정과 orphan 정리 없이 첨부 소유와 썸네일만 기록합니다.
      * 본문, 첨부 목록, 썸네일 중 하나라도 전달되면 본문 참조와 현재 썸네일을 기준으로 orphan 첨부를 정리합니다.
@@ -153,7 +156,8 @@ class PostWriteService(
      * @param request 게시물 수정 요청
      * @param userId 요청 사용자 ID
      * @return 수정된 게시물 응답
-     * @throws ApiException 게시물 없음(POST_NOT_FOUND), 권한 없음(CANNOT_MODIFY_OTHERS_POST), 필수 필드 누락(TITLE_REQUIRED/CONTENT_REQUIRED)
+     * @throws ApiException 게시물 없음(POST_NOT_FOUND), 권한 없음(CANNOT_MODIFY_OTHERS_POST), 조직을 떠난 작성자(ORGANIZATION_MEMBER_REQUIRED),
+     * 필수 필드 누락(TITLE_REQUIRED/CONTENT_REQUIRED)
      */
     @Transactional
     fun updatePost(
@@ -165,8 +169,8 @@ class PostWriteService(
             postRepository.findPostByIdWithAuthorForUpdate(postId)
                 ?: throw ApiException(PostStatus.POST_NOT_FOUND)
 
-        if (post.author.id != userId) {
-            throw ApiException(PostStatus.CANNOT_MODIFY_OTHERS_POST)
+        if (!postPermissionPolicy.getPostPermission(post, userId).canEdit) {
+            throw ApiException(resolvePermissionDeniedStatus(post, userId))
         }
 
         request.title?.let { post.title = it }
@@ -243,10 +247,11 @@ class PostWriteService(
     /**
      * 게시물을 삭제합니다.
      * 연관된 S3 첨부파일과 DB 레코드를 함께 삭제합니다.
+     * 조직 관리자는 다른 멤버의 조직 글도 지울 수 있고, 그때는 작성자에게 관리자 삭제 알림을 보냅니다.
      *
      * @param postId 게시물 ID
      * @param userId 요청 사용자 ID
-     * @throws ApiException 게시물 없음(POST_NOT_FOUND), 권한 없음(CANNOT_MODIFY_OTHERS_POST)
+     * @throws ApiException 게시물 없음(POST_NOT_FOUND), 권한 없음(CANNOT_MODIFY_OTHERS_POST), 조직을 떠난 작성자(ORGANIZATION_MEMBER_REQUIRED)
      */
     @Transactional
     fun deletePost(
@@ -257,14 +262,30 @@ class PostWriteService(
             postRepository.findPostByIdWithAuthorForUpdate(postId)
                 ?: throw ApiException(PostStatus.POST_NOT_FOUND)
 
-        if (post.author.id != userId) {
-            throw ApiException(PostStatus.CANNOT_MODIFY_OTHERS_POST)
+        if (!postPermissionPolicy.getPostPermission(post, userId).canDelete) {
+            throw ApiException(resolvePermissionDeniedStatus(post, userId))
         }
 
         post.thumbnailImage = null
         attachmentService.deleteAttachmentsByReference(postId, AttachmentReferenceType.POST)
         postRepository.delete(post)
+
+        val authorId = post.author.id!!
+        if (authorId != userId) {
+            notificationWriteService.createPostDeletedByAdminNotification(
+                actorUserId = userId,
+                recipientUserId = authorId,
+                organizationId = requireNotNull(post.organizationId),
+                postId = postId,
+            )
+        }
     }
+
+    // 자기 글인데 거절됐다면 조직을 떠난 작성자이므로 남의 글 수정과 구분해 알려 준다.
+    private fun resolvePermissionDeniedStatus(
+        post: Post,
+        userId: UUID,
+    ): StatusIfs = if (post.author.id == userId) OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED else PostStatus.CANNOT_MODIFY_OTHERS_POST
 
     private fun findUserById(userId: UUID): User {
         return userRepository.findById(userId).orElseThrow {
