@@ -73,6 +73,42 @@ class OrganizationControllerSwaggerIntegrationTest : IntegrationTest() {
                     status = OrganizationStatus.ORGANIZATION_NOT_FOUND,
                 ),
                 DocumentedError(
+                    path = ORGANIZATION_MEMBER_PATH,
+                    method = "patch",
+                    httpStatusCode = "403",
+                    status = OrganizationStatus.ORGANIZATION_ADMIN_REQUIRED,
+                ),
+                DocumentedError(
+                    path = ORGANIZATION_MEMBER_PATH,
+                    method = "patch",
+                    httpStatusCode = "404",
+                    status = OrganizationStatus.ORGANIZATION_MEMBER_NOT_FOUND,
+                ),
+                DocumentedError(
+                    path = ORGANIZATION_MEMBER_PATH,
+                    method = "patch",
+                    httpStatusCode = "409",
+                    status = OrganizationStatus.ORGANIZATION_LAST_ADMIN_CANNOT_BE_REMOVED,
+                ),
+                DocumentedError(
+                    path = ORGANIZATION_MEMBER_PATH,
+                    method = "delete",
+                    httpStatusCode = "403",
+                    status = OrganizationStatus.ORGANIZATION_ADMIN_REQUIRED,
+                ),
+                DocumentedError(
+                    path = ORGANIZATION_MEMBER_PATH,
+                    method = "delete",
+                    httpStatusCode = "404",
+                    status = OrganizationStatus.ORGANIZATION_MEMBER_NOT_FOUND,
+                ),
+                DocumentedError(
+                    path = ORGANIZATION_MEMBER_PATH,
+                    method = "delete",
+                    httpStatusCode = "409",
+                    status = OrganizationStatus.ORGANIZATION_LAST_ADMIN_CANNOT_BE_REMOVED,
+                ),
+                DocumentedError(
                     path = OPEN_ORGANIZATION_PATH,
                     method = "get",
                     httpStatusCode = "401",
@@ -136,6 +172,7 @@ class OrganizationControllerSwaggerIntegrationTest : IntegrationTest() {
         const val ORGANIZATIONS_PATH = "/api/organizations"
         const val ORGANIZATION_PATH = "/api/organizations/{organizationId}"
         const val ORGANIZATION_FOLLOW_PATH = "/api/organizations/{organizationId}/follow"
+        const val ORGANIZATION_MEMBER_PATH = "/api/organizations/{organizationId}/members/{targetUserId}"
         const val OPEN_ORGANIZATION_PATH = "/open-api/organizations/{organizationId}"
         const val OPEN_ORGANIZATION_MEMBERS_PATH = "/open-api/organizations/{organizationId}/members"
     }
