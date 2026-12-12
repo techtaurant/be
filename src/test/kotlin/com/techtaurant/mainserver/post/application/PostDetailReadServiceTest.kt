@@ -39,6 +39,7 @@ class PostDetailReadServiceTest {
             attachmentService = attachmentService,
             userProfileImageResolver = userProfileImageResolver,
             postPermissionPolicy = PostPermissionPolicy(mockk()),
+            postOrganizationResolver = PostOrganizationResolver(mockk(), attachmentService),
         )
 
     private lateinit var author: User

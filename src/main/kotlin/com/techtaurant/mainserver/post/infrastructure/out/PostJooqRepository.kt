@@ -215,6 +215,7 @@ class PostJooqRepository(
         tagIds: List<UUID>?,
         viewerId: UUID?,
         keyword: String?,
+        organizationId: UUID?,
     ): List<PostWithSortValue> {
         val rankedPostIds =
             when (sortType) {
@@ -231,6 +232,7 @@ class PostJooqRepository(
                         tagIds,
                         viewerId,
                         keyword,
+                        organizationId,
                     )
                 else ->
                     findStatRankedPostIds(
@@ -245,6 +247,7 @@ class PostJooqRepository(
                         tagIds,
                         viewerId,
                         keyword,
+                        organizationId,
                     )
             }
 
@@ -361,9 +364,20 @@ class PostJooqRepository(
         tagIds: List<UUID>?,
         viewerId: UUID?,
         keyword: String?,
+        organizationId: UUID?,
     ): List<RankedPostId> {
         val sortField = temporalSortField(sortType)
-        val conditions = baseConditions(authorId, statuses, categoryId, visibleToUserId, tagIds, viewerId, keyword).toMutableList()
+        val conditions =
+            baseConditions(
+                authorId,
+                statuses,
+                categoryId,
+                visibleToUserId,
+                tagIds,
+                viewerId,
+                keyword,
+                organizationId,
+            ).toMutableList()
         period.days?.let {
                 days ->
             conditions += POSTS.CREATED_AT_UTC.ge(Instant.now().minus(days.toLong(), ChronoUnit.DAYS).atOffset(ZoneOffset.UTC))
@@ -395,9 +409,20 @@ class PostJooqRepository(
         tagIds: List<UUID>?,
         viewerId: UUID?,
         keyword: String?,
+        organizationId: UUID?,
     ): List<RankedPostId> {
         val sortValue = dailyStatSum(sortType)
-        val conditions = baseConditions(authorId, statuses, categoryId, visibleToUserId, tagIds, viewerId, keyword).toMutableList()
+        val conditions =
+            baseConditions(
+                authorId,
+                statuses,
+                categoryId,
+                visibleToUserId,
+                tagIds,
+                viewerId,
+                keyword,
+                organizationId,
+            ).toMutableList()
         period.days?.let { days -> conditions += POST_DAILY_STATS.STAT_DATE.ge(statsCutoffDate(days)) }
         val cursorCondition = cursor?.let { statsCursorCondition(it, sortValue) }
 
@@ -420,11 +445,13 @@ class PostJooqRepository(
         tagIds: List<UUID>?,
         viewerId: UUID?,
         keyword: String?,
+        organizationId: UUID?,
     ): List<Condition> {
         val conditions = mutableListOf<Condition>()
         conditions += visibilityCondition(statuses, visibleToUserId)
         authorId?.let { conditions += POSTS.AUTHOR_ID.eq(it) }
         categoryId?.let { conditions += POSTS.CATEGORY_ID.eq(it) }
+        organizationId?.let { conditions += POSTS.ORGANIZATION_ID.eq(it) }
         keyword?.let { conditions += keywordCondition(it) }
         tagIds?.takeIf { it.isNotEmpty() }?.let { ids ->
             conditions += DSL.exists(dsl.selectOne().from(POST_TAGS).where(POST_TAGS.POST_ID.eq(POSTS.ID).and(POST_TAGS.TAG_ID.`in`(ids))))
