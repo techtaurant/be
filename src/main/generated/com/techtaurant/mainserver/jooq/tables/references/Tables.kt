@@ -31,6 +31,7 @@ import com.techtaurant.mainserver.jooq.tables.PostTags
 import com.techtaurant.mainserver.jooq.tables.PostViewLog
 import com.techtaurant.mainserver.jooq.tables.Posts
 import com.techtaurant.mainserver.jooq.tables.Series
+import com.techtaurant.mainserver.jooq.tables.SeriesPosts
 import com.techtaurant.mainserver.jooq.tables.Tags
 import com.techtaurant.mainserver.jooq.tables.UserBans
 import com.techtaurant.mainserver.jooq.tables.UserFollows
@@ -175,6 +176,11 @@ val POSTS: Posts = Posts.POSTS
  * 시리즈(글의 순서 있는 묶음)
  */
 val SERIES: Series = Series.SERIES
+
+/**
+ * 시리즈에 담긴 글과 순서
+ */
+val SERIES_POSTS: SeriesPosts = SeriesPosts.SERIES_POSTS
 
 /**
  * The table <code>public.tags</code>.
