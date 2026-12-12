@@ -43,6 +43,12 @@ open class OrganizationsRecord() : UpdatableRecordImpl<OrganizationsRecord>(Orga
         set(value): Unit = set(5, value)
         get(): OffsetDateTime? = get(5) as OffsetDateTime?
 
+    @Suppress("INAPPLICABLE_JVM_NAME")
+    @set:JvmName("setIsAcceptingJoinRequests")
+    open var isAcceptingJoinRequests: Boolean?
+        set(value): Unit = set(6, value)
+        get(): Boolean? = get(6) as Boolean?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -52,13 +58,14 @@ open class OrganizationsRecord() : UpdatableRecordImpl<OrganizationsRecord>(Orga
     /**
      * Create a detached, initialised OrganizationsRecord
      */
-    constructor(id: UUID? = null, name: String? = null, description: String? = null, logoAttachmentId: UUID? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
+    constructor(id: UUID? = null, name: String? = null, description: String? = null, logoAttachmentId: UUID? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, isAcceptingJoinRequests: Boolean? = null): this() {
         this.id = id
         this.name = name
         this.description = description
         this.logoAttachmentId = logoAttachmentId
         this.createdAtUtc = createdAtUtc
         this.updatedAtUtc = updatedAtUtc
+        this.isAcceptingJoinRequests = isAcceptingJoinRequests
         resetChangedOnNotNull()
     }
 }

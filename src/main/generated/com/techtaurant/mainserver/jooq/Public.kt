@@ -22,6 +22,7 @@ import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
 import com.techtaurant.mainserver.jooq.tables.OrganizationFollows
 import com.techtaurant.mainserver.jooq.tables.OrganizationInvites
+import com.techtaurant.mainserver.jooq.tables.OrganizationJoinRequests
 import com.techtaurant.mainserver.jooq.tables.OrganizationMembers
 import com.techtaurant.mainserver.jooq.tables.Organizations
 import com.techtaurant.mainserver.jooq.tables.PostCoauthors
@@ -152,6 +153,11 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
     val ORGANIZATION_INVITES: OrganizationInvites get() = OrganizationInvites.ORGANIZATION_INVITES
 
     /**
+     * 조직 가입 요청
+     */
+    val ORGANIZATION_JOIN_REQUESTS: OrganizationJoinRequests get() = OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS
+
+    /**
      * 조직 멤버
      */
     val ORGANIZATION_MEMBERS: OrganizationMembers get() = OrganizationMembers.ORGANIZATION_MEMBERS
@@ -262,6 +268,7 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
         Notifications.NOTIFICATIONS,
         OrganizationFollows.ORGANIZATION_FOLLOWS,
         OrganizationInvites.ORGANIZATION_INVITES,
+        OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS,
         OrganizationMembers.ORGANIZATION_MEMBERS,
         Organizations.ORGANIZATIONS,
         PostCoauthors.POST_COAUTHORS,
