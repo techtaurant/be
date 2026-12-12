@@ -4,4 +4,6 @@ enum class NotificationTargetType {
     USER,
     POST,
     COMMENT,
+    ORGANIZATION,
+    SERIES,
 }

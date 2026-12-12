@@ -7,4 +7,6 @@ enum class NotificationType {
     FOLLOW,
     POST_LIKE,
     COMMENT_LIKE,
+    ORGANIZATION_INVITE,
+    CONTENT_DELETED_BY_ADMIN,
 }

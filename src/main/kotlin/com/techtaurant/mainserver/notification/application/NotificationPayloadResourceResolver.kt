@@ -2,6 +2,8 @@ package com.techtaurant.mainserver.notification.application
 
 import com.techtaurant.mainserver.attachment.application.AttachmentService
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
+import com.techtaurant.mainserver.organization.entity.Organization
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.post.application.PostThumbnailResolver
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
@@ -16,6 +18,7 @@ import java.util.UUID
 class NotificationPayloadResourceResolver(
     private val userRepository: UserRepository,
     private val postRepository: PostRepository,
+    private val organizationRepository: OrganizationRepository,
     private val attachmentService: AttachmentService,
     private val userProfileImageResolver: UserProfileImageResolver,
     private val postThumbnailResolver: PostThumbnailResolver,
@@ -40,6 +43,14 @@ class NotificationPayloadResourceResolver(
         }
 
         return postRepository.findAllById(postIds.distinct()).associateBy { it.id!! }
+    }
+
+    fun findOrganizationsById(organizationIds: Collection<UUID>): Map<UUID, Organization> {
+        if (organizationIds.isEmpty()) {
+            return emptyMap()
+        }
+
+        return organizationRepository.findAllByIdIn(organizationIds.distinct()).associateBy { it.id!! }
     }
 
     fun resolveActorProfileImageUrlByUserId(usersById: Map<UUID, User>): Map<UUID, String> {

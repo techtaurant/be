@@ -11,6 +11,8 @@ import com.techtaurant.mainserver.notification.enums.NotificationStatus
 import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.notification.enums.NotificationType
 import com.techtaurant.mainserver.notification.infrastructure.out.NotificationRepository
+import com.techtaurant.mainserver.organization.application.getOrganization
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
@@ -28,6 +30,7 @@ class NotificationWriteService(
     private val userRepository: UserRepository,
     private val postRepository: PostRepository,
     private val commentRepository: CommentRepository,
+    private val organizationRepository: OrganizationRepository,
 ) {
     @Transactional
     fun createPostCommentNotification(
@@ -171,6 +174,55 @@ class NotificationWriteService(
     }
 
     @Transactional
+    fun createOrganizationInviteNotification(
+        actorUserId: UUID,
+        recipientUserIds: List<UUID>,
+        organizationId: UUID,
+    ): UUID {
+        val actor = resolveActor(actorUserId)
+        val recipients = resolveRecipients(recipientUserIds)
+        organizationRepository.getOrganization(organizationId)
+
+        return createNotification(
+            type = NotificationType.ORGANIZATION_INVITE,
+            recipients = recipients,
+            argumentSpecs =
+                listOf(
+                    NotificationArgumentSpec(NotificationTargetType.USER, actor.id!!),
+                    NotificationArgumentSpec(NotificationTargetType.ORGANIZATION, organizationId),
+                ),
+        )
+    }
+
+    @Transactional
+    fun createPostDeletedByAdminNotification(
+        actorUserId: UUID,
+        recipientUserId: UUID,
+        organizationId: UUID,
+        postId: UUID,
+    ): UUID =
+        createContentDeletedByAdminNotification(
+            actorUserId = actorUserId,
+            recipientUserId = recipientUserId,
+            organizationId = organizationId,
+            contentArgumentSpec = NotificationArgumentSpec(NotificationTargetType.POST, postId),
+        )
+
+    @Transactional
+    fun createSeriesDeletedByAdminNotification(
+        actorUserId: UUID,
+        recipientUserId: UUID,
+        organizationId: UUID,
+        seriesId: UUID,
+    ): UUID =
+        createContentDeletedByAdminNotification(
+            actorUserId = actorUserId,
+            recipientUserId = recipientUserId,
+            organizationId = organizationId,
+            contentArgumentSpec = NotificationArgumentSpec(NotificationTargetType.SERIES, seriesId),
+        )
+
+    @Transactional
     fun deletePostLikeNotification(
         actorUserId: UUID,
         postId: UUID,
@@ -197,6 +249,29 @@ class NotificationWriteService(
         if (notifications.isNotEmpty()) {
             notificationRepository.deleteAll(notifications)
         }
+    }
+
+    // 글과 시리즈는 삭제되면 행이 사라지므로 존재를 확인하지 않고 ID만 남긴다. 삭제 전후 어느 시점에 불러도 같은 알림이 된다.
+    private fun createContentDeletedByAdminNotification(
+        actorUserId: UUID,
+        recipientUserId: UUID,
+        organizationId: UUID,
+        contentArgumentSpec: NotificationArgumentSpec,
+    ): UUID {
+        val actor = resolveActor(actorUserId)
+        val recipients = resolveRecipients(listOf(recipientUserId))
+        organizationRepository.getOrganization(organizationId)
+
+        return createNotification(
+            type = NotificationType.CONTENT_DELETED_BY_ADMIN,
+            recipients = recipients,
+            argumentSpecs =
+                listOf(
+                    NotificationArgumentSpec(NotificationTargetType.USER, actor.id!!),
+                    NotificationArgumentSpec(NotificationTargetType.ORGANIZATION, organizationId),
+                    contentArgumentSpec,
+                ),
+        )
     }
 
     private fun createNotification(
