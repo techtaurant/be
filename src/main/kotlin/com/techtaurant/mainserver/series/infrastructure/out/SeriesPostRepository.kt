@@ -1,5 +1,7 @@
 package com.techtaurant.mainserver.series.infrastructure.out
 
+import com.techtaurant.mainserver.series.dto.SeriesCandidatePostResponse
+import com.techtaurant.mainserver.series.entity.Series
 import java.util.UUID
 
 interface SeriesPostRepository {
@@ -16,4 +18,19 @@ interface SeriesPostRepository {
     ): Int
 
     fun findSeriesIdsByPostId(postId: UUID): List<UUID>
+
+    // 시리즈에 담긴 글 ID를 순서대로 돌려준다.
+    fun findPostIdsBySeriesId(seriesId: UUID): List<UUID>
+
+    // 시리즈에서 글을 뺀다. 빠진 자리의 순서는 당기지 않으며, 지운 연결 수를 돌려준다.
+    fun deletePost(
+        seriesId: UUID,
+        postId: UUID,
+    ): Int
+
+    // 조직 시리즈면 그 조직 글을, 개인 시리즈면 주인의 개인 글을 발행 글 중에서 최신순으로 찾는다.
+    fun findCandidatePosts(
+        series: Series,
+        titleKeyword: String?,
+    ): List<SeriesCandidatePostResponse>
 }
