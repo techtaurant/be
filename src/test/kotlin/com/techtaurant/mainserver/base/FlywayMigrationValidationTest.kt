@@ -248,6 +248,7 @@ class FlywayMigrationValidationTest : IntegrationTest() {
                 "notification_recipients",
                 "notifications",
                 "organization_follows",
+                "organization_invites",
                 "organization_members",
                 "organizations",
                 "post_daily_stats",

@@ -21,6 +21,7 @@ import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
 import com.techtaurant.mainserver.jooq.tables.OrganizationFollows
+import com.techtaurant.mainserver.jooq.tables.OrganizationInvites
 import com.techtaurant.mainserver.jooq.tables.OrganizationMembers
 import com.techtaurant.mainserver.jooq.tables.Organizations
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
@@ -123,6 +124,11 @@ val NOTIFICATIONS: Notifications = Notifications.NOTIFICATIONS
  * 조직 팔로우
  */
 val ORGANIZATION_FOLLOWS: OrganizationFollows = OrganizationFollows.ORGANIZATION_FOLLOWS
+
+/**
+ * 조직 초대
+ */
+val ORGANIZATION_INVITES: OrganizationInvites = OrganizationInvites.ORGANIZATION_INVITES
 
 /**
  * 조직 멤버
