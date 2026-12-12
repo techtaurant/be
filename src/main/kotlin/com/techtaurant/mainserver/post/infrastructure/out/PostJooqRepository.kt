@@ -80,6 +80,7 @@ class PostJooqRepository(
                 .set(POSTS.COMMENT_COUNT, post.commentCount)
                 .set(POSTS.THUMBNAIL_IMAGE, post.thumbnailImage)
                 .set(POSTS.STATUS, post.status.name)
+                .set(POSTS.ORGANIZATION_ID, post.organizationId)
                 .set(POSTS.CREATED_AT_UTC, post.createdAt.atOffset(ZoneOffset.UTC))
                 .set(POSTS.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC))
                 .execute()
@@ -569,6 +570,7 @@ class PostJooqRepository(
             commentCount = requireNotNull(postRecord.commentCount),
             thumbnailImage = postRecord.thumbnailImage,
             status = PostStatusEnum.valueOf(requireNotNull(postRecord.status)),
+            organizationId = postRecord.organizationId,
         ).apply {
             id = requireNotNull(postRecord.id)
             createdAt = requireNotNull(postRecord.createdAtUtc).toInstant()
@@ -591,10 +593,17 @@ class PostJooqRepository(
             updatedAt = requireNotNull(updatedAtUtc).toInstant()
         }
 
-    private fun CategoriesRecord.toCategory(owner: User): Category =
-        Category(user = owner, name = requireNotNull(name), path = requireNotNull(path), depth = requireNotNull(depth)).apply {
+    // 조직 글의 카테고리는 조직이 가지므로 작성자를 카테고리 소유자로 채우지 않는다.
+    private fun CategoriesRecord.toCategory(author: User): Category =
+        Category(
+            user = author.takeIf { userId != null },
+            name = requireNotNull(name),
+            path = requireNotNull(path),
+            depth = requireNotNull(depth),
+            organizationId = organizationId,
+        ).apply {
             id = requireNotNull(this@toCategory.id)
-            parent = parentId?.let { parentId -> Category(owner, "", "", 1).apply { id = parentId } }
+            parent = parentId?.let { parentId -> Category(user, "", "", 1, organizationId = organizationId).apply { id = parentId } }
             createdAt = requireNotNull(createdAtUtc).toInstant()
             updatedAt = requireNotNull(updatedAtUtc).toInstant()
         }

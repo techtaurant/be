@@ -113,6 +113,7 @@ val IDX_POSTS_CREATED_AT: Index = Internal.createIndex(DSL.name("idx_posts_creat
 val IDX_POSTS_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_posts_created_at_utc"), Posts.POSTS, arrayOf(Posts.POSTS.CREATED_AT_UTC.desc()), false)
 val IDX_POSTS_CURSOR: Index = Internal.createIndex(DSL.name("idx_posts_cursor"), Posts.POSTS, arrayOf(Posts.POSTS.CREATED_AT.desc(), Posts.POSTS.ID.desc()), false)
 val IDX_POSTS_CURSOR_UTC: Index = Internal.createIndex(DSL.name("idx_posts_cursor_utc"), Posts.POSTS, arrayOf(Posts.POSTS.CREATED_AT_UTC.desc(), Posts.POSTS.ID.desc()), false)
+val IDX_POSTS_ORGANIZATION_ID: Index = Internal.createIndex(DSL.name("idx_posts_organization_id"), Posts.POSTS, arrayOf(Posts.POSTS.ORGANIZATION_ID), false)
 val IDX_POSTS_STATS_SYNC: Index = Internal.createIndex(DSL.name("idx_posts_stats_sync"), Posts.POSTS, arrayOf(Posts.POSTS.STATS_UPDATED_AT, Posts.POSTS.UPDATED_AT), false)
 val IDX_POSTS_STATS_SYNC_UTC: Index = Internal.createIndex(DSL.name("idx_posts_stats_sync_utc"), Posts.POSTS, arrayOf(Posts.POSTS.STATS_UPDATED_AT_UTC, Posts.POSTS.UPDATED_AT_UTC), false)
 val IDX_POSTS_STATUS: Index = Internal.createIndex(DSL.name("idx_posts_status"), Posts.POSTS, arrayOf(Posts.POSTS.STATUS), false)

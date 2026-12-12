@@ -5,6 +5,11 @@ import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.lock.DistributedLock
 import com.techtaurant.mainserver.notification.application.NotificationWriteService
+import com.techtaurant.mainserver.organization.application.getOrganization
+import com.techtaurant.mainserver.organization.application.validateMember
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationFollowRepository
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.post.dto.CreatePostRequest
 import com.techtaurant.mainserver.post.dto.PostResponse
 import com.techtaurant.mainserver.post.dto.UpdatePostRequest
@@ -33,6 +38,9 @@ class PostWriteService(
     private val distributedLock: DistributedLock,
     private val attachmentService: AttachmentService,
     private val notificationWriteService: NotificationWriteService,
+    private val organizationRepository: OrganizationRepository,
+    private val organizationMemberRepository: OrganizationMemberRepository,
+    private val organizationFollowRepository: OrganizationFollowRepository,
 ) {
     companion object {
         private const val MAX_CATEGORY_DEPTH = 5
@@ -43,11 +51,13 @@ class PostWriteService(
      * 카테고리/태그 생성 시 락과 트랜잭션이 함께 관리되며, 게시물 저장은 별도 트랜잭션에서 수행됩니다.
      * DRAFT 상태일 경우 빈 제목/본문에 기본값을 설정하고, PUBLISHED/PRIVATE 상태일 경우 제목/본문이 필수입니다.
      * 썸네일은 상태와 무관하게 저장하며, DRAFT는 첨부를 확정하지 않으므로 tmp 경로의 미확정 첨부를 그대로 가리킵니다.
+     * 발행 대상 조직을 지정하면 그 조직 멤버만 작성할 수 있고, 카테고리는 조직 카테고리에서 찾거나 만듭니다.
      *
      * @param userId 작성자 ID
      * @param request 게시물 생성 요청
      * @return 생성된 게시물 응답
-     * @throws ApiException 카테고리 depth 초과 시 CATEGORY_DEPTH_EXCEEDED, 필수 필드 누락 시 TITLE_REQUIRED/CONTENT_REQUIRED
+     * @throws ApiException 카테고리 depth 초과 시 CATEGORY_DEPTH_EXCEEDED, 필수 필드 누락 시 TITLE_REQUIRED/CONTENT_REQUIRED,
+     * 없는 조직이면 ORGANIZATION_NOT_FOUND, 조직 멤버가 아니면 ORGANIZATION_MEMBER_REQUIRED
      */
     @Transactional
     fun createPost(
@@ -55,6 +65,7 @@ class PostWriteService(
         request: CreatePostRequest,
     ): PostResponse {
         val author = findUserById(userId)
+        request.organizationId?.let { organizationId -> validateOrganizationWriter(organizationId, userId) }
         val status = request.status ?: PostStatusEnum.PUBLISHED
 
         val title =
@@ -79,7 +90,7 @@ class PostWriteService(
                 else -> request.content
             }
 
-        val category = resolveCategory(request.categoryPath, author)
+        val category = resolveCategory(request.categoryPath, author, request.organizationId)
         val tags = resolvePostTags(request.tags)
 
         val post =
@@ -89,6 +100,7 @@ class PostWriteService(
                 author = author,
                 category = category,
                 status = status,
+                organizationId = request.organizationId,
             ).apply { replaceTags(tags) }
 
         request.createdAt?.let { post.createdAt = it }
@@ -159,7 +171,7 @@ class PostWriteService(
 
         request.title?.let { post.title = it }
         request.content?.let { post.content = it }
-        request.categoryPath?.let { post.category = resolveCategory(it, post.author) }
+        request.categoryPath?.let { post.category = resolveCategory(it, post.author, post.organizationId) }
         request.tags?.let { post.replaceTags(resolvePostTags(it)) }
 
         request.status?.let { newStatus ->
@@ -260,9 +272,23 @@ class PostWriteService(
         }
     }
 
+    private fun validateOrganizationWriter(
+        organizationId: UUID,
+        userId: UUID,
+    ) {
+        organizationRepository.getOrganization(organizationId)
+        organizationMemberRepository.validateMember(organizationId, userId)
+    }
+
+    // 조직 글은 작성자 팔로워가 아니라 조직 팔로워에게 알린다. 조직을 팔로우한 작성자 본인은 받는 사람에서 뺀다.
     private fun createFollowerPostNotification(post: Post) {
         val authorId = post.author.id ?: return
-        val followerIds = userFollowRepository.findFollowerIdsByFollowingId(authorId)
+        val followerIds =
+            if (post.organizationId == null) {
+                userFollowRepository.findFollowerIdsByFollowingId(authorId)
+            } else {
+                organizationFollowRepository.findFollowerIdsByOrganizationId(post.organizationId) - authorId
+            }
         if (followerIds.isEmpty()) {
             return
         }
@@ -295,12 +321,14 @@ class PostWriteService(
      * 존재하지 않는 카테고리는 자동으로 생성되며, 동시성 제어를 위해 락을 사용합니다.
      *
      * @param categoryPath 카테고리 경로 (예: "java/spring")
-     * @param user 카테고리 소유자
+     * @param author 글 작성자 (개인 글이면 카테고리 소유자)
+     * @param organizationId 발행 대상 조직 ID (조직 글이면 카테고리 소유자, 개인 글이면 null)
      * @return 카테고리 엔티티 (경로가 없으면 null)
      */
     private fun resolveCategory(
         categoryPath: String?,
-        user: User,
+        author: User,
+        organizationId: UUID?,
     ): Category? {
         if (categoryPath.isNullOrBlank()) {
             return null
@@ -323,17 +351,19 @@ class PostWriteService(
             totalPath = if (totalPath.isEmpty()) curPathSegment else "$totalPath/$curPathSegment"
 
             // 카테고리 소유자가 사용자 또는 조직이므로 락 키에 소유자 유형을 넣어 category:{소유자 유형}:{소유자 ID}:{경로} 형식으로 맞춘다.
-            val lockKey = "category:USER:${user.id}:$totalPath"
+            val lockKey =
+                if (organizationId == null) "category:USER:${author.id}:$totalPath" else "category:ORGANIZATION:$organizationId:$totalPath"
             parentCategory =
                 distributedLock.withLockAndTransaction(lockKey) {
-                    categoryRepository.findByUserAndPath(user, totalPath)
+                    findCategory(totalPath, author, organizationId)
                         ?: categoryRepository.save(
                             Category(
-                                user = user,
+                                user = author.takeIf { organizationId == null },
                                 name = curPathSegment,
                                 path = totalPath,
                                 depth = index + 1,
                                 parent = parentCategory,
+                                organizationId = organizationId,
                             ),
                         )
                 }
@@ -341,6 +371,17 @@ class PostWriteService(
 
         return parentCategory
     }
+
+    private fun findCategory(
+        path: String,
+        author: User,
+        organizationId: UUID?,
+    ): Category? =
+        if (organizationId == null) {
+            categoryRepository.findByUserAndPath(author, path)
+        } else {
+            categoryRepository.findByOrganizationIdAndPath(organizationId, path)
+        }
 
     private fun resolvePostTags(tagNames: List<String>?): Set<Tag> = tagWriteService.resolveTags(tagNames.orEmpty().map(String::lowercase))
 }

@@ -28,7 +28,8 @@ class CategoryJooqRepository(
         val now = Instant.now().atOffset(ZoneOffset.UTC)
         dsl.insertInto(CATEGORIES)
             .set(CATEGORIES.ID, id)
-            .set(CATEGORIES.USER_ID, requireNotNull(category.user.id))
+            .set(CATEGORIES.USER_ID, category.user?.id)
+            .set(CATEGORIES.ORGANIZATION_ID, category.organizationId)
             .set(CATEGORIES.NAME, category.name)
             .set(CATEGORIES.PATH, category.path)
             .set(CATEGORIES.DEPTH, category.depth)
@@ -55,6 +56,11 @@ class CategoryJooqRepository(
         user: User,
         path: String,
     ): Category? = fetchCategories(CATEGORIES.USER_ID.eq(user.id).and(CATEGORIES.PATH.eq(path)), user).firstOrNull()
+
+    override fun findByOrganizationIdAndPath(
+        organizationId: UUID,
+        path: String,
+    ): Category? = fetchCategories(CATEGORIES.ORGANIZATION_ID.eq(organizationId).and(CATEGORIES.PATH.eq(path)), owner = null).firstOrNull()
 
     override fun findByUserId(userId: UUID): List<Category> =
         fetchCategories(CATEGORIES.USER_ID.eq(userId), userReference(userId), CATEGORIES.DEPTH.asc(), CATEGORIES.NAME.asc())
@@ -93,7 +99,7 @@ class CategoryJooqRepository(
 
     private fun fetchCategories(
         condition: Condition,
-        owner: User,
+        owner: User?,
         vararg orderBy: org.jooq.SortField<*>,
     ): List<Category> =
         dsl.selectFrom(CATEGORIES).where(condition).orderBy(orderBy.asList()).fetch().map { record -> record.toCategory(owner) }
@@ -127,8 +133,9 @@ class CategoryJooqRepository(
             }
     }
 
-    private fun CategoriesRecord.toCategory(owner: User): Category =
-        Category(owner, requireNotNull(name), requireNotNull(path), requireNotNull(depth)).apply {
+    // 조직 카테고리는 사용자 소유자가 없으므로 owner 없이 조직 ID만 채운다.
+    private fun CategoriesRecord.toCategory(owner: User?): Category =
+        Category(owner, requireNotNull(name), requireNotNull(path), requireNotNull(depth), organizationId = organizationId).apply {
             id = requireNotNull(this@toCategory.id)
             parent = parentId?.let { parentId -> Category(owner, "", "", 1).apply { id = parentId } }
             createdAt = requireNotNull(createdAtUtc).toInstant()
