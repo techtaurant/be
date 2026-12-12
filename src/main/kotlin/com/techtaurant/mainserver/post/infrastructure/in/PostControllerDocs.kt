@@ -14,6 +14,7 @@ import com.techtaurant.mainserver.post.dto.PostResponse
 import com.techtaurant.mainserver.post.dto.UpdatePostRequest
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.security.jwt.JwtStatus
+import com.techtaurant.mainserver.series.enums.SeriesStatus
 import com.techtaurant.mainserver.user.enums.UserStatus
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -27,7 +28,8 @@ interface PostControllerDocs {
         summary = "게시물 작성",
         description =
             "새 게시물을 작성합니다. organizationId를 주면 그 조직 글로 작성하며, 그 조직 멤버만 작성할 수 있습니다. " +
-                "coauthorIds로 공동 저자를 최대 10명 지정하며, 작성자와 서로 팔로우하는 사용자만, 조직 글이면 그 조직 멤버만 지정할 수 있습니다.",
+                "coauthorIds로 공동 저자를 최대 10명 지정하며, 작성자와 서로 팔로우하는 사용자만, 조직 글이면 그 조직 멤버만 지정할 수 있습니다. " +
+                "seriesIds로 고른 시리즈마다 맨 뒤에 글을 담으며, 시리즈 글 추가 API와 같은 규칙이라 발행한 글만 담을 수 있습니다.",
     )
     @SwaggerApiResponse(
         responseCode = "201",
@@ -46,6 +48,7 @@ interface PostControllerDocs {
             ApiErrorCodeResponse(LockStatus::class, ["LOCK_ACQUISITION_FAILED"]),
             ApiErrorCodeResponse(UserStatus::class, ["ID_NOT_FOUND"]),
             ApiErrorCodeResponse(OrganizationStatus::class, ["ORGANIZATION_NOT_FOUND", "ORGANIZATION_MEMBER_REQUIRED"]),
+            ApiErrorCodeResponse(SeriesStatus::class, ["SERIES_NOT_FOUND", "CANNOT_MODIFY_OTHERS_SERIES", "SERIES_POST_NOT_ALLOWED"]),
             ApiErrorCodeResponse(DefaultStatus::class, ["UNKNOWN_EXCEPTION"]),
         ],
     )
@@ -58,7 +61,8 @@ interface PostControllerDocs {
         summary = "게시물 수정",
         description =
             "게시물의 내용을 수정하거나 상태를 전환합니다. 작성자와 공동 저자가 수정할 수 있으며, 조직 글은 그 조직 멤버인 작성자와 공동 저자만 수정할 수 있습니다. " +
-                "coauthorIds를 보내면 공동 저자 목록을 그 목록으로 교체하며(빈 목록은 모두 해제), 목록을 바꾸는 것은 작성자만 할 수 있습니다.",
+                "coauthorIds를 보내면 공동 저자 목록을 그 목록으로 교체하며(빈 목록은 모두 해제), 목록을 바꾸는 것은 작성자만 할 수 있습니다. " +
+                "seriesIds를 보내면 새로 고른 시리즈 맨 뒤에 글을 담고 빠진 시리즈에서 빼며, 요청한 사람이 다룰 수 없는 시리즈는 그대로 둡니다.",
     )
     @SwaggerApiResponse(
         responseCode = "200",
@@ -77,6 +81,7 @@ interface PostControllerDocs {
             ApiErrorCodeResponse(JwtStatus::class, ["AUTHENTICATION_REQUIRED"]),
             ApiErrorCodeResponse(LockStatus::class, ["LOCK_ACQUISITION_FAILED"]),
             ApiErrorCodeResponse(OrganizationStatus::class, ["ORGANIZATION_MEMBER_REQUIRED"]),
+            ApiErrorCodeResponse(SeriesStatus::class, ["SERIES_NOT_FOUND", "CANNOT_MODIFY_OTHERS_SERIES", "SERIES_POST_NOT_ALLOWED"]),
             ApiErrorCodeResponse(DefaultStatus::class, ["UNKNOWN_EXCEPTION"]),
         ],
     )

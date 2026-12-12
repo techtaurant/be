@@ -20,6 +20,7 @@ import java.util.UUID
  * @property createdAt 게시물 생성일시 (선택, 입력하지 않으면 서버 시간이 사용됨)
  * @property organizationId 발행 대상 조직 ID (선택, 입력하지 않으면 개인 글, 그 조직 멤버만 지정 가능)
  * @property coauthorIds 공동 저자 사용자 ID 목록 (선택, 최대 10명, 작성자와 서로 팔로우하는 사용자만, 조직 글이면 그 조직 멤버만)
+ * @property seriesIds 글을 담을 시리즈 ID 목록 (선택, 각 시리즈 맨 뒤에 담음, 발행한 글만 담을 수 있음)
  */
 @Schema(description = "게시물 생성 요청")
 data class CreatePostRequest(
@@ -56,4 +57,16 @@ data class CreatePostRequest(
         arraySchema = Schema(description = "공동 저자 사용자 ID 목록 (최대 10명, 작성자 본인 제외, 작성자와 서로 팔로우하는 사용자만, 조직 글이면 그 조직 멤버만)"),
     )
     val coauthorIds: List<UUID>? = null,
+    @field:Size(max = 100, message = "시리즈는 최대 100개까지 지정할 수 있습니다")
+    @field:ArraySchema(
+        maxItems = 100,
+        schema = Schema(description = "시리즈 ID", example = "01234567-89ab-cdef-0123-456789abcdef"),
+        arraySchema =
+            Schema(
+                description =
+                    "글을 담을 시리즈 ID 목록 (최대 100개, 각 시리즈 맨 뒤에 담음. 시리즈 글 추가 API와 같은 규칙으로 발행(PUBLISHED)한 글만 담을 수 있어 " +
+                        "임시저장·비공개 글에 보내면 거절하며, 조직 시리즈는 그 조직 글만, 개인 시리즈는 주인이 쓰거나 공동 저자인 개인 글만 담음)",
+            ),
+    )
+    val seriesIds: List<UUID>? = null,
 )
