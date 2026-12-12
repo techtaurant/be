@@ -20,4 +20,11 @@ data class CreateOrganizationRequest(
         nullable = true,
     )
     val description: String? = null,
+    @field:Schema(
+        description = "비멤버의 가입 요청을 받을지 여부. 생략하면 받습니다",
+        example = "true",
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+        defaultValue = "true",
+    )
+    val isAcceptingJoinRequests: Boolean = true,
 )

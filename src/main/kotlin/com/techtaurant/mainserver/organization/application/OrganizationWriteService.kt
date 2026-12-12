@@ -40,6 +40,7 @@ class OrganizationWriteService(
                     name = normalizeOrganizationName(request.name),
                     description = normalizeDescription(request.description),
                     logoAttachmentId = null,
+                    isAcceptingJoinRequests = request.isAcceptingJoinRequests,
                 ),
             )
         organizationMemberRepository.save(OrganizationMember(organization = organization, user = creator, role = OrganizationRole.ADMIN))
@@ -63,6 +64,9 @@ class OrganizationWriteService(
         }
         if (request.description != null) {
             organization.description = normalizeDescription(request.description)
+        }
+        if (request.isAcceptingJoinRequests != null) {
+            organization.isAcceptingJoinRequests = request.isAcceptingJoinRequests
         }
         saveOrganization(organization)
 

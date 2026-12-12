@@ -3,14 +3,17 @@ package com.techtaurant.mainserver.organization.infrastructure.`in`
 import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.organization.application.OrganizationFollowService
 import com.techtaurant.mainserver.organization.application.OrganizationInviteService
+import com.techtaurant.mainserver.organization.application.OrganizationJoinRequestService
 import com.techtaurant.mainserver.organization.application.OrganizationMemberService
 import com.techtaurant.mainserver.organization.application.OrganizationWriteService
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationInviteResponse
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationInvitesRequest
+import com.techtaurant.mainserver.organization.dto.CreateOrganizationJoinRequestRequest
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationRequest
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationResponse
 import com.techtaurant.mainserver.organization.dto.OrganizationInviteCandidateResponse
 import com.techtaurant.mainserver.organization.dto.OrganizationInviteResponse
+import com.techtaurant.mainserver.organization.dto.OrganizationJoinRequestResponse
 import com.techtaurant.mainserver.organization.dto.UpdateOrganizationMemberRoleRequest
 import com.techtaurant.mainserver.organization.dto.UpdateOrganizationRequest
 import com.techtaurant.mainserver.security.SecurityConstants
@@ -39,6 +42,7 @@ class OrganizationController(
     private val organizationFollowService: OrganizationFollowService,
     private val organizationMemberService: OrganizationMemberService,
     private val organizationInviteService: OrganizationInviteService,
+    private val organizationJoinRequestService: OrganizationJoinRequestService,
 ) : OrganizationControllerDocs {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -134,5 +138,33 @@ class OrganizationController(
         @NotBlank @RequestParam name: String,
     ): ApiResponse<List<OrganizationInviteCandidateResponse>> {
         return ApiResponse.ok(organizationInviteService.getInviteCandidates(userId, organizationId, name))
+    }
+
+    @PostMapping("/{organizationId}/join-requests")
+    @ResponseStatus(HttpStatus.CREATED)
+    override fun createJoinRequest(
+        @AuthenticationPrincipal userId: UUID,
+        @PathVariable organizationId: UUID,
+        @Valid @RequestBody(required = false) request: CreateOrganizationJoinRequestRequest?,
+    ): ApiResponse<Unit> {
+        organizationJoinRequestService.createJoinRequest(userId, organizationId, request?.message)
+        return ApiResponse.created(Unit)
+    }
+
+    @DeleteMapping("/{organizationId}/join-requests/me")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    override fun cancelMyJoinRequest(
+        @AuthenticationPrincipal userId: UUID,
+        @PathVariable organizationId: UUID,
+    ) {
+        organizationJoinRequestService.cancelMyJoinRequest(userId, organizationId)
+    }
+
+    @GetMapping("/{organizationId}/join-requests")
+    override fun getPendingJoinRequests(
+        @AuthenticationPrincipal userId: UUID,
+        @PathVariable organizationId: UUID,
+    ): ApiResponse<List<OrganizationJoinRequestResponse>> {
+        return ApiResponse.ok(organizationJoinRequestService.getPendingJoinRequests(userId, organizationId))
     }
 }

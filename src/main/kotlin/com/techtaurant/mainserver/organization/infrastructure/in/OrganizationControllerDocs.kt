@@ -5,10 +5,12 @@ import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationInviteResponse
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationInvitesRequest
+import com.techtaurant.mainserver.organization.dto.CreateOrganizationJoinRequestRequest
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationRequest
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationResponse
 import com.techtaurant.mainserver.organization.dto.OrganizationInviteCandidateResponse
 import com.techtaurant.mainserver.organization.dto.OrganizationInviteResponse
+import com.techtaurant.mainserver.organization.dto.OrganizationJoinRequestResponse
 import com.techtaurant.mainserver.organization.dto.UpdateOrganizationMemberRoleRequest
 import com.techtaurant.mainserver.organization.dto.UpdateOrganizationRequest
 import com.techtaurant.mainserver.organization.enums.OrganizationStatus
@@ -41,7 +43,7 @@ interface OrganizationControllerDocs {
 
     @Operation(
         summary = "조직 정보 수정",
-        description = "조직 관리자가 이름·소개·로고를 수정합니다. 보내지 않은 항목은 바꾸지 않고, logoAttachmentId는 UUID면 교체하고 빈 문자열이면 지웁니다",
+        description = "조직 관리자가 이름·소개·로고·가입 요청 받기 설정을 수정합니다. 보내지 않은 항목은 바꾸지 않고, logoAttachmentId는 UUID면 교체하고 빈 문자열이면 지웁니다",
     )
     @SwaggerApiResponse(responseCode = "200", description = "수정 성공")
     @ApiErrorResponses(
@@ -194,4 +196,51 @@ interface OrganizationControllerDocs {
         @Parameter(description = "조직 ID") organizationId: UUID,
         @Parameter(description = "검색할 사용자 이름. 대소문자를 구분하지 않고 부분 일치로 찾습니다") @NotBlank name: String,
     ): ApiResponse<List<OrganizationInviteCandidateResponse>>
+
+    @Operation(
+        summary = "조직 가입 요청 보내기",
+        description = "멤버가 아닌 사용자가 가입 요청을 받는 조직에 가입을 요청합니다. 본문은 생략할 수 있습니다. 30일 동안 처리되지 않은 요청은 대기 요청으로 보지 않아 다시 보낼 수 있습니다",
+    )
+    @SwaggerApiResponse(responseCode = "201", description = "요청 성공")
+    @ApiErrorResponses(
+        organizations = [
+            OrganizationStatus.ORGANIZATION_NOT_FOUND,
+            OrganizationStatus.ORGANIZATION_ALREADY_MEMBER,
+            OrganizationStatus.ORGANIZATION_NOT_ACCEPTING_JOIN_REQUESTS,
+            OrganizationStatus.ORGANIZATION_JOIN_REQUEST_ALREADY_EXISTS,
+        ],
+        users = [UserStatus.USER_NOT_FOUND],
+        includeAuthenticationErrors = true,
+        includeValidationError = true,
+    )
+    fun createJoinRequest(
+        @Parameter(hidden = true) userId: UUID,
+        @Parameter(description = "조직 ID") organizationId: UUID,
+        @Valid request: CreateOrganizationJoinRequestRequest?,
+    ): ApiResponse<Unit>
+
+    @Operation(summary = "내 조직 가입 요청 취소", description = "로그인한 사용자가 이 조직에 보낸 대기 중인 가입 요청을 취소합니다")
+    @SwaggerApiResponse(responseCode = "204", description = "취소 성공")
+    @ApiErrorResponses(
+        organizations = [OrganizationStatus.ORGANIZATION_NOT_FOUND, OrganizationStatus.ORGANIZATION_JOIN_REQUEST_NOT_FOUND],
+        includeAuthenticationErrors = true,
+    )
+    fun cancelMyJoinRequest(
+        @Parameter(hidden = true) userId: UUID,
+        @Parameter(description = "조직 ID") organizationId: UUID,
+    )
+
+    @Operation(
+        summary = "조직 가입 요청 대기 목록",
+        description = "조직 관리자가 요청한 지 30일이 지나지 않은 대기 중인 가입 요청을 최근 요청부터 봅니다",
+    )
+    @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
+    @ApiErrorResponses(
+        organizations = [OrganizationStatus.ORGANIZATION_NOT_FOUND, OrganizationStatus.ORGANIZATION_ADMIN_REQUIRED],
+        includeAuthenticationErrors = true,
+    )
+    fun getPendingJoinRequests(
+        @Parameter(hidden = true) userId: UUID,
+        @Parameter(description = "조직 ID") organizationId: UUID,
+    ): ApiResponse<List<OrganizationJoinRequestResponse>>
 }

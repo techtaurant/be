@@ -17,6 +17,10 @@ enum class OrganizationStatus(
     ORGANIZATION_INVITE_INVITEE_MISMATCH(HttpStatus.FORBIDDEN.value(), 9007, "초대받은 사용자만 수행할 수 있습니다"),
     ORGANIZATION_INVITE_EXPIRED(HttpStatus.GONE.value(), 9008, "만료된 조직 초대입니다"),
     ORGANIZATION_MEMBER_REQUIRED(HttpStatus.FORBIDDEN.value(), 9009, "조직 멤버만 수행할 수 있습니다"),
+    ORGANIZATION_ALREADY_MEMBER(HttpStatus.CONFLICT.value(), 9010, "이미 조직 멤버입니다"),
+    ORGANIZATION_NOT_ACCEPTING_JOIN_REQUESTS(HttpStatus.FORBIDDEN.value(), 9011, "가입 요청을 받지 않는 조직입니다"),
+    ORGANIZATION_JOIN_REQUEST_ALREADY_EXISTS(HttpStatus.CONFLICT.value(), 9012, "이미 대기 중인 조직 가입 요청이 있습니다"),
+    ORGANIZATION_JOIN_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND.value(), 9013, "대기 중인 조직 가입 요청을 찾을 수 없습니다"),
     ;
 
     override fun getHttpStatusCode(): Int = httpStatusCode
