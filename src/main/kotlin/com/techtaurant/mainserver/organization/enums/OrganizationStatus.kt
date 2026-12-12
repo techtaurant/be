@@ -11,6 +11,8 @@ enum class OrganizationStatus(
     ORGANIZATION_NOT_FOUND(HttpStatus.NOT_FOUND.value(), 9001, "조직을 찾을 수 없습니다"),
     ORGANIZATION_NAME_ALREADY_EXISTS(HttpStatus.CONFLICT.value(), 9002, "이미 사용 중인 조직 이름입니다"),
     ORGANIZATION_ADMIN_REQUIRED(HttpStatus.FORBIDDEN.value(), 9003, "조직 관리자만 수행할 수 있습니다"),
+    ORGANIZATION_MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND.value(), 9004, "조직 멤버를 찾을 수 없습니다"),
+    ORGANIZATION_LAST_ADMIN_CANNOT_BE_REMOVED(HttpStatus.CONFLICT.value(), 9005, "조직의 마지막 관리자는 강등하거나 내보낼 수 없습니다"),
     ;
 
     override fun getHttpStatusCode(): Int = httpStatusCode
