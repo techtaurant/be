@@ -50,6 +50,9 @@ class PostWriteServiceAttachmentTest {
             distributedLock = distributedLock,
             attachmentService = attachmentService,
             notificationWriteService = notificationWriteService,
+            organizationRepository = mockk(),
+            organizationMemberRepository = mockk(),
+            organizationFollowRepository = mockk(),
         )
 
     private lateinit var author: User
