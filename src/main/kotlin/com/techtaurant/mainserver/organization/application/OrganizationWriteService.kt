@@ -54,13 +54,9 @@ class OrganizationWriteService(
         request: UpdateOrganizationRequest,
     ) {
         organizationRepository.getOrganization(organizationId)
-        val member = organizationMemberRepository.findByOrganizationIdAndUserId(organizationId, userId)
-        if (member?.role != OrganizationRole.ADMIN) {
-            throw ApiException(OrganizationStatus.ORGANIZATION_ADMIN_REQUIRED)
-        }
+        organizationMemberRepository.validateAdmin(organizationId, userId)
 
-        val organization =
-            organizationRepository.findByIdForUpdate(organizationId).orElseThrow { ApiException(OrganizationStatus.ORGANIZATION_NOT_FOUND) }
+        val organization = organizationRepository.getOrganizationForUpdate(organizationId)
 
         if (request.name != null) {
             organization.name = normalizeOrganizationName(request.name)
