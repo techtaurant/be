@@ -5,8 +5,10 @@ import com.techtaurant.mainserver.organization.dto.CreateOrganizationInviteRespo
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationInvitesRequest
 import com.techtaurant.mainserver.organization.dto.OrganizationInviteCandidateResponse
 import com.techtaurant.mainserver.organization.dto.OrganizationInviteResponse
+import com.techtaurant.mainserver.organization.dto.ReceivedOrganizationInviteResponse
 import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.organization.entity.OrganizationInvite
+import com.techtaurant.mainserver.organization.entity.OrganizationMember
 import com.techtaurant.mainserver.organization.enums.OrganizationInviteCandidateState
 import com.techtaurant.mainserver.organization.enums.OrganizationInviteResult
 import com.techtaurant.mainserver.organization.enums.OrganizationInviteStatus
@@ -128,6 +130,74 @@ class OrganizationInviteService(
             OrganizationInviteCandidateResponse(userId = user.id, name = user.name, profileImageUrl = user.profileImageUrl, state = state)
         }
     }
+
+    @Transactional(readOnly = true)
+    fun getReceivedPendingInvites(userId: UUID): List<ReceivedOrganizationInviteResponse> {
+        val now = Instant.now()
+        val pendingInvites =
+            organizationInviteRepository.findAllByInviteeUserIdAndStatus(userId, OrganizationInviteStatus.PENDING)
+                .filter { it.isPendingAt(now) }
+        val organizationById =
+            organizationRepository.findAllByIdIn(pendingInvites.map { it.organization.id!! }.toSet()).associateBy { it.id!! }
+        val inviterProfileByUserId =
+            userProfileImageReadService.getUserProfileImages(pendingInvites.map { it.inviter.id!! }).associateBy { it.userId }
+
+        // 초대를 읽은 뒤 조직이나 초대한 사용자가 삭제되면 초대도 함께 지워지므로, 찾지 못한 초대는 목록에서 뺀다.
+        return pendingInvites.mapNotNull { invite ->
+            val organization = organizationById[invite.organization.id!!] ?: return@mapNotNull null
+            val inviterProfile = inviterProfileByUserId[invite.inviter.id!!] ?: return@mapNotNull null
+            ReceivedOrganizationInviteResponse.from(invite = invite, organization = organization, inviterProfile = inviterProfile)
+        }
+    }
+
+    @Transactional
+    fun acceptInvite(
+        userId: UUID,
+        inviteId: UUID,
+    ) {
+        val invite = getPendingInviteOfInvitee(userId, inviteId)
+
+        organizationMemberRepository.save(OrganizationMember(organization = invite.organization, user = invite.invitee, role = invite.role))
+        invite.status = OrganizationInviteStatus.ACCEPTED
+        organizationInviteRepository.save(invite)
+    }
+
+    @Transactional
+    fun declineInvite(
+        userId: UUID,
+        inviteId: UUID,
+    ) {
+        val invite = getPendingInviteOfInvitee(userId, inviteId)
+
+        invite.status = OrganizationInviteStatus.DECLINED
+        organizationInviteRepository.save(invite)
+    }
+
+    // 초대 보내기·취소와 같은 조직 행 잠금을 잡은 뒤 초대를 다시 읽어 상태를 판정한다.
+    // 잠그기 전에 읽은 상태로 판정하면 관리자의 취소와 수락이 겹칠 때 취소된 초대로 멤버가 될 수 있다.
+    private fun getPendingInviteOfInvitee(
+        userId: UUID,
+        inviteId: UUID,
+    ): OrganizationInvite {
+        val organizationId = getInvite(inviteId).organization.id!!
+        organizationRepository.getOrganizationForUpdate(organizationId)
+
+        val invite = getInvite(inviteId)
+        if (invite.invitee.id != userId) {
+            throw ApiException(OrganizationStatus.ORGANIZATION_INVITE_INVITEE_MISMATCH)
+        }
+        val now = Instant.now()
+        if (invite.isExpiredAt(now)) {
+            throw ApiException(OrganizationStatus.ORGANIZATION_INVITE_EXPIRED)
+        }
+        if (!invite.isPendingAt(now)) {
+            throw ApiException(OrganizationStatus.ORGANIZATION_INVITE_NOT_FOUND)
+        }
+        return invite
+    }
+
+    private fun getInvite(inviteId: UUID): OrganizationInvite =
+        organizationInviteRepository.findById(inviteId) ?: throw ApiException(OrganizationStatus.ORGANIZATION_INVITE_NOT_FOUND)
 
     private fun getUser(userId: UUID): User = userRepository.findById(userId).orElseThrow { ApiException(UserStatus.USER_NOT_FOUND) }
 

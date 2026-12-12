@@ -66,6 +66,19 @@ class OrganizationInviteJooqRepository(
             .fetch()
             .map { it.toOrganizationInvite() }
 
+    override fun findAllByInviteeUserIdAndStatus(
+        inviteeUserId: UUID,
+        status: OrganizationInviteStatus,
+    ): List<OrganizationInvite> =
+        dsl.selectFrom(ORGANIZATION_INVITES)
+            .where(
+                ORGANIZATION_INVITES.INVITEE_USER_ID.eq(inviteeUserId)
+                    .and(ORGANIZATION_INVITES.STATUS.eq(postgresEnumValue("organization_invite_status", status))),
+            )
+            .orderBy(ORGANIZATION_INVITES.CREATED_AT_UTC.asc(), ORGANIZATION_INVITES.ID.asc())
+            .fetch()
+            .map { it.toOrganizationInvite() }
+
     private fun OrganizationInvitesRecord.toOrganizationInvite(): OrganizationInvite =
         OrganizationInvite(
             organization = organizationReference(requireNotNull(organizationId)),
