@@ -63,6 +63,18 @@ class SeriesPostJooqRepository(
             .fetch(SERIES_POSTS.SERIES_ID)
             .filterNotNull()
 
+    override fun countSeriesByPostIds(postIds: Collection<UUID>): Map<UUID, Int> {
+        if (postIds.isEmpty()) {
+            return emptyMap()
+        }
+        return dsl.select(SERIES_POSTS.POST_ID, DSL.count())
+            .from(SERIES_POSTS)
+            .where(SERIES_POSTS.POST_ID.`in`(postIds))
+            .groupBy(SERIES_POSTS.POST_ID)
+            .fetch()
+            .associate { it.value1()!! to it.value2() }
+    }
+
     override fun findPostIdsBySeriesId(seriesId: UUID): List<UUID> =
         dsl.select(SERIES_POSTS.POST_ID)
             .from(SERIES_POSTS)
