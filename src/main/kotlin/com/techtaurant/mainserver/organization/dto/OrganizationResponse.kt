@@ -1,7 +1,5 @@
 package com.techtaurant.mainserver.organization.dto
 
-import com.techtaurant.mainserver.common.exception.ApiException
-import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import io.swagger.v3.oas.annotations.media.Schema
@@ -57,7 +55,7 @@ data class OrganizationResponse(
             isFollowing: Boolean,
         ): OrganizationResponse =
             OrganizationResponse(
-                id = organization.id ?: throw ApiException(DefaultStatus.SERVER_ERROR, "조회한 조직에 ID가 채워지지 않았습니다"),
+                id = organization.id!!,
                 name = organization.name,
                 description = organization.description,
                 logoUrl = logoUrl,

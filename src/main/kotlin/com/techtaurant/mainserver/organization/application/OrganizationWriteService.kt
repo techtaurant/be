@@ -3,7 +3,6 @@ package com.techtaurant.mainserver.organization.application
 import com.techtaurant.mainserver.attachment.application.AttachmentService
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.exception.ApiException
-import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationRequest
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationResponse
 import com.techtaurant.mainserver.organization.dto.UpdateOrganizationRequest
@@ -84,7 +83,7 @@ class OrganizationWriteService(
         organization: Organization,
         logoAttachmentId: UUID?,
     ) {
-        val organizationId = organization.id ?: throw ApiException(DefaultStatus.SERVER_ERROR, "수정할 조직에 ID가 채워지지 않았습니다")
+        val organizationId = organization.id!!
         if (logoAttachmentId != null) {
             attachmentService.confirmAttachmentsByIds(
                 referenceId = organizationId,

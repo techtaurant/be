@@ -3,7 +3,6 @@ package com.techtaurant.mainserver.organization.application
 import com.techtaurant.mainserver.attachment.application.AttachmentService
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.exception.ApiException
-import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.organization.dto.OrganizationResponse
 import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.organization.enums.OrganizationRole
@@ -70,7 +69,7 @@ class OrganizationReadService(
 
     private fun findLogoUrl(organization: Organization): String? {
         val logoAttachmentId = organization.logoAttachmentId ?: return null
-        val organizationId = organization.id ?: throw ApiException(DefaultStatus.SERVER_ERROR, "조회한 조직에 ID가 채워지지 않았습니다")
+        val organizationId = organization.id!!
 
         val downloadUrlByAttachmentId =
             attachmentService.generatePresignedDownloadUrlMapByReference(organizationId, AttachmentReferenceType.ORGANIZATION)
