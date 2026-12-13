@@ -9,7 +9,6 @@ import com.techtaurant.mainserver.jooq.indexes.IDX_SERIES_POSTS_POST_ID
 import com.techtaurant.mainserver.jooq.keys.SERIES_POSTS_PKEY
 import com.techtaurant.mainserver.jooq.keys.SERIES_POSTS__SERIES_POSTS_POST_ID_FKEY
 import com.techtaurant.mainserver.jooq.keys.SERIES_POSTS__SERIES_POSTS_SERIES_ID_FKEY
-import com.techtaurant.mainserver.jooq.keys.UK_SERIES_POSTS_SERIES_ID_POSITION
 import com.techtaurant.mainserver.jooq.tables.records.SeriesPostsRecord
 
 import java.util.UUID
@@ -87,10 +86,10 @@ open class SeriesPosts(
     val POST_ID: TableField<SeriesPostsRecord, UUID?> = createField(DSL.name("post_id"), SQLDataType.UUID.nullable(false), this, "")
 
     /**
-     * The column <code>public.series_posts.position</code>. 시리즈 안 글 순서(0부터,
-     * 작을수록 앞)
+     * The column <code>public.series_posts.rank</code>. 시리즈 안 글 순서(LexoRank,
+     * 작을수록 앞. 같으면 글 ID 순)
      */
-    val POSITION: TableField<SeriesPostsRecord, Int?> = createField(DSL.name("position"), SQLDataType.INTEGER.nullable(false), this, "시리즈 안 글 순서(0부터, 작을수록 앞)")
+    val RANK: TableField<SeriesPostsRecord, String?> = createField(DSL.name("rank"), SQLDataType.VARCHAR(255).nullable(false), this, "시리즈 안 글 순서(LexoRank, 작을수록 앞. 같으면 글 ID 순)")
 
     private constructor(alias: Name, aliased: Table<SeriesPostsRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<SeriesPostsRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
@@ -113,7 +112,6 @@ open class SeriesPosts(
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
     override fun getIndexes(): List<Index> = listOf(IDX_SERIES_POSTS_POST_ID)
     override fun getPrimaryKey(): UniqueKey<SeriesPostsRecord> = SERIES_POSTS_PKEY
-    override fun getUniqueKeys(): List<UniqueKey<SeriesPostsRecord>> = listOf(UK_SERIES_POSTS_SERIES_ID_POSITION)
     override fun getReferences(): List<ForeignKey<SeriesPostsRecord, *>> = listOf(SERIES_POSTS__SERIES_POSTS_POST_ID_FKEY, SERIES_POSTS__SERIES_POSTS_SERIES_ID_FKEY)
     override fun `as`(alias: String): SeriesPosts = SeriesPosts(DSL.name(alias), this)
     override fun `as`(alias: Name): SeriesPosts = SeriesPosts(alias, this)
