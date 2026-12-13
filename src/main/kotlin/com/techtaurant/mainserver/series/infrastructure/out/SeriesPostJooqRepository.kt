@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.series.infrastructure.out
 
+import com.techtaurant.mainserver.common.lexorank.LexoRank
 import com.techtaurant.mainserver.jooq.tables.PostCoauthors.Companion.POST_COAUTHORS
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
 import com.techtaurant.mainserver.jooq.tables.SeriesPosts.Companion.SERIES_POSTS
@@ -18,40 +19,38 @@ import java.util.UUID
 class SeriesPostJooqRepository(
     private val dsl: DSLContext,
 ) : SeriesPostRepository {
-    // 시리즈에서 가장 뒤에 있는 글 다음 순서로 담고, 비어 있는 시리즈면 0번째로 담는다. 담긴 순서를 돌려준다.
+    // 시리즈에서 가장 뒤에 있는 글의 다음 rank로 담고, 비어 있는 시리즈면 가운데 rank로 담는다. 담긴 rank를 돌려준다.
     override fun appendPost(
         seriesId: UUID,
         postId: UUID,
-    ): Int {
-        val nextPosition =
-            DSL.select(DSL.coalesce(DSL.max(SERIES_POSTS.POSITION).plus(1), 0))
+    ): String {
+        val lastRank =
+            dsl.select(DSL.max(SERIES_POSTS.RANK))
                 .from(SERIES_POSTS)
                 .where(SERIES_POSTS.SERIES_ID.eq(seriesId))
-        val appendedPosition =
-            dsl.insertInto(SERIES_POSTS)
-                .set(SERIES_POSTS.SERIES_ID, seriesId)
-                .set(SERIES_POSTS.POST_ID, postId)
-                .set(SERIES_POSTS.POSITION, nextPosition)
-                .returning(SERIES_POSTS.POSITION)
-                .fetchOne(SERIES_POSTS.POSITION)
-        return requireNotNull(appendedPosition)
+                .fetchOne(0, String::class.java)
+        val appendedRank = lastRank?.let { LexoRank.next(it) } ?: LexoRank.INITIAL
+        dsl.insertInto(SERIES_POSTS)
+            .set(SERIES_POSTS.SERIES_ID, seriesId)
+            .set(SERIES_POSTS.POST_ID, postId)
+            .set(SERIES_POSTS.RANK, appendedRank)
+            .execute()
+        return appendedRank
     }
 
-    // 받은 목록의 앞에서부터 0, 1, 2… 순서를 한 UPDATE 문으로 매긴다.
-    // 순서 유니크 제약이 DEFERRABLE이라 글끼리 순서를 맞바꾸는 도중의 중복은 문장이 끝난 뒤에만 검사된다.
-    override fun updatePositions(
+    // 받은 글들의 rank만 한 UPDATE 문으로 바꾼다. 시리즈에 없는 글은 무시되며, 바뀐 연결 수를 돌려준다.
+    override fun updateRanks(
         seriesId: UUID,
-        orderedPostIds: List<UUID>,
+        rankByPostId: Map<UUID, String>,
     ): Int {
-        if (orderedPostIds.isEmpty()) {
+        if (rankByPostId.isEmpty()) {
             return 0
         }
-        val positionByPostId: Map<UUID?, Int> = orderedPostIds.withIndex().associate { (position, postId) -> postId to position }
-        val newPosition = DSL.case_(SERIES_POSTS.POST_ID).mapValues(positionByPostId)
+        val newRank = DSL.case_(SERIES_POSTS.POST_ID).mapValues(rankByPostId.mapKeys<UUID, String, UUID?> { it.key })
         return dsl.update(SERIES_POSTS)
-            .set(SERIES_POSTS.POSITION, newPosition)
+            .set(SERIES_POSTS.RANK, newRank)
             .where(SERIES_POSTS.SERIES_ID.eq(seriesId))
-            .and(SERIES_POSTS.POST_ID.`in`(orderedPostIds))
+            .and(SERIES_POSTS.POST_ID.`in`(rankByPostId.keys))
             .execute()
     }
 
@@ -67,7 +66,7 @@ class SeriesPostJooqRepository(
         dsl.select(SERIES_POSTS.POST_ID)
             .from(SERIES_POSTS)
             .where(SERIES_POSTS.SERIES_ID.eq(seriesId))
-            .orderBy(SERIES_POSTS.POSITION)
+            .orderBy(SERIES_POSTS.RANK, SERIES_POSTS.POST_ID)
             .fetch(SERIES_POSTS.POST_ID)
             .filterNotNull()
 
@@ -86,16 +85,17 @@ class SeriesPostJooqRepository(
                 )
         }
 
-        return dsl.select(SERIES_POSTS.SERIES_ID, SERIES_POSTS.POST_ID, POSTS.CREATED_AT_UTC)
+        return dsl.select(SERIES_POSTS.SERIES_ID, SERIES_POSTS.POST_ID, SERIES_POSTS.RANK, POSTS.CREATED_AT_UTC)
             .from(SERIES_POSTS)
             .join(POSTS).on(POSTS.ID.eq(SERIES_POSTS.POST_ID))
             .where(conditions)
-            .orderBy(SERIES_POSTS.SERIES_ID, SERIES_POSTS.POSITION)
+            .orderBy(SERIES_POSTS.SERIES_ID, SERIES_POSTS.RANK, SERIES_POSTS.POST_ID)
             .fetch { record ->
                 VisibleSeriesPostProjection(
                     seriesId = requireNotNull(record.value1()),
                     postId = requireNotNull(record.value2()),
-                    postCreatedAt = requireNotNull(record.value3()).toInstant(),
+                    rank = requireNotNull(record.value3()),
+                    postCreatedAt = requireNotNull(record.value4()).toInstant(),
                 )
             }
     }

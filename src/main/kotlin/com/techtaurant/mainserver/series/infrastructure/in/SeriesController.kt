@@ -8,7 +8,7 @@ import com.techtaurant.mainserver.series.dto.AddSeriesPostsRequest
 import com.techtaurant.mainserver.series.dto.CreateSeriesRequest
 import com.techtaurant.mainserver.series.dto.CreateSeriesResponse
 import com.techtaurant.mainserver.series.dto.SeriesCandidatePostResponse
-import com.techtaurant.mainserver.series.dto.UpdateSeriesPostOrderRequest
+import com.techtaurant.mainserver.series.dto.UpdateSeriesPostRanksRequest
 import com.techtaurant.mainserver.series.dto.UpdateSeriesRequest
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -80,13 +79,13 @@ class SeriesController(
         seriesPostService.removePost(userId, seriesId, postId)
     }
 
-    @PutMapping("/{seriesId}/posts/order")
-    override fun updateSeriesPostOrder(
+    @PatchMapping("/{seriesId}/posts/rank")
+    override fun updateSeriesPostRanks(
         @AuthenticationPrincipal userId: UUID,
         @PathVariable seriesId: UUID,
-        @RequestBody request: UpdateSeriesPostOrderRequest,
+        @Valid @RequestBody request: UpdateSeriesPostRanksRequest,
     ): ApiResponse<Unit> {
-        seriesPostService.updatePostOrder(userId, seriesId, request.postIds)
+        seriesPostService.updatePostRanks(userId, seriesId, request.postRanks)
         return ApiResponse.ok(Unit)
     }
 
