@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.series.infrastructure.out
 
+import com.techtaurant.mainserver.common.jooq.postgresEnumValue
 import com.techtaurant.mainserver.common.lexorank.LexoRank
 import com.techtaurant.mainserver.jooq.tables.PostCoauthors.Companion.POST_COAUTHORS
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
@@ -122,7 +123,8 @@ class SeriesPostJooqRepository(
             DSL.field(
                 DSL.selectCount().from(SERIES_POSTS).where(SERIES_POSTS.POST_ID.eq(POSTS.ID)).and(SERIES_POSTS.SERIES_ID.ne(seriesId)),
             )
-        val conditions = mutableListOf<Condition>(POSTS.STATUS.eq(PostStatusEnum.PUBLISHED.name), ownerPostCondition(series))
+        val publishedCondition = POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PUBLISHED))
+        val conditions = mutableListOf(publishedCondition, ownerPostCondition(series))
         titleKeyword?.let { conditions += DSL.lower(POSTS.TITLE).like("%${escapeLikeWildcards(it.lowercase())}%", LIKE_ESCAPE_CHAR) }
 
         return dsl.select(POSTS.ID, POSTS.TITLE, USERS.ID, USERS.NAME, POSTS.CREATED_AT_UTC, alreadyInSeries, otherSeriesCount)
@@ -159,11 +161,13 @@ class SeriesPostJooqRepository(
 
     // 담긴 뒤 비공개로 바뀐 글은 쓴 사람에게만 보이고, 임시 저장 글은 누구에게도 보이지 않는다.
     private fun visibleToViewerCondition(viewerId: UUID?): Condition {
-        val publishedCondition = POSTS.STATUS.eq(PostStatusEnum.PUBLISHED.name)
+        val publishedCondition = POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PUBLISHED))
         if (viewerId == null) {
             return publishedCondition
         }
-        return publishedCondition.or(POSTS.AUTHOR_ID.eq(viewerId).and(POSTS.STATUS.eq(PostStatusEnum.PRIVATE.name)))
+        return publishedCondition.or(
+            POSTS.AUTHOR_ID.eq(viewerId).and(POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PRIVATE))),
+        )
     }
 
     // 검색어에 든 LIKE 와일드카드를 글자 그대로 찾도록 이스케이프한다. 역슬래시를 먼저 바꿔야 이중 이스케이프를 피한다.
