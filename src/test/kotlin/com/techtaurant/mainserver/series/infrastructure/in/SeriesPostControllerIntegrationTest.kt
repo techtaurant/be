@@ -130,7 +130,7 @@ class SeriesPostControllerIntegrationTest : IntegrationTest() {
 
         // When & Then
         addPosts(otherMember, organizationSeriesId, listOf(firstPostId, secondPostId)).statusCode(HttpStatus.OK.value())
-        updatePostOrder(otherMember, organizationSeriesId, listOf(secondPostId, firstPostId)).statusCode(HttpStatus.OK.value())
+        updatePostRanks(otherMember, organizationSeriesId, mapOf(secondPostId to "0|a00000:")).statusCode(HttpStatus.OK.value())
         removePost(otherMember, organizationSeriesId, firstPostId).statusCode(HttpStatus.NO_CONTENT.value())
         assertThat(seriesPostRepository.findPostIdsBySeriesId(organizationSeriesId)).containsExactly(secondPostId)
         assertThat(postRepository.existsById(firstPostId)).isTrue()
@@ -150,35 +150,69 @@ class SeriesPostControllerIntegrationTest : IntegrationTest() {
     }
 
     @Test
-    @DisplayName("순서 교체는 지금 담긴 글과 같은 집합일 때만 반영하고, 빠지거나 더해지거나 겹친 목록은 409를 반환한다")
-    fun updateSeriesPostOrder_differentPostSet_returnsConflict() {
+    @DisplayName("순서를 바꾼 글의 rank만 보내면 그 글만 옮겨지고, 보는 사람에게 보이지 않는 글은 제자리를 지킨다")
+    fun updateSeriesPostRanks_movedPostOnly_keepsOtherPostsInPlace() {
         // Given
-        val owner = userRepository.saveTestUser()
-        val seriesId = savePersonalSeries(owner)
-        val (firstPostId, secondPostId, thirdPostId) = List(3) { savePost(owner) }
-        listOf(firstPostId, secondPostId, thirdPostId).forEach { seriesPostRepository.appendPost(seriesId, it) }
-        val staleOrders =
-            listOf(
-                listOf(thirdPostId, firstPostId),
-                listOf(thirdPostId, secondPostId, firstPostId, savePost(owner)),
-                listOf(thirdPostId, firstPostId, firstPostId),
-            )
+        val organization = organizationRepository.saveTestOrganization()
+        val (writer, mover) = List(2) { saveMember(organization, OrganizationRole.MEMBER) }
+        val seriesId = saveOrganizationSeries(organization, writer)
+        val firstPostId = savePost(writer, organizationId = organization.id)
+        val hiddenPostId = savePost(writer, organizationId = organization.id, status = PostStatusEnum.PRIVATE)
+        val thirdPostId = savePost(writer, organizationId = organization.id)
+        listOf(firstPostId, hiddenPostId, thirdPostId).forEach { seriesPostRepository.appendPost(seriesId, it) }
 
-        // When & Then
-        staleOrders.forEach { staleOrder ->
-            updatePostOrder(owner, seriesId, staleOrder)
-                .statusCode(HttpStatus.CONFLICT.value())
-                .body("status", equalTo(SeriesStatus.SERIES_POST_ORDER_MISMATCH.getCustomStatusCode()))
-        }
-        assertThat(seriesPostRepository.findPostIdsBySeriesId(seriesId)).containsExactly(firstPostId, secondPostId, thirdPostId)
+        // When
+        updatePostRanks(mover, seriesId, mapOf(thirdPostId to "0|hzzzzy:")).statusCode(HttpStatus.OK.value())
 
-        updatePostOrder(owner, seriesId, listOf(thirdPostId, firstPostId, secondPostId)).statusCode(HttpStatus.OK.value())
-        assertThat(seriesPostRepository.findPostIdsBySeriesId(seriesId)).containsExactly(thirdPostId, firstPostId, secondPostId)
+        // Then
+        assertThat(seriesPostRepository.findPostIdsBySeriesId(seriesId)).containsExactly(thirdPostId, firstPostId, hiddenPostId)
     }
 
     @Test
-    @DisplayName("글 추가와 예전 목록으로 보낸 순서 교체가 동시에 오면 시리즈 잠금으로 차례로 처리해 담긴 글과 순서가 어긋나지 않는다")
-    fun addAndReorderSeriesPosts_concurrently_keepsConsistentOrder() {
+    @DisplayName("다른 글과 같은 rank를 보내도 저장하고 글 ID 순으로 정렬한다")
+    fun updateSeriesPostRanks_overlappingRank_sortsByPostId() {
+        // Given
+        val owner = userRepository.saveTestUser()
+        val seriesId = savePersonalSeries(owner)
+        val (firstPostId, secondPostId) = List(2) { savePost(owner) }
+        val firstRank = seriesPostRepository.appendPost(seriesId, firstPostId)
+        seriesPostRepository.appendPost(seriesId, secondPostId)
+
+        // When
+        updatePostRanks(owner, seriesId, mapOf(secondPostId to firstRank)).statusCode(HttpStatus.OK.value())
+
+        // Then
+        val expectedOrder = listOf(firstPostId, secondPostId).sortedBy { it.toString() }
+        assertThat(seriesPostRepository.findPostIdsBySeriesId(seriesId)).containsExactlyElementsOf(expectedOrder)
+    }
+
+    @Test
+    @DisplayName("시리즈에 없는 글이 섞이면 404, 같은 글을 두 번 보내면 400, rank 형식이 틀리면 400을 반환하고 아무것도 바꾸지 않는다")
+    fun updateSeriesPostRanks_invalidRequest_changesNothing() {
+        // Given
+        val owner = userRepository.saveTestUser()
+        val seriesId = savePersonalSeries(owner)
+        val (firstPostId, secondPostId) = List(2) { savePost(owner) }
+        listOf(firstPostId, secondPostId).forEach { seriesPostRepository.appendPost(seriesId, it) }
+        val movedToFront = mapOf("postId" to secondPostId, "rank" to "0|a00000:")
+
+        // When & Then
+        requestUpdatePostRanks(owner, seriesId, listOf(movedToFront, mapOf("postId" to savePost(owner), "rank" to "0|a00000:")))
+            .statusCode(HttpStatus.NOT_FOUND.value())
+            .body("status", equalTo(SeriesStatus.SERIES_POST_NOT_FOUND.getCustomStatusCode()))
+        requestUpdatePostRanks(owner, seriesId, listOf(movedToFront, movedToFront))
+            .statusCode(HttpStatus.BAD_REQUEST.value())
+            .body("status", equalTo(SeriesStatus.SERIES_POST_RANK_DUPLICATED.getCustomStatusCode()))
+        listOf("0|a00000", "0|a00000:0", "a00000").forEach { invalidRank ->
+            requestUpdatePostRanks(owner, seriesId, listOf(mapOf("postId" to secondPostId, "rank" to invalidRank)))
+                .statusCode(HttpStatus.BAD_REQUEST.value())
+        }
+        assertThat(seriesPostRepository.findPostIdsBySeriesId(seriesId)).containsExactly(firstPostId, secondPostId)
+    }
+
+    @Test
+    @DisplayName("글 추가와 순서 변경이 동시에 와도 시리즈 잠금으로 차례로 처리해 둘 다 반영한다")
+    fun addAndReorderSeriesPosts_concurrently_appliesBoth() {
         // Given
         val organization = organizationRepository.saveTestOrganization()
         val (adder, reorderer) = List(2) { saveMember(organization, OrganizationRole.MEMBER) }
@@ -200,7 +234,7 @@ class SeriesPostControllerIntegrationTest : IntegrationTest() {
         val reorderStatusFuture =
             executor.submit<Int> {
                 startLatch.await()
-                updatePostOrder(reorderer, seriesId, listOf(secondPostId, firstPostId)).extract().statusCode()
+                updatePostRanks(reorderer, seriesId, mapOf(secondPostId to "0|a00000:")).extract().statusCode()
             }
         startLatch.countDown()
         val addStatusCodes = addStatusFutures.map { it.get(10, TimeUnit.SECONDS) }
@@ -209,19 +243,10 @@ class SeriesPostControllerIntegrationTest : IntegrationTest() {
 
         // Then
         assertThat(addStatusCodes).containsOnly(HttpStatus.OK.value())
+        assertThat(reorderStatusCode).isEqualTo(HttpStatus.OK.value())
         val savedPostIds = seriesPostRepository.findPostIdsBySeriesId(seriesId)
-        assertThat(savedPostIds).containsExactlyInAnyOrderElementsOf(listOf(firstPostId, secondPostId) + addedPostIds)
-        val expectedFirstTwo =
-            if (reorderStatusCode == HttpStatus.OK.value()) {
-                listOf(
-                    secondPostId,
-                    firstPostId,
-                )
-            } else {
-                listOf(firstPostId, secondPostId)
-            }
-        assertThat(reorderStatusCode).isIn(HttpStatus.OK.value(), HttpStatus.CONFLICT.value())
-        assertThat(savedPostIds.take(2)).isEqualTo(expectedFirstTwo)
+        assertThat(savedPostIds.take(2)).containsExactly(secondPostId, firstPostId)
+        assertThat(savedPostIds.drop(2)).containsExactlyInAnyOrderElementsOf(addedPostIds)
     }
 
     @Test
@@ -301,16 +326,30 @@ class SeriesPostControllerIntegrationTest : IntegrationTest() {
             .delete("/api/series/{seriesId}/posts/{postId}", seriesId, postId)
             .then()
 
-    private fun updatePostOrder(
+    private fun updatePostRanks(
         requester: User,
         seriesId: UUID,
-        postIds: List<UUID>,
+        rankByPostId: Map<UUID, String>,
+    ): ValidatableResponse =
+        requestUpdatePostRanks(
+            requester,
+            seriesId,
+            rankByPostId.map {
+                    (postId, rank) ->
+                mapOf("postId" to postId, "rank" to rank)
+            },
+        )
+
+    private fun requestUpdatePostRanks(
+        requester: User,
+        seriesId: UUID,
+        postRanks: List<Map<String, Any>>,
     ): ValidatableResponse =
         jwtTokenProvider.requestAs(requester)
             .contentType(ContentType.JSON)
-            .body(mapOf("postIds" to postIds))
+            .body(mapOf("postRanks" to postRanks))
             .`when`()
-            .put("/api/series/{seriesId}/posts/order", seriesId)
+            .patch("/api/series/{seriesId}/posts/rank", seriesId)
             .then()
 
     private fun getCandidatePosts(
