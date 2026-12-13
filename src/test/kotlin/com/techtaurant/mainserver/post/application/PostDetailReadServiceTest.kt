@@ -41,6 +41,7 @@ class PostDetailReadServiceTest {
             postPermissionPolicy = PostPermissionPolicy(mockk(), emptyPostCoauthorRepository()),
             postOrganizationResolver = PostOrganizationResolver(mockk(), attachmentService),
             postCoauthorResolver = PostCoauthorResolver(emptyPostCoauthorRepository(), mockk(), userProfileImageResolver),
+            postCoauthorRepository = emptyPostCoauthorRepository(),
         )
 
     private lateinit var author: User

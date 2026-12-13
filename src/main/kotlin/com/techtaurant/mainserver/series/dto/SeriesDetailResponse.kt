@@ -41,4 +41,9 @@ data class SeriesDetailResponse(
     val updatedAt: Instant,
     @field:Schema(description = "시리즈 순서대로 정렬한, 보는 사람에게 보이는 글 목록 (공개 글과 본인의 비공개 글)", requiredMode = Schema.RequiredMode.REQUIRED)
     val posts: List<PostListItemResponse>,
+    @field:Schema(
+        description = "posts와 같은 순서로 나열한 각 글의 현재 rank. 글 순서를 바꿀 때 사이 값을 계산하는 데 씁니다",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val postRanks: List<SeriesPostRankResponse>,
 )

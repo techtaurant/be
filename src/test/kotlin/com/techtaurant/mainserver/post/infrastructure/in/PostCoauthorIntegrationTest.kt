@@ -23,6 +23,8 @@ import org.hamcrest.Matchers.equalTo
 import org.jooq.DSLContext
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import java.util.UUID
@@ -174,6 +176,25 @@ class PostCoauthorIntegrationTest : IntegrationTest() {
             .body("status", equalTo(PostStatus.CANNOT_MODIFY_OTHERS_POST.getCustomStatusCode()))
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["PRIVATE", "DRAFT"])
+    @DisplayName("공동 저자는 비공개·임시 저장 글도 상세·임시 저장·내 글 상세로 조회하고, 공동 저자가 아닌 사용자는 404를 받는다")
+    fun getPostDetail_unpublishedPost_coauthorCanReadButOthersCannot(status: String) {
+        // Given
+        val author = userRepository.saveTestUser()
+        val coauthor = saveMutualFollower(author)
+        val stranger = userRepository.saveTestUser()
+        val postId = createPost(author, coauthorIds = listOf(coauthor.id!!), status = status)
+
+        // When & Then
+        POST_DETAIL_PATHS.forEach { path ->
+            getPost(coauthor, path, postId).statusCode(HttpStatus.OK.value()).body("data.id", equalTo(postId.toString()))
+            getPost(stranger, path, postId)
+                .statusCode(HttpStatus.NOT_FOUND.value())
+                .body("status", equalTo(PostStatus.POST_NOT_FOUND.getCustomStatusCode()))
+        }
+    }
+
     private fun saveMutualFollower(user: User): User {
         val follower = userRepository.saveTestUser()
         userFollowRepository.save(UserFollow(user, follower))
@@ -185,9 +206,10 @@ class PostCoauthorIntegrationTest : IntegrationTest() {
         author: User,
         organizationId: UUID? = null,
         coauthorIds: List<UUID>,
+        status: String? = null,
     ): UUID {
         val createdPostId =
-            requestCreatePost(author, organizationId, coauthorIds)
+            requestCreatePost(author, organizationId, coauthorIds, status)
                 .statusCode(HttpStatus.CREATED.value())
                 .extract()
                 .path<String>("data.id")
@@ -198,10 +220,19 @@ class PostCoauthorIntegrationTest : IntegrationTest() {
         author: User,
         organizationId: UUID?,
         coauthorIds: List<UUID>,
+        status: String? = null,
     ): ValidatableResponse =
         jwtTokenProvider.requestAs(author)
             .contentType(ContentType.JSON)
-            .body(mapOf("title" to "글", "content" to "본문", "organizationId" to organizationId, "coauthorIds" to coauthorIds))
+            .body(
+                mapOf(
+                    "title" to "글",
+                    "content" to "본문",
+                    "organizationId" to organizationId,
+                    "coauthorIds" to coauthorIds,
+                    "status" to status,
+                ),
+            )
             .`when`()
             .post("/api/posts")
             .then()
@@ -226,4 +257,18 @@ class PostCoauthorIntegrationTest : IntegrationTest() {
             .`when`()
             .delete("/api/posts/{postId}", postId)
             .then()
+
+    private fun getPost(
+        requester: User,
+        path: String,
+        postId: UUID,
+    ): ValidatableResponse =
+        jwtTokenProvider.requestAs(requester)
+            .`when`()
+            .get(path, postId)
+            .then()
+
+    companion object {
+        private val POST_DETAIL_PATHS = listOf("/open-api/posts/{postId}", "/api/posts/drafts/{postId}", "/api/users/me/posts/{postId}")
+    }
 }
