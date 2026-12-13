@@ -96,7 +96,7 @@ open class Users(
     /**
      * The column <code>public.users.provider</code>.
      */
-    val PROVIDER: TableField<UsersRecord, String?> = createField(DSL.name("provider"), SQLDataType.VARCHAR(30).nullable(false), this, "")
+    val PROVIDER: TableField<UsersRecord, String?> = createField(DSL.name("provider"), SQLDataType.VARCHAR.nullable(false), this, "")
 
     /**
      * The column <code>public.users.identifier</code>.
@@ -106,7 +106,7 @@ open class Users(
     /**
      * The column <code>public.users.role</code>.
      */
-    val ROLE: TableField<UsersRecord, String?> = createField(DSL.name("role"), SQLDataType.VARCHAR(30).nullable(false), this, "")
+    val ROLE: TableField<UsersRecord, String?> = createField(DSL.name("role"), SQLDataType.VARCHAR.nullable(false), this, "")
 
     /**
      * The column <code>public.users.profile_image_url</code>.
