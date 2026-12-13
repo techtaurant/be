@@ -34,7 +34,7 @@ class SeriesPostJooqRepositoryTest : IntegrationTest() {
     private lateinit var dsl: DSLContext
 
     @Test
-    @DisplayName("시리즈에 글을 더하면 비어 있을 때는 0번째, 그다음부터는 가장 뒤 순서로 담긴다")
+    @DisplayName("시리즈에 글을 더하면 비어 있을 때는 가운데 rank, 그다음부터는 가장 뒤 rank의 다음 값으로 담긴다")
     fun appendedPostsAreOrderedAtTheEnd() {
         // Given
         val owner = userRepository.saveTestUser()
@@ -43,31 +43,48 @@ class SeriesPostJooqRepositoryTest : IntegrationTest() {
         val secondPost = savePost(owner)
 
         // When
-        val firstPosition = seriesPostRepository.appendPost(seriesId, firstPost.id!!)
-        val secondPosition = seriesPostRepository.appendPost(seriesId, secondPost.id!!)
+        val firstRank = seriesPostRepository.appendPost(seriesId, firstPost.id!!)
+        val secondRank = seriesPostRepository.appendPost(seriesId, secondPost.id!!)
 
         // Then
-        assertThat(firstPosition).isEqualTo(0)
-        assertThat(secondPosition).isEqualTo(1)
+        assertThat(firstRank).isEqualTo("0|hzzzzz:")
+        assertThat(secondRank).isEqualTo("0|i00007:")
         assertThat(findPostIdsInOrder(seriesId)).containsExactly(firstPost.id, secondPost.id)
     }
 
     @Test
-    @DisplayName("담긴 글 전부를 새 순서로 넘기면 서로 순서를 맞바꾸는 경우에도 한 번에 순서가 갱신된다")
-    fun updatePositionsReordersAllPostsAtOnce() {
+    @DisplayName("일부 글의 rank만 넘기면 그 글만 다른 글 사이로 옮겨진다")
+    fun updateRanksMovesOnlyGivenPosts() {
         // Given
         val owner = userRepository.saveTestUser()
         val seriesId = saveSeries(owner)
         val posts = List(3) { savePost(owner) }
         posts.forEach { seriesPostRepository.appendPost(seriesId, it.id!!) }
-        val reversedPostIds = posts.map { it.id!! }.reversed()
 
         // When
-        val updatedCount = seriesPostRepository.updatePositions(seriesId, reversedPostIds)
+        val updatedCount = seriesPostRepository.updateRanks(seriesId, mapOf(posts[2].id!! to "0|hzzzzz:i"))
 
         // Then
-        assertThat(updatedCount).isEqualTo(3)
-        assertThat(findPostIdsInOrder(seriesId)).containsExactlyElementsOf(reversedPostIds)
+        assertThat(updatedCount).isEqualTo(1)
+        assertThat(findPostIdsInOrder(seriesId)).containsExactly(posts[0].id, posts[2].id, posts[1].id)
+    }
+
+    @Test
+    @DisplayName("여러 글이 같은 rank를 가져도 저장되고 글 ID 순으로 정렬된다")
+    fun updateRanksAllowsOverlappingRanks() {
+        // Given
+        val owner = userRepository.saveTestUser()
+        val seriesId = saveSeries(owner)
+        val posts = List(2) { savePost(owner) }
+        posts.forEach { seriesPostRepository.appendPost(seriesId, it.id!!) }
+        val sameRank = "0|a00000:"
+
+        // When
+        val updatedCount = seriesPostRepository.updateRanks(seriesId, posts.associate { it.id!! to sameRank })
+
+        // Then
+        assertThat(updatedCount).isEqualTo(2)
+        assertThat(findPostIdsInOrder(seriesId)).containsExactlyElementsOf(posts.map { it.id }.sortedBy { it.toString() })
     }
 
     @Test
@@ -136,6 +153,6 @@ class SeriesPostJooqRepositoryTest : IntegrationTest() {
         dsl.select(SERIES_POSTS.POST_ID)
             .from(SERIES_POSTS)
             .where(SERIES_POSTS.SERIES_ID.eq(seriesId))
-            .orderBy(SERIES_POSTS.POSITION)
+            .orderBy(SERIES_POSTS.RANK, SERIES_POSTS.POST_ID)
             .fetch(SERIES_POSTS.POST_ID)
 }
