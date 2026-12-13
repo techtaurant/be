@@ -16,6 +16,7 @@ import com.techtaurant.mainserver.series.dto.SeriesDetailResponse
 import com.techtaurant.mainserver.series.dto.SeriesListItemResponse
 import com.techtaurant.mainserver.series.dto.SeriesNavigationPostResponse
 import com.techtaurant.mainserver.series.dto.SeriesNavigationResponse
+import com.techtaurant.mainserver.series.dto.SeriesPostRankResponse
 import com.techtaurant.mainserver.series.entity.Series
 import com.techtaurant.mainserver.series.enums.SeriesStatus
 import com.techtaurant.mainserver.series.infrastructure.out.SeriesPostRepository
@@ -81,7 +82,8 @@ class SeriesReadService(
         }
 
         val postById = postRepository.findAllById(visiblePosts.map { it.postId }).associateBy { it.id!! }
-        val orderedPosts = visiblePosts.mapNotNull { postById[it.postId] }
+        val orderedVisiblePosts = visiblePosts.filter { it.postId in postById }
+        val orderedPosts = orderedVisiblePosts.map { postById.getValue(it.postId) }
         val creator = userRepository.findById(series.creator.id!!).orElseThrow { ApiException(UserStatus.USER_NOT_FOUND) }
         val organization =
             series.ownerOrganization?.id?.let { organizationId ->
@@ -100,6 +102,7 @@ class SeriesReadService(
             canEditPosts = permission.canEditPosts,
             updatedAt = getLastUpdatedAt(series, visiblePosts),
             posts = postListReadService.getPostListItems(orderedPosts, viewerId),
+            postRanks = orderedVisiblePosts.map { SeriesPostRankResponse(postId = it.postId, rank = it.rank) },
         )
     }
 
