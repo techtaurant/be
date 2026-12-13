@@ -159,7 +159,9 @@ class SeriesPostJooqRepository(
         if (viewerId == null) {
             return publishedCondition
         }
-        return publishedCondition.or(POSTS.AUTHOR_ID.eq(viewerId).and(POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PRIVATE))))
+        return publishedCondition.or(
+            POSTS.AUTHOR_ID.eq(viewerId).and(POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PRIVATE))),
+        )
     }
 
     // 검색어에 든 LIKE 와일드카드를 글자 그대로 찾도록 이스케이프한다. 역슬래시를 먼저 바꿔야 이중 이스케이프를 피한다.
