@@ -5,6 +5,7 @@ package com.techtaurant.mainserver.jooq.tables.records
 
 
 import com.techtaurant.mainserver.jooq.tables.Notifications
+import com.techtaurant.mainserver.notification.enums.NotificationType
 
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -24,9 +25,9 @@ open class NotificationsRecord() : UpdatableRecordImpl<NotificationsRecord>(Noti
         set(value): Unit = set(0, value)
         get(): UUID? = get(0) as UUID?
 
-    open var type: String?
+    open var type: NotificationType?
         set(value): Unit = set(1, value)
-        get(): String? = get(1) as String?
+        get(): NotificationType? = get(1) as NotificationType?
 
     open var createdAt: LocalDateTime?
         set(value): Unit = set(2, value)
@@ -53,7 +54,7 @@ open class NotificationsRecord() : UpdatableRecordImpl<NotificationsRecord>(Noti
     /**
      * Create a detached, initialised NotificationsRecord
      */
-    constructor(id: UUID? = null, type: String? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
+    constructor(id: UUID? = null, type: NotificationType? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
         this.id = id
         this.type = type
         this.createdAt = createdAt

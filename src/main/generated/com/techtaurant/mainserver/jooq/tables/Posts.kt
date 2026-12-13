@@ -5,6 +5,7 @@ package com.techtaurant.mainserver.jooq.tables
 
 
 import com.techtaurant.mainserver.jooq.Public
+import com.techtaurant.mainserver.jooq.enums.PostStatus
 import com.techtaurant.mainserver.jooq.indexes.IDX_POSTS_AUTHOR_ID
 import com.techtaurant.mainserver.jooq.indexes.IDX_POSTS_AUTHOR_STATUS
 import com.techtaurant.mainserver.jooq.indexes.IDX_POSTS_CATEGORY_ID
@@ -23,6 +24,7 @@ import com.techtaurant.mainserver.jooq.keys.POSTS__FK_POSTS_THUMBNAIL_IMAGE
 import com.techtaurant.mainserver.jooq.keys.POSTS__POSTS_AUTHOR_ID_FKEY
 import com.techtaurant.mainserver.jooq.keys.POSTS__POSTS_CATEGORY_ID_FKEY
 import com.techtaurant.mainserver.jooq.tables.records.PostsRecord
+import com.techtaurant.mainserver.post.enums.PostStatusEnum
 
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -49,6 +51,7 @@ import org.jooq.TableField
 import org.jooq.TableOptions
 import org.jooq.UniqueKey
 import org.jooq.impl.DSL
+import org.jooq.impl.EnumConverter
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 
@@ -148,7 +151,7 @@ open class Posts(
     /**
      * The column <code>public.posts.status</code>.
      */
-    val STATUS: TableField<PostsRecord, String?> = createField(DSL.name("status"), SQLDataType.VARCHAR.nullable(false).defaultValue(DSL.field(DSL.raw("'PUBLISHED'::post_status"), SQLDataType.VARCHAR)), this, "")
+    val STATUS: TableField<PostsRecord, PostStatusEnum?> = createField(DSL.name("status"), SQLDataType.VARCHAR.nullable(false).defaultValue(DSL.field(DSL.raw("'PUBLISHED'::post_status"), SQLDataType.VARCHAR)).asEnumDataType(PostStatus::class.java), this, "", EnumConverter<PostStatus, PostStatusEnum>(PostStatus::class.java, PostStatusEnum::class.java))
 
     /**
      * The column <code>public.posts.thumbnail_image</code>.

@@ -5,6 +5,7 @@ package com.techtaurant.mainserver.jooq.tables
 
 
 import com.techtaurant.mainserver.jooq.Public
+import com.techtaurant.mainserver.jooq.enums.NotificationTargetType
 import com.techtaurant.mainserver.jooq.indexes.IDX_NOTIFICATION_ARGUMENTS_NOTIFICATION_ID
 import com.techtaurant.mainserver.jooq.indexes.IDX_NOTIFICATION_ARGUMENTS_TARGET_TYPE_TARGET_ID
 import com.techtaurant.mainserver.jooq.keys.NOTIFICATION_ARGUMENTS__NOTIFICATION_TARGETS_NOTIFICATION_ID_FKEY
@@ -37,6 +38,7 @@ import org.jooq.TableField
 import org.jooq.TableOptions
 import org.jooq.UniqueKey
 import org.jooq.impl.DSL
+import org.jooq.impl.EnumConverter
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 
@@ -91,7 +93,7 @@ open class NotificationArguments(
     /**
      * The column <code>public.notification_arguments.target_type</code>.
      */
-    val TARGET_TYPE: TableField<NotificationArgumentsRecord, String?> = createField(DSL.name("target_type"), SQLDataType.VARCHAR.nullable(false), this, "")
+    val TARGET_TYPE: TableField<NotificationArgumentsRecord, com.techtaurant.mainserver.notification.enums.NotificationTargetType?> = createField(DSL.name("target_type"), SQLDataType.VARCHAR.nullable(false).asEnumDataType(NotificationTargetType::class.java), this, "", EnumConverter<NotificationTargetType, com.techtaurant.mainserver.notification.enums.NotificationTargetType>(NotificationTargetType::class.java, com.techtaurant.mainserver.notification.enums.NotificationTargetType::class.java))
 
     /**
      * The column <code>public.notification_arguments.target_id</code>.

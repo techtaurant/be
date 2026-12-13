@@ -5,6 +5,7 @@ package com.techtaurant.mainserver.jooq.tables.records
 
 
 import com.techtaurant.mainserver.jooq.tables.Posts
+import com.techtaurant.mainserver.post.enums.PostStatusEnum
 
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -64,9 +65,9 @@ open class PostsRecord() : UpdatableRecordImpl<PostsRecord>(Posts.POSTS) {
         set(value): Unit = set(10, value)
         get(): LocalDateTime? = get(10) as LocalDateTime?
 
-    open var status: String?
+    open var status: PostStatusEnum?
         set(value): Unit = set(11, value)
-        get(): String? = get(11) as String?
+        get(): PostStatusEnum? = get(11) as PostStatusEnum?
 
     open var thumbnailImage: UUID?
         set(value): Unit = set(12, value)
@@ -97,7 +98,7 @@ open class PostsRecord() : UpdatableRecordImpl<PostsRecord>(Posts.POSTS) {
     /**
      * Create a detached, initialised PostsRecord
      */
-    constructor(id: UUID? = null, title: String? = null, content: String? = null, authorId: UUID? = null, categoryId: UUID? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, viewCount: Long? = null, likeCount: Long? = null, commentCount: Long? = null, statsUpdatedAt: LocalDateTime? = null, status: String? = null, thumbnailImage: UUID? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, statsUpdatedAtUtc: OffsetDateTime? = null, organizationId: UUID? = null): this() {
+    constructor(id: UUID? = null, title: String? = null, content: String? = null, authorId: UUID? = null, categoryId: UUID? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, viewCount: Long? = null, likeCount: Long? = null, commentCount: Long? = null, statsUpdatedAt: LocalDateTime? = null, status: PostStatusEnum? = null, thumbnailImage: UUID? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, statsUpdatedAtUtc: OffsetDateTime? = null, organizationId: UUID? = null): this() {
         this.id = id
         this.title = title
         this.content = content

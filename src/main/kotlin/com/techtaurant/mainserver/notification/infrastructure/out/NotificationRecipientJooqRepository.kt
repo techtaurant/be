@@ -5,7 +5,6 @@ import com.techtaurant.mainserver.jooq.tables.Notifications.Companion.NOTIFICATI
 import com.techtaurant.mainserver.jooq.tables.records.NotificationsRecord
 import com.techtaurant.mainserver.notification.entity.Notification
 import com.techtaurant.mainserver.notification.entity.NotificationRecipient
-import com.techtaurant.mainserver.notification.enums.NotificationType
 import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserRole
@@ -122,7 +121,7 @@ class NotificationRecipientJooqRepository(
     }
 
     private fun NotificationsRecord.toNotification(): Notification =
-        Notification(NotificationType.valueOf(requireNotNull(type).toString())).apply {
+        Notification(requireNotNull(type)).apply {
             id = requireNotNull(this@toNotification.id)
             createdAt = requireNotNull(createdAtUtc).toInstant()
             updatedAt = requireNotNull(updatedAtUtc).toInstant()

@@ -5,6 +5,7 @@ package com.techtaurant.mainserver.jooq.tables
 
 
 import com.techtaurant.mainserver.jooq.Public
+import com.techtaurant.mainserver.jooq.enums.OrganizationJoinRequestStatus
 import com.techtaurant.mainserver.jooq.indexes.IDX_ORGANIZATION_JOIN_REQUESTS_ORGANIZATION_ID
 import com.techtaurant.mainserver.jooq.indexes.IDX_ORGANIZATION_JOIN_REQUESTS_REQUESTER_USER_ID
 import com.techtaurant.mainserver.jooq.indexes.UK_ORGANIZATION_JOIN_REQUESTS_ORGANIZATION_ID_REQUESTER_USER_ID
@@ -38,6 +39,7 @@ import org.jooq.TableField
 import org.jooq.TableOptions
 import org.jooq.UniqueKey
 import org.jooq.impl.DSL
+import org.jooq.impl.EnumConverter
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 
@@ -115,7 +117,7 @@ open class OrganizationJoinRequests(
      * The column <code>public.organization_join_requests.status</code>. 요청
      * 상태(PENDING, APPROVED, REJECTED, CANCELED, EXPIRED)
      */
-    val STATUS: TableField<OrganizationJoinRequestsRecord, String?> = createField(DSL.name("status"), SQLDataType.VARCHAR.nullable(false), this, "요청 상태(PENDING, APPROVED, REJECTED, CANCELED, EXPIRED)")
+    val STATUS: TableField<OrganizationJoinRequestsRecord, com.techtaurant.mainserver.organization.enums.OrganizationJoinRequestStatus?> = createField(DSL.name("status"), SQLDataType.VARCHAR.nullable(false).asEnumDataType(OrganizationJoinRequestStatus::class.java), this, "요청 상태(PENDING, APPROVED, REJECTED, CANCELED, EXPIRED)", EnumConverter<OrganizationJoinRequestStatus, com.techtaurant.mainserver.organization.enums.OrganizationJoinRequestStatus>(OrganizationJoinRequestStatus::class.java, com.techtaurant.mainserver.organization.enums.OrganizationJoinRequestStatus::class.java))
 
     /**
      * The column

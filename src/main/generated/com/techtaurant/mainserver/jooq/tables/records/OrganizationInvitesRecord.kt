@@ -5,6 +5,8 @@ package com.techtaurant.mainserver.jooq.tables.records
 
 
 import com.techtaurant.mainserver.jooq.tables.OrganizationInvites
+import com.techtaurant.mainserver.organization.enums.OrganizationInviteStatus
+import com.techtaurant.mainserver.organization.enums.OrganizationRole
 
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -35,13 +37,13 @@ open class OrganizationInvitesRecord() : UpdatableRecordImpl<OrganizationInvites
         set(value): Unit = set(3, value)
         get(): UUID? = get(3) as UUID?
 
-    open var role: String?
+    open var role: OrganizationRole?
         set(value): Unit = set(4, value)
-        get(): String? = get(4) as String?
+        get(): OrganizationRole? = get(4) as OrganizationRole?
 
-    open var status: String?
+    open var status: OrganizationInviteStatus?
         set(value): Unit = set(5, value)
-        get(): String? = get(5) as String?
+        get(): OrganizationInviteStatus? = get(5) as OrganizationInviteStatus?
 
     open var expiresAtUtc: OffsetDateTime?
         set(value): Unit = set(6, value)
@@ -64,7 +66,7 @@ open class OrganizationInvitesRecord() : UpdatableRecordImpl<OrganizationInvites
     /**
      * Create a detached, initialised OrganizationInvitesRecord
      */
-    constructor(id: UUID? = null, organizationId: UUID? = null, inviteeUserId: UUID? = null, inviterUserId: UUID? = null, role: String? = null, status: String? = null, expiresAtUtc: OffsetDateTime? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
+    constructor(id: UUID? = null, organizationId: UUID? = null, inviteeUserId: UUID? = null, inviterUserId: UUID? = null, role: OrganizationRole? = null, status: OrganizationInviteStatus? = null, expiresAtUtc: OffsetDateTime? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
         this.id = id
         this.organizationId = organizationId
         this.inviteeUserId = inviteeUserId

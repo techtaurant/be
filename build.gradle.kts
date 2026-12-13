@@ -118,6 +118,23 @@ val jooqCodegenUrl = providers.gradleProperty("jooqCodegenUrl").orElse("jdbc:pos
 val jooqCodegenUser = providers.gradleProperty("jooqCodegenUser").orElse("root")
 val jooqCodegenPassword = providers.gradleProperty("jooqCodegenPassword").orElse("1234")
 
+// DB ENUM도 생성 대상에 포함해야 jOOQ가 네이티브 바인딩을 유지하면서 도메인 enum으로 변환한다.
+val postgresEnumTypes =
+    mapOf(
+        "attachment_reference_type" to "attachment.enums.AttachmentReferenceType",
+        "attachment_status" to "attachment.enums.AttachmentStatus",
+        "notification_target_type" to "notification.enums.NotificationTargetType",
+        "notification_type" to "notification.enums.NotificationType",
+        "organization_invite_status" to "organization.enums.OrganizationInviteStatus",
+        "organization_join_request_status" to "organization.enums.OrganizationJoinRequestStatus",
+        "organization_role" to "organization.enums.OrganizationRole",
+        "user_role" to "user.enums.UserRole",
+        "user_provider" to "security.enums.OAuthProvider",
+        "post_status" to "post.enums.PostStatusEnum",
+        "link_crawl_run_trigger_type" to "link.enums.LinkCrawlRunTriggerType",
+        "link_crawl_run_status" to "link.enums.LinkCrawlRunStatus",
+    )
+
 jooq {
     configuration {
         jdbc {
@@ -137,17 +154,16 @@ jooq {
                     "notification_arguments|notification_recipients|notifications|" +
                     "organization_follows|organization_invites|organization_join_requests|organization_members|organizations|" +
                     "post_coauthors|post_daily_stats|post_like_log|" +
-                    "post_read_log|post_tags|post_view_log|posts|series|series_posts|tags|user_bans|user_follows|user_links|user_refresh_tokens|user_tokens|users"
+                    "post_read_log|post_tags|post_view_log|posts|series|series_posts|tags|" +
+                    "user_bans|user_follows|user_links|user_refresh_tokens|user_tokens|users|" +
+                    postgresEnumTypes.keys.joinToString("|")
                 forcedTypes =
-                    listOf(
+                    postgresEnumTypes.map { (type, domainEnum) ->
                         ForcedType()
-                            .withName("VARCHAR")
-                            .withIncludeTypes(
-                                "attachment_reference_type|attachment_status|notification_target_type|notification_type|" +
-                                    "organization_invite_status|organization_join_request_status|organization_role|" +
-                                    "user_role|user_provider|post_status|link_crawl_run_trigger_type|link_crawl_run_status",
-                            ),
-                    )
+                            .withIncludeTypes(type)
+                            .withUserType("com.techtaurant.mainserver.$domainEnum")
+                            .withEnumConverter(true)
+                    }
             }
             generate {
                 isImplicitJoinPathsToOne = false

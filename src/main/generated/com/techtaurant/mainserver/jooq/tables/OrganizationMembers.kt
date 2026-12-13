@@ -5,6 +5,7 @@ package com.techtaurant.mainserver.jooq.tables
 
 
 import com.techtaurant.mainserver.jooq.Public
+import com.techtaurant.mainserver.jooq.enums.OrganizationRole
 import com.techtaurant.mainserver.jooq.keys.ORGANIZATION_MEMBERS_PKEY
 import com.techtaurant.mainserver.jooq.keys.ORGANIZATION_MEMBERS__ORGANIZATION_MEMBERS_ORGANIZATION_ID_FKEY
 import com.techtaurant.mainserver.jooq.keys.ORGANIZATION_MEMBERS__ORGANIZATION_MEMBERS_USER_ID_FKEY
@@ -34,6 +35,7 @@ import org.jooq.TableField
 import org.jooq.TableOptions
 import org.jooq.UniqueKey
 import org.jooq.impl.DSL
+import org.jooq.impl.EnumConverter
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 
@@ -94,7 +96,7 @@ open class OrganizationMembers(
      * The column <code>public.organization_members.role</code>. 조직 안의 역할(ADMIN,
      * MEMBER)
      */
-    val ROLE: TableField<OrganizationMembersRecord, String?> = createField(DSL.name("role"), SQLDataType.VARCHAR.nullable(false), this, "조직 안의 역할(ADMIN, MEMBER)")
+    val ROLE: TableField<OrganizationMembersRecord, com.techtaurant.mainserver.organization.enums.OrganizationRole?> = createField(DSL.name("role"), SQLDataType.VARCHAR.nullable(false).asEnumDataType(OrganizationRole::class.java), this, "조직 안의 역할(ADMIN, MEMBER)", EnumConverter<OrganizationRole, com.techtaurant.mainserver.organization.enums.OrganizationRole>(OrganizationRole::class.java, com.techtaurant.mainserver.organization.enums.OrganizationRole::class.java))
 
     /**
      * The column <code>public.organization_members.created_at_utc</code>. 조직에

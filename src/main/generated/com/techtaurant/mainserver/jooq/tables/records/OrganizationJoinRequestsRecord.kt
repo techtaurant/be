@@ -5,6 +5,7 @@ package com.techtaurant.mainserver.jooq.tables.records
 
 
 import com.techtaurant.mainserver.jooq.tables.OrganizationJoinRequests
+import com.techtaurant.mainserver.organization.enums.OrganizationJoinRequestStatus
 
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -39,9 +40,9 @@ open class OrganizationJoinRequestsRecord() : UpdatableRecordImpl<OrganizationJo
         set(value): Unit = set(4, value)
         get(): String? = get(4) as String?
 
-    open var status: String?
+    open var status: OrganizationJoinRequestStatus?
         set(value): Unit = set(5, value)
-        get(): String? = get(5) as String?
+        get(): OrganizationJoinRequestStatus? = get(5) as OrganizationJoinRequestStatus?
 
     open var resolvedAtUtc: OffsetDateTime?
         set(value): Unit = set(6, value)
@@ -64,7 +65,7 @@ open class OrganizationJoinRequestsRecord() : UpdatableRecordImpl<OrganizationJo
     /**
      * Create a detached, initialised OrganizationJoinRequestsRecord
      */
-    constructor(id: UUID? = null, organizationId: UUID? = null, requesterUserId: UUID? = null, resolverUserId: UUID? = null, message: String? = null, status: String? = null, resolvedAtUtc: OffsetDateTime? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
+    constructor(id: UUID? = null, organizationId: UUID? = null, requesterUserId: UUID? = null, resolverUserId: UUID? = null, message: String? = null, status: OrganizationJoinRequestStatus? = null, resolvedAtUtc: OffsetDateTime? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
         this.id = id
         this.organizationId = organizationId
         this.requesterUserId = requesterUserId

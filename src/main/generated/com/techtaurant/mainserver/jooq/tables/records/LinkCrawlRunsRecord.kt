@@ -5,6 +5,8 @@ package com.techtaurant.mainserver.jooq.tables.records
 
 
 import com.techtaurant.mainserver.jooq.tables.LinkCrawlRuns
+import com.techtaurant.mainserver.link.enums.LinkCrawlRunStatus
+import com.techtaurant.mainserver.link.enums.LinkCrawlRunTriggerType
 
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -27,13 +29,13 @@ open class LinkCrawlRunsRecord() : UpdatableRecordImpl<LinkCrawlRunsRecord>(Link
         set(value): Unit = set(1, value)
         get(): UUID? = get(1) as UUID?
 
-    open var triggerType: String?
+    open var triggerType: LinkCrawlRunTriggerType?
         set(value): Unit = set(2, value)
-        get(): String? = get(2) as String?
+        get(): LinkCrawlRunTriggerType? = get(2) as LinkCrawlRunTriggerType?
 
-    open var status: String?
+    open var status: LinkCrawlRunStatus?
         set(value): Unit = set(3, value)
-        get(): String? = get(3) as String?
+        get(): LinkCrawlRunStatus? = get(3) as LinkCrawlRunStatus?
 
     open var collectedCount: Int?
         set(value): Unit = set(4, value)
@@ -88,7 +90,7 @@ open class LinkCrawlRunsRecord() : UpdatableRecordImpl<LinkCrawlRunsRecord>(Link
     /**
      * Create a detached, initialised LinkCrawlRunsRecord
      */
-    constructor(id: UUID? = null, batchId: UUID? = null, triggerType: String? = null, status: String? = null, collectedCount: Int? = null, newLinkCount: Int? = null, existingLinkCount: Int? = null, skippedCount: Int? = null, failedJobCount: Int? = null, errorStatusCode: Int? = null, errorMessage: String? = null, startedAtUtc: OffsetDateTime? = null, finishedAtUtc: OffsetDateTime? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
+    constructor(id: UUID? = null, batchId: UUID? = null, triggerType: LinkCrawlRunTriggerType? = null, status: LinkCrawlRunStatus? = null, collectedCount: Int? = null, newLinkCount: Int? = null, existingLinkCount: Int? = null, skippedCount: Int? = null, failedJobCount: Int? = null, errorStatusCode: Int? = null, errorMessage: String? = null, startedAtUtc: OffsetDateTime? = null, finishedAtUtc: OffsetDateTime? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
         this.id = id
         this.batchId = batchId
         this.triggerType = triggerType

@@ -5,6 +5,8 @@ package com.techtaurant.mainserver.jooq.tables
 
 
 import com.techtaurant.mainserver.jooq.Public
+import com.techtaurant.mainserver.jooq.enums.OrganizationInviteStatus
+import com.techtaurant.mainserver.jooq.enums.OrganizationRole
 import com.techtaurant.mainserver.jooq.indexes.IDX_ORGANIZATION_INVITES_INVITEE_USER_ID
 import com.techtaurant.mainserver.jooq.indexes.UK_ORGANIZATION_INVITES_PENDING_ORGANIZATION_ID_INVITEE_USER_ID
 import com.techtaurant.mainserver.jooq.keys.ORGANIZATION_INVITES_PKEY
@@ -37,6 +39,7 @@ import org.jooq.TableField
 import org.jooq.TableOptions
 import org.jooq.UniqueKey
 import org.jooq.impl.DSL
+import org.jooq.impl.EnumConverter
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 
@@ -104,13 +107,13 @@ open class OrganizationInvites(
      * The column <code>public.organization_invites.role</code>. 수락하면 받을 조직
      * 역할(ADMIN, MEMBER)
      */
-    val ROLE: TableField<OrganizationInvitesRecord, String?> = createField(DSL.name("role"), SQLDataType.VARCHAR.nullable(false), this, "수락하면 받을 조직 역할(ADMIN, MEMBER)")
+    val ROLE: TableField<OrganizationInvitesRecord, com.techtaurant.mainserver.organization.enums.OrganizationRole?> = createField(DSL.name("role"), SQLDataType.VARCHAR.nullable(false).asEnumDataType(OrganizationRole::class.java), this, "수락하면 받을 조직 역할(ADMIN, MEMBER)", EnumConverter<OrganizationRole, com.techtaurant.mainserver.organization.enums.OrganizationRole>(OrganizationRole::class.java, com.techtaurant.mainserver.organization.enums.OrganizationRole::class.java))
 
     /**
      * The column <code>public.organization_invites.status</code>. 초대
      * 상태(PENDING, ACCEPTED, DECLINED, CANCELED, EXPIRED)
      */
-    val STATUS: TableField<OrganizationInvitesRecord, String?> = createField(DSL.name("status"), SQLDataType.VARCHAR.nullable(false), this, "초대 상태(PENDING, ACCEPTED, DECLINED, CANCELED, EXPIRED)")
+    val STATUS: TableField<OrganizationInvitesRecord, com.techtaurant.mainserver.organization.enums.OrganizationInviteStatus?> = createField(DSL.name("status"), SQLDataType.VARCHAR.nullable(false).asEnumDataType(OrganizationInviteStatus::class.java), this, "초대 상태(PENDING, ACCEPTED, DECLINED, CANCELED, EXPIRED)", EnumConverter<OrganizationInviteStatus, com.techtaurant.mainserver.organization.enums.OrganizationInviteStatus>(OrganizationInviteStatus::class.java, com.techtaurant.mainserver.organization.enums.OrganizationInviteStatus::class.java))
 
     /**
      * The column <code>public.organization_invites.expires_at_utc</code>. 수락하지
