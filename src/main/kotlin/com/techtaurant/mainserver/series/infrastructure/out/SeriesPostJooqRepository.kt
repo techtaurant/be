@@ -84,16 +84,17 @@ class SeriesPostJooqRepository(
                 )
         }
 
-        return dsl.select(SERIES_POSTS.SERIES_ID, SERIES_POSTS.POST_ID, POSTS.CREATED_AT_UTC)
+        return dsl.select(SERIES_POSTS.SERIES_ID, SERIES_POSTS.POST_ID, SERIES_POSTS.RANK, POSTS.CREATED_AT_UTC)
             .from(SERIES_POSTS)
             .join(POSTS).on(POSTS.ID.eq(SERIES_POSTS.POST_ID))
             .where(conditions)
-            .orderBy(SERIES_POSTS.SERIES_ID, SERIES_POSTS.POSITION)
+            .orderBy(SERIES_POSTS.SERIES_ID, SERIES_POSTS.RANK, SERIES_POSTS.POST_ID)
             .fetch { record ->
                 VisibleSeriesPostProjection(
                     seriesId = requireNotNull(record.value1()),
                     postId = requireNotNull(record.value2()),
-                    postCreatedAt = requireNotNull(record.value3()).toInstant(),
+                    rank = requireNotNull(record.value3()),
+                    postCreatedAt = requireNotNull(record.value4()).toInstant(),
                 )
             }
     }
