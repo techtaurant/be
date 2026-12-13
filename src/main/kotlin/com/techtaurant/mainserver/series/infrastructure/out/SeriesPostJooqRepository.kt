@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.series.infrastructure.out
 
+import com.techtaurant.mainserver.common.jooq.postgresEnumValue
 import com.techtaurant.mainserver.common.lexorank.LexoRank
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
 import com.techtaurant.mainserver.jooq.tables.SeriesPosts.Companion.SERIES_POSTS
@@ -121,7 +122,8 @@ class SeriesPostJooqRepository(
             DSL.field(
                 DSL.selectCount().from(SERIES_POSTS).where(SERIES_POSTS.POST_ID.eq(POSTS.ID)).and(SERIES_POSTS.SERIES_ID.ne(seriesId)),
             )
-        val conditions = mutableListOf<Condition>(POSTS.STATUS.eq(PostStatusEnum.PUBLISHED.name), ownerPostCondition(series))
+        val publishedCondition = POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PUBLISHED))
+        val conditions = mutableListOf(publishedCondition, ownerPostCondition(series))
         titleKeyword?.let { conditions += DSL.lower(POSTS.TITLE).like("%${escapeLikeWildcards(it.lowercase())}%", LIKE_ESCAPE_CHAR) }
 
         return dsl.select(POSTS.ID, POSTS.TITLE, USERS.ID, USERS.NAME, POSTS.CREATED_AT_UTC, alreadyInSeries, otherSeriesCount)
