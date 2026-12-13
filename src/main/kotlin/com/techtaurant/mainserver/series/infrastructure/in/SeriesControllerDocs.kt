@@ -8,7 +8,7 @@ import com.techtaurant.mainserver.series.dto.AddSeriesPostsRequest
 import com.techtaurant.mainserver.series.dto.CreateSeriesRequest
 import com.techtaurant.mainserver.series.dto.CreateSeriesResponse
 import com.techtaurant.mainserver.series.dto.SeriesCandidatePostResponse
-import com.techtaurant.mainserver.series.dto.UpdateSeriesPostOrderRequest
+import com.techtaurant.mainserver.series.dto.UpdateSeriesPostRanksRequest
 import com.techtaurant.mainserver.series.dto.UpdateSeriesRequest
 import com.techtaurant.mainserver.series.enums.SeriesStatus
 import com.techtaurant.mainserver.user.enums.UserStatus
@@ -113,19 +113,25 @@ interface SeriesControllerDocs {
     @Operation(
         summary = "시리즈 글 순서 변경",
         description =
-            "시리즈에 담긴 글 전부를 새 순서대로 받아 순서를 바꿉니다. " +
-                "화면을 불러온 뒤 다른 사람이 글을 담거나 빼서 보낸 목록이 지금 담긴 글과 다르면 409를 반환하므로 다시 불러와야 합니다",
+            "순서를 바꾼 글의 새 LexoRank만 받아 고칩니다. 보내지 않은 글은 순서가 그대로라, 보는 사람에게 보이지 않는 글도 제자리를 지킵니다. " +
+                "rank가 겹쳐도 되며 같은 rank는 글 ID 순으로 정렬합니다. 시리즈에 담기지 않은 글이 섞여 있으면 404, 같은 글을 두 번 보내면 400을 반환하고 아무것도 바꾸지 않습니다",
     )
     @SwaggerApiResponse(responseCode = "200", description = "순서 변경 성공")
     @ApiErrorResponses(
         organizations = [OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED],
-        series = [SeriesStatus.SERIES_NOT_FOUND, SeriesStatus.CANNOT_MODIFY_OTHERS_SERIES, SeriesStatus.SERIES_POST_ORDER_MISMATCH],
+        series = [
+            SeriesStatus.SERIES_NOT_FOUND,
+            SeriesStatus.CANNOT_MODIFY_OTHERS_SERIES,
+            SeriesStatus.SERIES_POST_NOT_FOUND,
+            SeriesStatus.SERIES_POST_RANK_DUPLICATED,
+        ],
         includeAuthenticationErrors = true,
+        includeValidationError = true,
     )
-    fun updateSeriesPostOrder(
+    fun updateSeriesPostRanks(
         @Parameter(hidden = true) userId: UUID,
         @Parameter(description = "시리즈 ID") seriesId: UUID,
-        request: UpdateSeriesPostOrderRequest,
+        request: UpdateSeriesPostRanksRequest,
     ): ApiResponse<Unit>
 
     @Operation(
