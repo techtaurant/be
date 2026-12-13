@@ -128,7 +128,6 @@ val POST_VIEW_LOG_PKEY: UniqueKey<PostViewLogRecord> = Internal.createUniqueKey(
 val POSTS_PKEY: UniqueKey<PostsRecord> = Internal.createUniqueKey(Posts.POSTS, DSL.name("posts_pkey"), arrayOf(Posts.POSTS.ID), true)
 val SERIES_PKEY: UniqueKey<SeriesRecord> = Internal.createUniqueKey(Series.SERIES, DSL.name("series_pkey"), arrayOf(Series.SERIES.ID), true)
 val SERIES_POSTS_PKEY: UniqueKey<SeriesPostsRecord> = Internal.createUniqueKey(SeriesPosts.SERIES_POSTS, DSL.name("series_posts_pkey"), arrayOf(SeriesPosts.SERIES_POSTS.SERIES_ID, SeriesPosts.SERIES_POSTS.POST_ID), true)
-val UK_SERIES_POSTS_SERIES_ID_POSITION: UniqueKey<SeriesPostsRecord> = Internal.createUniqueKey(SeriesPosts.SERIES_POSTS, DSL.name("uk_series_posts_series_id_position"), arrayOf(SeriesPosts.SERIES_POSTS.SERIES_ID, SeriesPosts.SERIES_POSTS.POSITION), true)
 val TAGS_PKEY: UniqueKey<TagsRecord> = Internal.createUniqueKey(Tags.TAGS, DSL.name("tags_pkey"), arrayOf(Tags.TAGS.ID), true)
 val UK_TAGS_NAME: UniqueKey<TagsRecord> = Internal.createUniqueKey(Tags.TAGS, DSL.name("uk_tags_name"), arrayOf(Tags.TAGS.NAME), true)
 val UK_USER_BANS_USER_ID_BANNED_USER_ID: UniqueKey<UserBansRecord> = Internal.createUniqueKey(UserBans.USER_BANS, DSL.name("uk_user_bans_user_id_banned_user_id"), arrayOf(UserBans.USER_BANS.USER_ID, UserBans.USER_BANS.BANNED_USER_ID), true)
