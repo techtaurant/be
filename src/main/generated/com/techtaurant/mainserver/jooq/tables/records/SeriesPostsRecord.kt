@@ -26,9 +26,9 @@ open class SeriesPostsRecord() : UpdatableRecordImpl<SeriesPostsRecord>(SeriesPo
         set(value): Unit = set(1, value)
         get(): UUID? = get(1) as UUID?
 
-    open var position: Int?
+    open var rank: String?
         set(value): Unit = set(2, value)
-        get(): Int? = get(2) as Int?
+        get(): String? = get(2) as String?
 
     // -------------------------------------------------------------------------
     // Primary key information
@@ -39,10 +39,10 @@ open class SeriesPostsRecord() : UpdatableRecordImpl<SeriesPostsRecord>(SeriesPo
     /**
      * Create a detached, initialised SeriesPostsRecord
      */
-    constructor(seriesId: UUID? = null, postId: UUID? = null, position: Int? = null): this() {
+    constructor(seriesId: UUID? = null, postId: UUID? = null, rank: String? = null): this() {
         this.seriesId = seriesId
         this.postId = postId
-        this.position = position
+        this.rank = rank
         resetChangedOnNotNull()
     }
 }
