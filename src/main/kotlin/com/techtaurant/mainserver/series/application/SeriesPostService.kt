@@ -9,6 +9,7 @@ import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.post.infrastructure.out.PostCoauthorRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.series.dto.SeriesCandidatePostResponse
+import com.techtaurant.mainserver.series.dto.SeriesPostRankRequest
 import com.techtaurant.mainserver.series.entity.Series
 import com.techtaurant.mainserver.series.enums.SeriesStatus
 import com.techtaurant.mainserver.series.infrastructure.out.SeriesPostRepository
@@ -21,7 +22,7 @@ import java.util.UUID
  * 시리즈에 글을 담고, 빼고, 순서를 바꾼다.
  * 조직 시리즈는 그 조직 멤버 누구나, 개인 시리즈는 주인만 다룬다.
  * 담을 수 있는 글은 발행한 글 중 조직 시리즈면 그 조직 글, 개인 시리즈면 주인이 개인으로 쓰거나 공동 저자로 참여한 글이다.
- * 글을 담는 순서와 전체 순서 교체가 엇갈리지 않도록 바꾸는 작업은 모두 시리즈 행을 잠근 뒤 처리한다.
+ * 같은 시리즈에 동시에 글을 담아 rank가 겹치지 않도록 바꾸는 작업은 모두 시리즈 행을 잠근 뒤 처리한다.
  */
 @Service
 class SeriesPostService(
@@ -91,21 +92,26 @@ class SeriesPostService(
         }
     }
 
+    /**
+     * 순서를 바꾼 글의 rank만 받아 고친다. 받지 않은 글은 rank가 그대로라, 보는 사람에게 보이지 않는 글도 제자리를 지킨다.
+     * 화면을 불러온 뒤 다른 사람이 뺀 글이 섞여 있으면 아무것도 바꾸지 않는다.
+     */
     @Transactional
-    fun updatePostOrder(
+    fun updatePostRanks(
         userId: UUID,
         seriesId: UUID,
-        orderedPostIds: List<UUID>,
+        postRanks: List<SeriesPostRankRequest>,
     ) {
         getPostEditableSeriesForUpdate(seriesId, userId)
-
-        // 화면을 불러온 뒤 다른 사람이 글을 담거나 뺐다면 보낸 목록이 지금 담긴 글과 달라지므로, 같은 집합일 때만 순서를 바꾼다.
-        val currentPostIds = seriesPostRepository.findPostIdsBySeriesId(seriesId)
-        val isSamePostSet = orderedPostIds.size == currentPostIds.size && orderedPostIds.toSet() == currentPostIds.toSet()
-        if (!isSamePostSet) {
-            throw ApiException(SeriesStatus.SERIES_POST_ORDER_MISMATCH)
+        val rankByPostId = postRanks.associate { it.postId to it.rank }
+        if (rankByPostId.size != postRanks.size) {
+            throw ApiException(SeriesStatus.SERIES_POST_RANK_DUPLICATED)
         }
-        seriesPostRepository.updatePositions(seriesId, orderedPostIds)
+        val currentPostIds = seriesPostRepository.findPostIdsBySeriesId(seriesId).toSet()
+        if (!currentPostIds.containsAll(rankByPostId.keys)) {
+            throw ApiException(SeriesStatus.SERIES_POST_NOT_FOUND)
+        }
+        seriesPostRepository.updateRanks(seriesId, rankByPostId)
     }
 
     @Transactional(readOnly = true)
