@@ -5,8 +5,6 @@ import com.techtaurant.mainserver.jooq.tables.Notifications.Companion.NOTIFICATI
 import com.techtaurant.mainserver.jooq.tables.records.NotificationsRecord
 import com.techtaurant.mainserver.notification.entity.Notification
 import com.techtaurant.mainserver.notification.entity.NotificationArgument
-import com.techtaurant.mainserver.notification.enums.NotificationTargetType
-import com.techtaurant.mainserver.notification.enums.NotificationType
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record
@@ -37,7 +35,7 @@ class NotificationArgumentJooqRepository(
         val argumentRecord = record.into(NOTIFICATION_ARGUMENTS)
         return NotificationArgument(
             notification = record.into(NOTIFICATIONS).toNotification(),
-            targetType = NotificationTargetType.valueOf(requireNotNull(argumentRecord.targetType).toString()),
+            targetType = requireNotNull(argumentRecord.targetType),
             targetId = requireNotNull(argumentRecord.targetId),
         ).apply {
             id = requireNotNull(argumentRecord.id)
@@ -47,7 +45,7 @@ class NotificationArgumentJooqRepository(
     }
 
     private fun NotificationsRecord.toNotification(): Notification =
-        Notification(NotificationType.valueOf(requireNotNull(type).toString())).apply {
+        Notification(requireNotNull(type)).apply {
             id = requireNotNull(this@toNotification.id)
             createdAt = requireNotNull(createdAtUtc).toInstant()
             updatedAt = requireNotNull(updatedAtUtc).toInstant()

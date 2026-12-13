@@ -7,6 +7,7 @@ import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
 import com.techtaurant.mainserver.attachment.infrastructure.out.AttachmentRepository
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
@@ -16,6 +17,7 @@ import com.techtaurant.mainserver.user.enums.UserRole
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.jooq.DSLContext
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyList
@@ -23,7 +25,6 @@ import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import java.time.Instant
 import java.time.ZoneOffset
@@ -54,7 +55,7 @@ class ExpiredDraftCleanupIntegrationTest : IntegrationTest() {
     private lateinit var userRepository: UserRepository
 
     @Autowired
-    private lateinit var jdbcTemplate: JdbcTemplate
+    private lateinit var dsl: DSLContext
 
     @MockitoBean
     private lateinit var s3StorageService: S3StorageService
@@ -258,18 +259,16 @@ class ExpiredDraftCleanupIntegrationTest : IntegrationTest() {
 
     private fun daysAgo(days: Long): Instant = Instant.now().minus(days, ChronoUnit.DAYS)
 
-    private fun countDrafts(): Int =
-        jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM posts WHERE status = CAST(? AS post_status)",
-            Int::class.java,
-            PostStatusEnum.DRAFT.name,
-        )!!
+    private fun countDrafts(): Int = dsl.fetchCount(POSTS, POSTS.STATUS.eq(PostStatusEnum.DRAFT))
 
     private fun backdateUpdatedAt(
         postId: UUID,
         updatedAt: Instant,
     ) {
-        jdbcTemplate.update("UPDATE posts SET updated_at_utc = ? WHERE id = ?", updatedAt.atOffset(ZoneOffset.UTC), postId)
+        dsl.update(POSTS)
+            .set(POSTS.UPDATED_AT_UTC, updatedAt.atOffset(ZoneOffset.UTC))
+            .where(POSTS.ID.eq(postId))
+            .execute()
     }
 
     /**

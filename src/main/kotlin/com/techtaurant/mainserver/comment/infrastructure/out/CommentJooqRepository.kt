@@ -10,10 +10,7 @@ import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
 import com.techtaurant.mainserver.jooq.tables.records.PostsRecord
 import com.techtaurant.mainserver.jooq.tables.records.UsersRecord
 import com.techtaurant.mainserver.post.entity.Post
-import com.techtaurant.mainserver.post.enums.PostStatusEnum
-import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.user.entity.User
-import com.techtaurant.mainserver.user.enums.UserRole
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record
@@ -235,9 +232,9 @@ class CommentJooqRepository(
         User(
             name = requireNotNull(name),
             email = requireNotNull(email),
-            provider = OAuthProvider.valueOf(requireNotNull(provider)),
+            provider = requireNotNull(provider),
             identifier = requireNotNull(identifier),
-            role = UserRole.valueOf(requireNotNull(role)),
+            role = requireNotNull(role),
             profileImageUrl = profileImageUrl.orEmpty(),
             serviceProfileImageAttachmentId = serviceProfileImageAttachmentId,
         ).apply {
@@ -255,7 +252,7 @@ class CommentJooqRepository(
             likeCount = requireNotNull(likeCount),
             commentCount = requireNotNull(commentCount),
             thumbnailImage = thumbnailImage,
-            status = PostStatusEnum.valueOf(requireNotNull(status)),
+            status = requireNotNull(status),
         ).apply {
             id = requireNotNull(this@toPost.id)
             createdAt = requireNotNull(createdAtUtc).toInstant()
