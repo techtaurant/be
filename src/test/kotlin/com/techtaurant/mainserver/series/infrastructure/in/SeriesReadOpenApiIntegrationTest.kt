@@ -149,12 +149,14 @@ class SeriesReadOpenApiIntegrationTest : IntegrationTest() {
         val privatePostId = savePost(author, organization.id, status = PostStatusEnum.PRIVATE)
         val lastPostId = savePost(creator, organization.id)
         listOf(firstPostId, privatePostId, lastPostId).forEach { seriesPostRepository.appendPost(seriesId, it) }
-        seriesPostRepository.updatePositions(seriesId, listOf(lastPostId, privatePostId, firstPostId))
+        seriesPostRepository.updateRanks(seriesId, mapOf(lastPostId to "0|a00000:", privatePostId to "0|a00008:"))
 
         // When & Then
         getSeriesDetail(seriesId, viewer = null)
             .statusCode(HttpStatus.OK.value())
             .body("data.posts.id", contains(lastPostId.toString(), firstPostId.toString()))
+            .body("data.postRanks.postId", contains(lastPostId.toString(), firstPostId.toString()))
+            .body("data.postRanks.rank", contains("0|a00000:", "0|hzzzzz:"))
             .body("data.organization.id", equalTo(organization.id.toString()))
             .body("data.creatorId", equalTo(creator.id.toString()))
             .body("data.canManage", equalTo(false))
