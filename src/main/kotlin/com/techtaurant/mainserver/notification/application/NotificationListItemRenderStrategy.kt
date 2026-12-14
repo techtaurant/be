@@ -3,7 +3,6 @@ package com.techtaurant.mainserver.notification.application
 import com.techtaurant.mainserver.notification.entity.NotificationArgument
 import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.notification.enums.NotificationType
-import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.user.entity.User
 import java.util.UUID
@@ -13,7 +12,7 @@ import java.util.UUID
 interface NotificationListItemRenderStrategy {
     val type: NotificationType
 
-    val requiredTargets: Set<NotificationTargetType>
+    val requiredTargets: Set<NotificationTargetKey<*>>
 
     // 대상 조회와 응답에 쓸 인자를 정리한다. 기본은 저장된 인자를 그대로 쓰고, 수신자 자신을 걸러야 하는 타입만 재정의한다.
     fun normalizeArguments(
@@ -24,13 +23,21 @@ interface NotificationListItemRenderStrategy {
     fun buildMessage(command: NotificationListItemRenderCommand): NotificationListItemMessage
 }
 
-// requiredTargets로 선언한 대상만 채워지며, 삭제돼 조회되지 않은 대상은 null로 온다.
-data class NotificationListItemRenderCommand(
+// 렌더 전략이 문구를 만들 때 받는 입력이다. 대상은 키로 꺼내며, 전략이 requiredTargets로 선언하지 않은 키나
+// 삭제돼 조회되지 않은 대상은 null을 돌려준다.
+class NotificationListItemRenderCommand(
     val arguments: List<NotificationArgument>,
-    val actor: User?,
-    val post: Post?,
-    val organization: Organization?,
-)
+    private val requiredTargets: Set<NotificationTargetKey<*>>,
+    private val loadedTargets: LoadedNotificationTargets,
+) {
+    fun <T : Any> target(key: NotificationTargetKey<T>): T? {
+        if (key !in requiredTargets) {
+            return null
+        }
+
+        return arguments.findTargetId(key.targetType)?.let { targetId -> loadedTargets.find(key, targetId) }
+    }
+}
 
 data class NotificationListItemMessage(
     val messageKey: String,
