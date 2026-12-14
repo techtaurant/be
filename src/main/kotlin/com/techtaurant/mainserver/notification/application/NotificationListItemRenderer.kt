@@ -19,9 +19,12 @@ class NotificationListItemRenderer(
     notificationTargetLoadStrategies: List<NotificationTargetLoadStrategy<*>>,
 ) {
     private val notificationListItemRenderStrategyByType =
-        createNotificationListItemRenderStrategyByType(notificationListItemRenderStrategies)
-    private val notificationTargetLoadStrategyByKey =
-        createNotificationTargetLoadStrategyByKey(notificationListItemRenderStrategies, notificationTargetLoadStrategies)
+        createStrategyByNotificationType(notificationListItemRenderStrategies, "알림 목록 아이템 렌더 전략이") { it.type }
+    private val notificationTargetLoadStrategies =
+        NotificationTargetLoadStrategies(
+            requiredKeys = notificationListItemRenderStrategies.flatMap { it.requiredTargets },
+            loadStrategies = notificationTargetLoadStrategies,
+        )
 
     fun render(recipients: List<NotificationRecipient>): List<NotificationListItemResponse> {
         if (recipients.isEmpty()) {
@@ -85,7 +88,7 @@ class NotificationListItemRenderer(
                 }.groupBy({ it.first }, { it.second })
         val targetsByKey =
             requiredTargetIdsByKey.mapValues { (key, targetIds) ->
-                notificationTargetLoadStrategyByKey.getValue(key).load(targetIds)
+                notificationTargetLoadStrategies.select(key).load(targetIds)
             }
 
         return LoadedNotificationTargets(targetsByKey)
@@ -116,42 +119,6 @@ class NotificationListItemRenderer(
                         ?: notificationImageUrlResolver.defaultPostThumbnailUrl()
             }
         }
-    }
-
-    private fun createNotificationListItemRenderStrategyByType(
-        strategies: List<NotificationListItemRenderStrategy>,
-    ): Map<NotificationType, NotificationListItemRenderStrategy> {
-        val strategiesByType = strategies.groupBy { it.type }
-        val duplicatedTypes = strategiesByType.filterValues { it.size > 1 }.keys
-        require(duplicatedTypes.isEmpty()) {
-            "알림 목록 아이템 렌더 전략이 중복 등록되었습니다: ${duplicatedTypes.joinToString()}"
-        }
-
-        val missingTypes = NotificationType.entries.filterNot { strategiesByType.containsKey(it) }
-        require(missingTypes.isEmpty()) {
-            "알림 목록 아이템 렌더 전략이 누락되었습니다: ${missingTypes.joinToString()}"
-        }
-
-        return strategiesByType.mapValues { (_, strategyGroup) -> strategyGroup.single() }
-    }
-
-    // 렌더 전략이 선언한 키마다 로드 전략이 정확히 하나 있어야 렌더링 중에 대상을 빠뜨리거나 두 번 조회하지 않는다.
-    private fun createNotificationTargetLoadStrategyByKey(
-        renderStrategies: List<NotificationListItemRenderStrategy>,
-        loadStrategies: List<NotificationTargetLoadStrategy<*>>,
-    ): Map<NotificationTargetKey<*>, NotificationTargetLoadStrategy<*>> {
-        val loadStrategiesByKey = loadStrategies.groupBy { it.key }
-        val duplicatedKeys = loadStrategiesByKey.filterValues { it.size > 1 }.keys
-        require(duplicatedKeys.isEmpty()) {
-            "알림 대상 로드 전략이 중복 등록되었습니다: ${duplicatedKeys.joinToString()}"
-        }
-
-        val missingKeys = renderStrategies.flatMap { it.requiredTargets }.distinct().filterNot { loadStrategiesByKey.containsKey(it) }
-        require(missingKeys.isEmpty()) {
-            "알림 대상 로드 전략이 누락되었습니다: ${missingKeys.joinToString()}"
-        }
-
-        return loadStrategiesByKey.mapValues { (_, strategyGroup) -> strategyGroup.single() }
     }
 
     private fun selectNotificationListItemRenderStrategy(type: NotificationType): NotificationListItemRenderStrategy =
