@@ -10,7 +10,8 @@ import java.util.UUID
 @Component
 internal class FollowNotificationListItemRenderStrategy(
     private val notificationPayloadService: NotificationPayloadService,
-    private val notificationPayloadResourceResolver: NotificationPayloadResourceResolver,
+    private val notificationTargetLoader: NotificationTargetLoader,
+    private val notificationImageUrlResolver: NotificationImageUrlResolver,
 ) : NotificationListItemRenderStrategy {
     override val type: NotificationType = NotificationType.FOLLOW
 
@@ -30,9 +31,9 @@ internal class FollowNotificationListItemRenderStrategy(
         val actorUserIds =
             normalizedArgumentsByNotificationId.values
                 .mapNotNull { it.findTargetId(NotificationTargetType.USER) }
-        val actorsById = notificationPayloadResourceResolver.findUsersById(actorUserIds)
+        val actorsById = notificationTargetLoader.findUsersById(actorUserIds)
         val actorProfileImageUrlByUserId =
-            notificationPayloadResourceResolver.resolveActorProfileImageUrlByUserId(actorsById)
+            notificationImageUrlResolver.resolveActorProfileImageUrlByUserId(actorsById)
 
         return commands.associate { command ->
             val recipient = command.recipient
@@ -42,7 +43,7 @@ internal class FollowNotificationListItemRenderStrategy(
             val media =
                 NotificationPayloadService.NotificationPayloadMedia(
                     url =
-                        notificationPayloadResourceResolver.resolveActorProfileImageUrl(
+                        notificationImageUrlResolver.resolveActorProfileImageUrl(
                             actor,
                             actorProfileImageUrlByUserId,
                         ),

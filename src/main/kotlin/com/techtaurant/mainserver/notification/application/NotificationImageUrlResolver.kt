@@ -2,23 +2,17 @@ package com.techtaurant.mainserver.notification.application
 
 import com.techtaurant.mainserver.attachment.application.AttachmentService
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
-import com.techtaurant.mainserver.organization.entity.Organization
-import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.post.application.PostThumbnailResolver
 import com.techtaurant.mainserver.post.entity.Post
-import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.user.application.UserProfileImageResolver
 import com.techtaurant.mainserver.user.entity.User
-import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 import java.util.UUID
 
+// 알림 썸네일에 쓸 행위자 프로필 이미지와 게시글 썸네일의 URL을 해석하고, 이미지가 없으면 기본 이미지의 절대 URL로 채운다.
 @Component
-class NotificationPayloadResourceResolver(
-    private val userRepository: UserRepository,
-    private val postRepository: PostRepository,
-    private val organizationRepository: OrganizationRepository,
+class NotificationImageUrlResolver(
     private val attachmentService: AttachmentService,
     private val userProfileImageResolver: UserProfileImageResolver,
     private val postThumbnailResolver: PostThumbnailResolver,
@@ -29,30 +23,6 @@ class NotificationPayloadResourceResolver(
     @param:Value("\${swagger.base-url}")
     private val baseUrl: String,
 ) {
-    fun findUsersById(userIds: Collection<UUID>): Map<UUID, User> {
-        if (userIds.isEmpty()) {
-            return emptyMap()
-        }
-
-        return userRepository.findAllById(userIds.distinct()).associateBy { it.id!! }
-    }
-
-    fun findPostsById(postIds: Collection<UUID>): Map<UUID, Post> {
-        if (postIds.isEmpty()) {
-            return emptyMap()
-        }
-
-        return postRepository.findAllById(postIds.distinct()).associateBy { it.id!! }
-    }
-
-    fun findOrganizationsById(organizationIds: Collection<UUID>): Map<UUID, Organization> {
-        if (organizationIds.isEmpty()) {
-            return emptyMap()
-        }
-
-        return organizationRepository.findAllByIdIn(organizationIds.distinct()).associateBy { it.id!! }
-    }
-
     fun resolveActorProfileImageUrlByUserId(usersById: Map<UUID, User>): Map<UUID, String> {
         if (usersById.isEmpty()) {
             return emptyMap()
@@ -104,9 +74,9 @@ class NotificationPayloadResourceResolver(
 
     fun defaultPostThumbnailUrl(): String = absoluteUrl(defaultPostThumbnailUrl)
 
-    fun defaultUserThumbnailUrl(): String = absoluteUrl(defaultUserThumbnailUrl)
+    private fun defaultUserThumbnailUrl(): String = absoluteUrl(defaultUserThumbnailUrl)
 
-    fun absoluteUrl(url: String?): String {
+    private fun absoluteUrl(url: String?): String {
         val candidate = url?.trim().orEmpty()
         if (candidate.isBlank()) {
             return candidate
