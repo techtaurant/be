@@ -22,6 +22,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.containsInAnyOrder
 import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.hasSize
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -71,6 +72,32 @@ class OrganizationInviteIntegrationTest : IntegrationTest() {
             newInvite.expiresAt,
         ).isBetween(requestedAt.plus(INVITE_VALID_DURATION).minusMillis(1), Instant.now().plus(INVITE_VALID_DURATION))
         assertThat(findInvites(organization, OrganizationInviteStatus.PENDING)).hasSize(2)
+    }
+
+    @Test
+    @DisplayName("초대하면 새로 초대된 사용자에게만 초대 알림이 가고 알림 목록에는 초대한 관리자와 조직 이름이 담긴 문구로 보인다")
+    fun createInvites_notifiesOnlyNewlyInvitedUsers() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        val member = saveMember(organization, OrganizationRole.MEMBER)
+        val newInvitee = userRepository.saveTestUser()
+
+        // When
+        createInvites(admin, organization, listOf(member, newInvitee), OrganizationRole.MEMBER)
+            .statusCode(HttpStatus.CREATED.value())
+
+        // Then
+        getNotifications(newInvitee)
+            .body("data.content", hasSize<Any>(1))
+            .body("data.content[0].type", equalTo("ORGANIZATION_INVITE"))
+            .body(
+                "data.content[0].payloadHtml",
+                equalTo("<div><span><strong>${admin.name}</strong>님이 회원님을 <strong>${organization.name}</strong> 조직에 초대했습니다.</span></div>"),
+            )
+            .body("data.content[0].arguments.targetType", contains("USER", "ORGANIZATION"))
+            .body("data.content[0].arguments.targetId", contains(admin.id.toString(), organization.id.toString()))
+        getNotifications(member).body("data.content", hasSize<Any>(0))
     }
 
     @Test
@@ -264,6 +291,14 @@ class OrganizationInviteIntegrationTest : IntegrationTest() {
             .`when`()
             .post("/api/organizations/{organizationId}/invites", organization.id)
             .then()
+
+    private fun getNotifications(recipient: User): ValidatableResponse =
+        jwtTokenProvider.requestAs(recipient)
+            .header("Accept-Language", "ko")
+            .`when`()
+            .get("/api/notifications")
+            .then()
+            .statusCode(HttpStatus.OK.value())
 
     private fun cancelInvite(
         requester: User,

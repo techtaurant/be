@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.organization.application
 
 import com.techtaurant.mainserver.common.exception.ApiException
+import com.techtaurant.mainserver.notification.application.NotificationWriteService
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationInviteResponse
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationInvitesRequest
 import com.techtaurant.mainserver.organization.dto.OrganizationInviteCandidateResponse
@@ -36,6 +37,7 @@ class OrganizationInviteService(
     private val userRepository: UserRepository,
     private val userReadService: UserReadService,
     private val userProfileImageReadService: UserProfileImageReadService,
+    private val notificationWriteService: NotificationWriteService,
 ) {
     // 같은 조직의 초대 보내기를 조직 행 잠금으로 줄 세운다.
     // 잠그지 않으면 두 관리자가 같은 사용자를 동시에 초대할 때 둘 다 대기 초대가 없다고 읽어 부분 유니크 인덱스 위반(500)이 난다.
@@ -53,19 +55,22 @@ class OrganizationInviteService(
         val pendingInviteeUserIds = expireOverdueInvitesAndFindPendingInviteeUserIds(organizationId)
         val expiresAt = Instant.now().plus(INVITE_VALID_DURATION)
 
-        return invitees.map { invitee ->
-            val inviteeUserId = invitee.id!!
-            val result =
-                when (inviteeUserId) {
-                    in memberUserIds -> OrganizationInviteResult.ALREADY_MEMBER
-                    in pendingInviteeUserIds -> OrganizationInviteResult.ALREADY_INVITED
-                    else -> {
-                        saveInvite(organization, invitee, inviter, request.role, expiresAt)
-                        OrganizationInviteResult.INVITED
+        val inviteResponses =
+            invitees.map { invitee ->
+                val inviteeUserId = invitee.id!!
+                val result =
+                    when (inviteeUserId) {
+                        in memberUserIds -> OrganizationInviteResult.ALREADY_MEMBER
+                        in pendingInviteeUserIds -> OrganizationInviteResult.ALREADY_INVITED
+                        else -> {
+                            saveInvite(organization, invitee, inviter, request.role, expiresAt)
+                            OrganizationInviteResult.INVITED
+                        }
                     }
-                }
-            CreateOrganizationInviteResponse(inviteeUserId = inviteeUserId, result = result)
-        }
+                CreateOrganizationInviteResponse(inviteeUserId = inviteeUserId, result = result)
+            }
+        notifyInvitedUsers(userId, organizationId, inviteResponses)
+        return inviteResponses
     }
 
     @Transactional(readOnly = true)
@@ -226,6 +231,27 @@ class OrganizationInviteService(
             organizationInviteRepository.save(invite)
         }
         return pendingInvites.map { it.invitee.id!! }.toSet()
+    }
+
+    // 이미 멤버이거나 대기 중인 사용자는 이번 요청으로 초대가 생기지 않았으므로 알림을 보내지 않는다.
+    private fun notifyInvitedUsers(
+        inviterUserId: UUID,
+        organizationId: UUID,
+        inviteResponses: List<CreateOrganizationInviteResponse>,
+    ) {
+        val invitedUserIds =
+            inviteResponses
+                .filter { it.result == OrganizationInviteResult.INVITED }
+                .map { it.inviteeUserId }
+        if (invitedUserIds.isEmpty()) {
+            return
+        }
+
+        notificationWriteService.createOrganizationInviteNotification(
+            actorUserId = inviterUserId,
+            recipientUserIds = invitedUserIds,
+            organizationId = organizationId,
+        )
     }
 
     private fun saveInvite(

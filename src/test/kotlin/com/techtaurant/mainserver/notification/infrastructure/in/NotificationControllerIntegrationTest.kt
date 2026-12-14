@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.notification.infrastructure.`in`
 
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.notification.application.NotificationWriteService
 import com.techtaurant.mainserver.notification.entity.Notification
 import com.techtaurant.mainserver.notification.entity.NotificationArgument
 import com.techtaurant.mainserver.notification.entity.NotificationRecipient
@@ -8,6 +9,8 @@ import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.notification.enums.NotificationType
 import com.techtaurant.mainserver.notification.infrastructure.out.NotificationRecipientRepository
 import com.techtaurant.mainserver.notification.infrastructure.out.NotificationRepository
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
+import com.techtaurant.mainserver.organization.saveTestOrganization
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.security.enums.OAuthProvider
@@ -18,6 +21,7 @@ import com.techtaurant.mainserver.user.enums.UserRole
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import io.restassured.RestAssured
 import io.restassured.http.ContentType
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -46,6 +50,12 @@ class NotificationControllerIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var jwtTokenProvider: JwtTokenProvider
+
+    @Autowired
+    private lateinit var organizationRepository: OrganizationRepository
+
+    @Autowired
+    private lateinit var notificationWriteService: NotificationWriteService
 
     private lateinit var currentUser: User
     private lateinit var actorUser: User
@@ -283,6 +293,47 @@ class NotificationControllerIntegrationTest : IntegrationTest() {
         assertNotNull(updatedUnreadRecipient.readAt)
         assertNotNull(unchangedReadRecipient.readAt)
         assertNull(untouchedOtherRecipient.readAt)
+    }
+
+    @Test
+    @DisplayName("내 알림 목록 조회 성공 - 관리자 삭제 알림은 삭제된 콘텐츠가 글인지 시리즈인지에 따라 조직 이름과 관리자 이름이 담긴 문구로 보인다")
+    fun getMyNotifications_rendersContentDeletedByAdminNotifications() {
+        val organization = organizationRepository.saveTestOrganization()
+        val deletedPostId = UUID.randomUUID()
+        val deletedSeriesId = UUID.randomUUID()
+        notificationWriteService.createPostDeletedByAdminNotification(
+            actorUserId = actorUser.id!!,
+            recipientUserId = currentUser.id!!,
+            organizationId = organization.id!!,
+            postId = deletedPostId,
+        )
+        notificationWriteService.createSeriesDeletedByAdminNotification(
+            actorUserId = actorUser.id!!,
+            recipientUserId = currentUser.id!!,
+            organizationId = organization.id!!,
+            seriesId = deletedSeriesId,
+        )
+
+        val response =
+            RestAssured
+                .given()
+                .cookie(JwtConstants.ACCESS_TOKEN_COOKIE, accessToken)
+                .header("Accept-Language", "ko")
+                .`when`()
+                .get("/api/notifications")
+                .then()
+                .statusCode(200)
+                .extract()
+                .jsonPath()
+
+        val adminDeletePrefix = "<div><span><strong>${organization.name}</strong> 조직의 관리자 <strong>${actorUser.name}</strong>님이 회원님의"
+        assertThat(response.getList<String>("data.content.type")).containsOnly("CONTENT_DELETED_BY_ADMIN")
+        assertThat(response.getString("data.content.find { it.arguments.targetType.contains('POST') }.payloadHtml"))
+            .isEqualTo("$adminDeletePrefix 글을 삭제했습니다.</span></div>")
+        assertThat(response.getString("data.content.find { it.arguments.targetType.contains('SERIES') }.payloadHtml"))
+            .isEqualTo("$adminDeletePrefix 시리즈를 삭제했습니다.</span></div>")
+        assertThat(response.getList<String>("data.content.find { it.arguments.targetType.contains('SERIES') }.arguments.targetId"))
+            .containsExactlyInAnyOrder(actorUser.id.toString(), organization.id.toString(), deletedSeriesId.toString())
     }
 
     @Test
