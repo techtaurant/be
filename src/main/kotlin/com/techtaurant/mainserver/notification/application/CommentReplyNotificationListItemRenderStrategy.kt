@@ -10,7 +10,8 @@ import java.util.UUID
 @Component
 internal class CommentReplyNotificationListItemRenderStrategy(
     private val notificationPayloadService: NotificationPayloadService,
-    private val notificationPayloadResourceResolver: NotificationPayloadResourceResolver,
+    private val notificationTargetLoader: NotificationTargetLoader,
+    private val notificationImageUrlResolver: NotificationImageUrlResolver,
 ) : NotificationListItemRenderStrategy {
     override val type: NotificationType = NotificationType.COMMENT_REPLY
 
@@ -20,12 +21,12 @@ internal class CommentReplyNotificationListItemRenderStrategy(
         }
 
         val actorUserIds = commands.mapNotNull { it.arguments.findTargetId(NotificationTargetType.USER) }
-        val actorsById = notificationPayloadResourceResolver.findUsersById(actorUserIds)
+        val actorsById = notificationTargetLoader.findUsersById(actorUserIds)
         val actorProfileImageUrlByUserId =
-            notificationPayloadResourceResolver.resolveActorProfileImageUrlByUserId(actorsById)
+            notificationImageUrlResolver.resolveActorProfileImageUrlByUserId(actorsById)
 
         val postIds = commands.mapNotNull { it.arguments.findTargetId(NotificationTargetType.POST) }
-        val postsById = notificationPayloadResourceResolver.findPostsById(postIds)
+        val postsById = notificationTargetLoader.findPostsById(postIds)
 
         return commands.associate { command ->
             val recipient = command.recipient
@@ -53,7 +54,7 @@ internal class CommentReplyNotificationListItemRenderStrategy(
         actorProfileImageUrlByUserId: Map<UUID, String>,
     ): NotificationPayloadService.NotificationPayloadMedia =
         NotificationPayloadService.NotificationPayloadMedia(
-            url = notificationPayloadResourceResolver.resolveActorProfileImageUrl(actor, actorProfileImageUrlByUserId),
+            url = notificationImageUrlResolver.resolveActorProfileImageUrl(actor, actorProfileImageUrlByUserId),
         )
 
     private companion object {

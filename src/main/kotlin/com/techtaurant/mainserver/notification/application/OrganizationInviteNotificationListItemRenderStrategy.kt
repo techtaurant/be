@@ -6,8 +6,13 @@ import org.springframework.stereotype.Component
 @Component
 internal class OrganizationInviteNotificationListItemRenderStrategy(
     notificationPayloadService: NotificationPayloadService,
-    notificationPayloadResourceResolver: NotificationPayloadResourceResolver,
-) : ActorOrganizationNotificationListItemRenderStrategy(notificationPayloadService, notificationPayloadResourceResolver) {
+    notificationTargetLoader: NotificationTargetLoader,
+    notificationImageUrlResolver: NotificationImageUrlResolver,
+) : ActorOrganizationNotificationListItemRenderStrategy(
+        notificationPayloadService,
+        notificationTargetLoader,
+        notificationImageUrlResolver,
+    ) {
     override val type: NotificationType = NotificationType.ORGANIZATION_INVITE
 
     override val messageKey: String = "notification.payload.organization-invite"

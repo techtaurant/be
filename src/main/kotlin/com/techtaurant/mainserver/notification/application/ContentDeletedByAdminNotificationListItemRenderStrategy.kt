@@ -10,7 +10,8 @@ import java.util.UUID
 @Component
 internal class ContentDeletedByAdminNotificationListItemRenderStrategy(
     private val notificationPayloadService: NotificationPayloadService,
-    private val notificationPayloadResourceResolver: NotificationPayloadResourceResolver,
+    private val notificationTargetLoader: NotificationTargetLoader,
+    private val notificationImageUrlResolver: NotificationImageUrlResolver,
 ) : NotificationListItemRenderStrategy {
     override val type: NotificationType = NotificationType.CONTENT_DELETED_BY_ADMIN
 
@@ -20,12 +21,12 @@ internal class ContentDeletedByAdminNotificationListItemRenderStrategy(
         }
 
         val actorUserIds = commands.mapNotNull { it.arguments.findTargetId(NotificationTargetType.USER) }
-        val actorsById = notificationPayloadResourceResolver.findUsersById(actorUserIds)
+        val actorsById = notificationTargetLoader.findUsersById(actorUserIds)
         val actorProfileImageUrlByUserId =
-            notificationPayloadResourceResolver.resolveActorProfileImageUrlByUserId(actorsById)
+            notificationImageUrlResolver.resolveActorProfileImageUrlByUserId(actorsById)
 
         val organizationIds = commands.mapNotNull { it.arguments.findTargetId(NotificationTargetType.ORGANIZATION) }
-        val organizationsById = notificationPayloadResourceResolver.findOrganizationsById(organizationIds)
+        val organizationsById = notificationTargetLoader.findOrganizationsById(organizationIds)
 
         return commands.associate { command ->
             val recipient = command.recipient
@@ -34,7 +35,7 @@ internal class ContentDeletedByAdminNotificationListItemRenderStrategy(
             val organization = command.arguments.findTargetId(NotificationTargetType.ORGANIZATION)?.let(organizationsById::get)
             val media =
                 NotificationPayloadService.NotificationPayloadMedia(
-                    url = notificationPayloadResourceResolver.resolveActorProfileImageUrl(actor, actorProfileImageUrlByUserId),
+                    url = notificationImageUrlResolver.resolveActorProfileImageUrl(actor, actorProfileImageUrlByUserId),
                 )
 
             notificationId to

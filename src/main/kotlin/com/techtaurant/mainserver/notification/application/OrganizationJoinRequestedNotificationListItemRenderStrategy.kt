@@ -6,8 +6,13 @@ import org.springframework.stereotype.Component
 @Component
 internal class OrganizationJoinRequestedNotificationListItemRenderStrategy(
     notificationPayloadService: NotificationPayloadService,
-    notificationPayloadResourceResolver: NotificationPayloadResourceResolver,
-) : ActorOrganizationNotificationListItemRenderStrategy(notificationPayloadService, notificationPayloadResourceResolver) {
+    notificationTargetLoader: NotificationTargetLoader,
+    notificationImageUrlResolver: NotificationImageUrlResolver,
+) : ActorOrganizationNotificationListItemRenderStrategy(
+        notificationPayloadService,
+        notificationTargetLoader,
+        notificationImageUrlResolver,
+    ) {
     override val type: NotificationType = NotificationType.ORGANIZATION_JOIN_REQUESTED
 
     override val messageKey: String = "notification.payload.organization-join-requested"
