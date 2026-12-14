@@ -10,7 +10,7 @@ import java.util.UUID
 internal class FollowNotificationListItemRenderStrategy : NotificationListItemRenderStrategy {
     override val type: NotificationType = NotificationType.FOLLOW
 
-    override val requiredTargets: Set<NotificationTargetType> = setOf(NotificationTargetType.USER)
+    override val requiredTargets: Set<NotificationTargetKey<*>> = setOf(NotificationTargetKeys.USER)
 
     // 팔로우 알림 인자에는 수신자 자신도 USER로 들어 있으므로, 이를 걸러 내야 행위자를 찾을 수 있다.
     override fun normalizeArguments(
@@ -18,10 +18,13 @@ internal class FollowNotificationListItemRenderStrategy : NotificationListItemRe
         recipientUserId: UUID,
     ): List<NotificationArgument> = arguments.filterNot { it.targetType == NotificationTargetType.USER && it.targetId == recipientUserId }
 
-    override fun buildMessage(command: NotificationListItemRenderCommand): NotificationListItemMessage =
-        NotificationListItemMessage(
+    override fun buildMessage(command: NotificationListItemRenderCommand): NotificationListItemMessage {
+        val actor = command.target(NotificationTargetKeys.USER)
+
+        return NotificationListItemMessage(
             messageKey = "notification.payload.follow",
-            messageArguments = listOf(command.actor?.name.orEmpty()),
-            thumbnailSource = NotificationThumbnailSource.ActorProfileImage(command.actor),
+            messageArguments = listOf(actor?.name.orEmpty()),
+            thumbnailSource = NotificationThumbnailSource.ActorProfileImage(actor),
         )
+    }
 }

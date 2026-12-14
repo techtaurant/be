@@ -1,6 +1,5 @@
 package com.techtaurant.mainserver.notification.application
 
-import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.notification.enums.NotificationType
 import org.springframework.stereotype.Component
 
@@ -8,14 +7,18 @@ import org.springframework.stereotype.Component
 internal class OrganizationInviteNotificationListItemRenderStrategy : NotificationListItemRenderStrategy {
     override val type: NotificationType = NotificationType.ORGANIZATION_INVITE
 
-    override val requiredTargets: Set<NotificationTargetType> = setOf(NotificationTargetType.USER, NotificationTargetType.ORGANIZATION)
+    override val requiredTargets: Set<NotificationTargetKey<*>> = setOf(NotificationTargetKeys.USER, NotificationTargetKeys.ORGANIZATION)
 
-    override fun buildMessage(command: NotificationListItemRenderCommand): NotificationListItemMessage =
-        NotificationListItemMessage(
+    override fun buildMessage(command: NotificationListItemRenderCommand): NotificationListItemMessage {
+        val actor = command.target(NotificationTargetKeys.USER)
+        val organization = command.target(NotificationTargetKeys.ORGANIZATION)
+
+        return NotificationListItemMessage(
             messageKey = MESSAGE_KEY,
-            messageArguments = listOf(command.actor?.name.orEmpty(), command.organization?.name.orEmpty()),
-            thumbnailSource = NotificationThumbnailSource.ActorProfileImage(command.actor),
+            messageArguments = listOf(actor?.name.orEmpty(), organization?.name.orEmpty()),
+            thumbnailSource = NotificationThumbnailSource.ActorProfileImage(actor),
         )
+    }
 
     private companion object {
         const val MESSAGE_KEY = "notification.payload.organization-invite"
