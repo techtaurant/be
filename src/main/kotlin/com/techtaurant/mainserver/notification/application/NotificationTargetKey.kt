@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.notification.application
 
+import com.techtaurant.mainserver.comment.entity.Comment
 import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.post.entity.Post
@@ -16,5 +17,6 @@ class NotificationTargetKey<T : Any> internal constructor(
 object NotificationTargetKeys {
     val USER = NotificationTargetKey<User>(NotificationTargetType.USER)
     val POST = NotificationTargetKey<Post>(NotificationTargetType.POST)
+    val COMMENT = NotificationTargetKey<Comment>(NotificationTargetType.COMMENT)
     val ORGANIZATION = NotificationTargetKey<Organization>(NotificationTargetType.ORGANIZATION)
 }
