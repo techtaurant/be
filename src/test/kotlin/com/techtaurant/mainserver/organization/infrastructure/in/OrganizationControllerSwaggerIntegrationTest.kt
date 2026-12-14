@@ -109,6 +109,36 @@ class OrganizationControllerSwaggerIntegrationTest : IntegrationTest() {
                     status = OrganizationStatus.ORGANIZATION_LAST_ADMIN_CANNOT_BE_REMOVED,
                 ),
                 DocumentedError(
+                    path = ORGANIZATION_INVITES_PATH,
+                    method = "post",
+                    httpStatusCode = "403",
+                    status = OrganizationStatus.ORGANIZATION_ADMIN_REQUIRED,
+                ),
+                DocumentedError(
+                    path = ORGANIZATION_INVITES_PATH,
+                    method = "post",
+                    httpStatusCode = "404",
+                    status = UserStatus.USER_NOT_FOUND,
+                ),
+                DocumentedError(
+                    path = ORGANIZATION_INVITES_PATH,
+                    method = "get",
+                    httpStatusCode = "403",
+                    status = OrganizationStatus.ORGANIZATION_ADMIN_REQUIRED,
+                ),
+                DocumentedError(
+                    path = ORGANIZATION_INVITE_PATH,
+                    method = "delete",
+                    httpStatusCode = "404",
+                    status = OrganizationStatus.ORGANIZATION_INVITE_NOT_FOUND,
+                ),
+                DocumentedError(
+                    path = ORGANIZATION_INVITE_CANDIDATES_PATH,
+                    method = "get",
+                    httpStatusCode = "403",
+                    status = OrganizationStatus.ORGANIZATION_ADMIN_REQUIRED,
+                ),
+                DocumentedError(
                     path = OPEN_ORGANIZATION_PATH,
                     method = "get",
                     httpStatusCode = "401",
@@ -173,6 +203,9 @@ class OrganizationControllerSwaggerIntegrationTest : IntegrationTest() {
         const val ORGANIZATION_PATH = "/api/organizations/{organizationId}"
         const val ORGANIZATION_FOLLOW_PATH = "/api/organizations/{organizationId}/follow"
         const val ORGANIZATION_MEMBER_PATH = "/api/organizations/{organizationId}/members/{targetUserId}"
+        const val ORGANIZATION_INVITES_PATH = "/api/organizations/{organizationId}/invites"
+        const val ORGANIZATION_INVITE_PATH = "/api/organizations/{organizationId}/invites/{inviteId}"
+        const val ORGANIZATION_INVITE_CANDIDATES_PATH = "/api/organizations/{organizationId}/invite-candidates"
         const val OPEN_ORGANIZATION_PATH = "/open-api/organizations/{organizationId}"
         const val OPEN_ORGANIZATION_MEMBERS_PATH = "/open-api/organizations/{organizationId}/members"
     }
