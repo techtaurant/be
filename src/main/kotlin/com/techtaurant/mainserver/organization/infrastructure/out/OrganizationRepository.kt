@@ -10,4 +10,6 @@ interface OrganizationRepository {
     fun findById(id: UUID): Optional<Organization>
 
     fun findByIdForUpdate(id: UUID): Optional<Organization>
+
+    fun findAllByIdIn(ids: Collection<UUID>): List<Organization>
 }

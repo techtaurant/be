@@ -13,4 +13,9 @@ interface OrganizationInviteRepository {
         organizationId: UUID,
         status: OrganizationInviteStatus,
     ): List<OrganizationInvite>
+
+    fun findAllByInviteeUserIdAndStatus(
+        inviteeUserId: UUID,
+        status: OrganizationInviteStatus,
+    ): List<OrganizationInvite>
 }

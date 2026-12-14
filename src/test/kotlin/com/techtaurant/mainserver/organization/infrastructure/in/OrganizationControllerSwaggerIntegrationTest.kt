@@ -139,6 +139,30 @@ class OrganizationControllerSwaggerIntegrationTest : IntegrationTest() {
                     status = OrganizationStatus.ORGANIZATION_ADMIN_REQUIRED,
                 ),
                 DocumentedError(
+                    path = ORGANIZATION_INVITE_ACCEPT_PATH,
+                    method = "post",
+                    httpStatusCode = "403",
+                    status = OrganizationStatus.ORGANIZATION_INVITE_INVITEE_MISMATCH,
+                ),
+                DocumentedError(
+                    path = ORGANIZATION_INVITE_ACCEPT_PATH,
+                    method = "post",
+                    httpStatusCode = "404",
+                    status = OrganizationStatus.ORGANIZATION_INVITE_NOT_FOUND,
+                ),
+                DocumentedError(
+                    path = ORGANIZATION_INVITE_ACCEPT_PATH,
+                    method = "post",
+                    httpStatusCode = "410",
+                    status = OrganizationStatus.ORGANIZATION_INVITE_EXPIRED,
+                ),
+                DocumentedError(
+                    path = ORGANIZATION_INVITE_DECLINE_PATH,
+                    method = "post",
+                    httpStatusCode = "410",
+                    status = OrganizationStatus.ORGANIZATION_INVITE_EXPIRED,
+                ),
+                DocumentedError(
                     path = OPEN_ORGANIZATION_PATH,
                     method = "get",
                     httpStatusCode = "401",
@@ -206,6 +230,8 @@ class OrganizationControllerSwaggerIntegrationTest : IntegrationTest() {
         const val ORGANIZATION_INVITES_PATH = "/api/organizations/{organizationId}/invites"
         const val ORGANIZATION_INVITE_PATH = "/api/organizations/{organizationId}/invites/{inviteId}"
         const val ORGANIZATION_INVITE_CANDIDATES_PATH = "/api/organizations/{organizationId}/invite-candidates"
+        const val ORGANIZATION_INVITE_ACCEPT_PATH = "/api/organization-invites/{inviteId}/accept"
+        const val ORGANIZATION_INVITE_DECLINE_PATH = "/api/organization-invites/{inviteId}/decline"
         const val OPEN_ORGANIZATION_PATH = "/open-api/organizations/{organizationId}"
         const val OPEN_ORGANIZATION_MEMBERS_PATH = "/open-api/organizations/{organizationId}/members"
     }

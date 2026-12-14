@@ -14,6 +14,8 @@ enum class OrganizationStatus(
     ORGANIZATION_MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND.value(), 9004, "조직 멤버를 찾을 수 없습니다"),
     ORGANIZATION_LAST_ADMIN_CANNOT_BE_REMOVED(HttpStatus.CONFLICT.value(), 9005, "조직의 마지막 관리자는 강등하거나 내보낼 수 없습니다"),
     ORGANIZATION_INVITE_NOT_FOUND(HttpStatus.NOT_FOUND.value(), 9006, "대기 중인 조직 초대를 찾을 수 없습니다"),
+    ORGANIZATION_INVITE_INVITEE_MISMATCH(HttpStatus.FORBIDDEN.value(), 9007, "초대받은 사용자만 수행할 수 있습니다"),
+    ORGANIZATION_INVITE_EXPIRED(HttpStatus.GONE.value(), 9008, "만료된 조직 초대입니다"),
     ;
 
     override fun getHttpStatusCode(): Int = httpStatusCode
