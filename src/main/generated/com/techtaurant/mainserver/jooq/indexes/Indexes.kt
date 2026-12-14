@@ -20,6 +20,7 @@ import com.techtaurant.mainserver.jooq.tables.Links
 import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
+import com.techtaurant.mainserver.jooq.tables.OrganizationInvites
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
 import com.techtaurant.mainserver.jooq.tables.PostLikeLog
 import com.techtaurant.mainserver.jooq.tables.PostReadLog
@@ -92,6 +93,7 @@ val IDX_NOTIFICATION_RECIPIENTS_USER_ID_READ_AT: Index = Internal.createIndex(DS
 val IDX_NOTIFICATION_RECIPIENTS_USER_ID_READ_AT_UTC: Index = Internal.createIndex(DSL.name("idx_notification_recipients_user_id_read_at_utc"), NotificationRecipients.NOTIFICATION_RECIPIENTS, arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.USER_ID, NotificationRecipients.NOTIFICATION_RECIPIENTS.READ_AT_UTC), false)
 val IDX_NOTIFICATIONS_TYPE_CREATED_AT: Index = Internal.createIndex(DSL.name("idx_notifications_type_created_at"), Notifications.NOTIFICATIONS, arrayOf(Notifications.NOTIFICATIONS.TYPE, Notifications.NOTIFICATIONS.CREATED_AT.desc()), false)
 val IDX_NOTIFICATIONS_TYPE_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_notifications_type_created_at_utc"), Notifications.NOTIFICATIONS, arrayOf(Notifications.NOTIFICATIONS.TYPE, Notifications.NOTIFICATIONS.CREATED_AT_UTC.desc()), false)
+val IDX_ORGANIZATION_INVITES_INVITEE_USER_ID: Index = Internal.createIndex(DSL.name("idx_organization_invites_invitee_user_id"), OrganizationInvites.ORGANIZATION_INVITES, arrayOf(OrganizationInvites.ORGANIZATION_INVITES.INVITEE_USER_ID), false)
 val IDX_POST_DAILY_STATS_DATE: Index = Internal.createIndex(DSL.name("idx_post_daily_stats_date"), PostDailyStats.POST_DAILY_STATS, arrayOf(PostDailyStats.POST_DAILY_STATS.STAT_DATE), false)
 val IDX_POST_DAILY_STATS_POST_DATE: Index = Internal.createIndex(DSL.name("idx_post_daily_stats_post_date"), PostDailyStats.POST_DAILY_STATS, arrayOf(PostDailyStats.POST_DAILY_STATS.POST_ID, PostDailyStats.POST_DAILY_STATS.STAT_DATE.desc()), false)
 val IDX_POST_LIKE_LOG_CREATED: Index = Internal.createIndex(DSL.name("idx_post_like_log_created"), PostLikeLog.POST_LIKE_LOG, arrayOf(PostLikeLog.POST_LIKE_LOG.CREATED_AT.desc()), false)
@@ -124,3 +126,4 @@ val IDX_USER_FOLLOWS_FOLLOWING_ID: Index = Internal.createIndex(DSL.name("idx_us
 val IDX_USER_LINKS_USER_LINK: Index = Internal.createIndex(DSL.name("idx_user_links_user_link"), UserLinks.USER_LINKS, arrayOf(UserLinks.USER_LINKS.USER_ID, UserLinks.USER_LINKS.LINK_ID), false)
 val IDX_USER_REFRESH_TOKENS_USER_ID_TOKEN_HASH: Index = Internal.createIndex(DSL.name("idx_user_refresh_tokens_user_id_token_hash"), UserRefreshTokens.USER_REFRESH_TOKENS, arrayOf(UserRefreshTokens.USER_REFRESH_TOKENS.USER_ID, UserRefreshTokens.USER_REFRESH_TOKENS.TOKEN_HASH), false)
 val IDX_USERS_NAME_TRGM: Index = Internal.createIndex(DSL.name("idx_users_name_trgm"), Users.USERS, arrayOf(Users.USERS.NAME), false)
+val UK_ORGANIZATION_INVITES_PENDING_ORGANIZATION_ID_INVITEE_USER_ID: Index = Internal.createIndex(DSL.name("uk_organization_invites_pending_organization_id_invitee_user_id"), OrganizationInvites.ORGANIZATION_INVITES, arrayOf(OrganizationInvites.ORGANIZATION_INVITES.ORGANIZATION_ID, OrganizationInvites.ORGANIZATION_INVITES.INVITEE_USER_ID), true)
