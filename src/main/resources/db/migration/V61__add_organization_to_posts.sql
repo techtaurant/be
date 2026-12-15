@@ -5,7 +5,7 @@
 -- ACCESS EXCLUSIVE 락을 바로 얻지 못하면 트래픽을 DDL 뒤에 세우지 않고 배포를 실패시킨다.
 SET LOCAL lock_timeout = '5s';
 
--- 조직이 삭제되면 조직 카테고리와 같은 방식으로 조직 글도 함께 삭제한다.
+-- 조직이 삭제되면 조직 글도 함께 삭제한다.
 ALTER TABLE posts ADD COLUMN organization_id UUID;
 ALTER TABLE posts
     ADD CONSTRAINT fk_posts_organization_id
