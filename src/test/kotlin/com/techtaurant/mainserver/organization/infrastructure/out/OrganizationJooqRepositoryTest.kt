@@ -21,7 +21,7 @@ class OrganizationJooqRepositoryTest : IntegrationTest() {
     private lateinit var attachmentRepository: AttachmentRepository
 
     @Test
-    @DisplayName("저장한 조직은 UUIDv7 식별자와 입력한 값으로 조회된다")
+    @DisplayName("저장한 조직은 UUIDv7 식별자와 입력한 값으로 조회되고 기본으로 가입 요청을 받는다")
     fun savedOrganizationIsFoundWithStoredValues() {
         // Given
         val logoAttachmentId = attachmentRepository.saveTestAttachment().id
@@ -42,6 +42,7 @@ class OrganizationJooqRepositoryTest : IntegrationTest() {
         assertThat(foundOrganization.name).isEqualTo("Techtaurant")
         assertThat(foundOrganization.description).isEqualTo("기술 블로그 팀")
         assertThat(foundOrganization.logoAttachmentId).isEqualTo(logoAttachmentId)
+        assertThat(foundOrganization.isAcceptingJoinRequests).isTrue()
     }
 
     @Test
@@ -56,6 +57,7 @@ class OrganizationJooqRepositoryTest : IntegrationTest() {
         organization.name = "Techtaurant Engineering"
         organization.description = "바뀐 소개"
         organization.logoAttachmentId = logoAttachmentId
+        organization.isAcceptingJoinRequests = false
         organization.createdAt = Instant.EPOCH
 
         // When
@@ -66,6 +68,7 @@ class OrganizationJooqRepositoryTest : IntegrationTest() {
         assertThat(updatedOrganization.name).isEqualTo("Techtaurant Engineering")
         assertThat(updatedOrganization.description).isEqualTo("바뀐 소개")
         assertThat(updatedOrganization.logoAttachmentId).isEqualTo(logoAttachmentId)
+        assertThat(updatedOrganization.isAcceptingJoinRequests).isFalse()
         assertThat(resavedOrganization.createdAt).isEqualTo(originalCreatedAt)
         assertThat(updatedOrganization.createdAt).isEqualTo(originalCreatedAt)
         assertThat(updatedOrganization.updatedAt).isAfter(originalUpdatedAt)

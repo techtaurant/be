@@ -24,6 +24,7 @@ class OrganizationJooqRepository(
                 .set(ORGANIZATIONS.NAME, organization.name)
                 .set(ORGANIZATIONS.DESCRIPTION, organization.description)
                 .set(ORGANIZATIONS.LOGO_ATTACHMENT_ID, organization.logoAttachmentId)
+                .set(ORGANIZATIONS.IS_ACCEPTING_JOIN_REQUESTS, organization.isAcceptingJoinRequests)
                 .set(ORGANIZATIONS.CREATED_AT_UTC, organization.createdAt.atOffset(ZoneOffset.UTC))
                 .set(ORGANIZATIONS.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC))
                 .onConflict(ORGANIZATIONS.ID)
@@ -31,6 +32,7 @@ class OrganizationJooqRepository(
                 .set(ORGANIZATIONS.NAME, organization.name)
                 .set(ORGANIZATIONS.DESCRIPTION, organization.description)
                 .set(ORGANIZATIONS.LOGO_ATTACHMENT_ID, organization.logoAttachmentId)
+                .set(ORGANIZATIONS.IS_ACCEPTING_JOIN_REQUESTS, organization.isAcceptingJoinRequests)
                 .set(ORGANIZATIONS.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC))
                 .returning(ORGANIZATIONS.CREATED_AT_UTC)
                 .fetchOne(ORGANIZATIONS.CREATED_AT_UTC)
@@ -53,6 +55,7 @@ class OrganizationJooqRepository(
             name = requireNotNull(name),
             description = description,
             logoAttachmentId = logoAttachmentId,
+            isAcceptingJoinRequests = requireNotNull(isAcceptingJoinRequests),
         ).apply {
             id = requireNotNull(this@toOrganization.id)
             createdAt = requireNotNull(createdAtUtc).toInstant()

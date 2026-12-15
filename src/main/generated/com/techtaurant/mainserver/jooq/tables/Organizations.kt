@@ -104,6 +104,12 @@ open class Organizations(
      */
     val UPDATED_AT_UTC: TableField<OrganizationsRecord, OffsetDateTime?> = createField(DSL.name("updated_at_utc"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false), this, "")
 
+    /**
+     * The column <code>public.organizations.is_accepting_join_requests</code>.
+     * 비멤버의 가입 요청을 받는지 여부
+     */
+    val IS_ACCEPTING_JOIN_REQUESTS: TableField<OrganizationsRecord, Boolean?> = createField(DSL.name("is_accepting_join_requests"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("true"), SQLDataType.BOOLEAN)), this, "비멤버의 가입 요청을 받는지 여부")
+
     private constructor(alias: Name, aliased: Table<OrganizationsRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<OrganizationsRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<OrganizationsRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)
