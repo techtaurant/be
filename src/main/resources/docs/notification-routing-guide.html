@@ -92,6 +92,18 @@
         <td>글·시리즈를 삭제한 조직의 페이지</td>
         <td>삭제된 글·시리즈는 열 수 없으므로 ORGANIZATION의 targetId로 조직 페이지로 이동합니다. POST가 있으면 삭제된 것이 글, SERIES가 있으면 시리즈이고, 그 targetId는 이미 삭제된 ID입니다. USER는 삭제한 조직 관리자입니다.</td>
     </tr>
+    <tr>
+        <td><code>ORGANIZATION_JOIN_REQUESTED</code></td>
+        <td>USER, ORGANIZATION</td>
+        <td>가입 요청을 받은 조직의 가입 요청 관리 화면</td>
+        <td>ORGANIZATION의 targetId로 조직 페이지의 가입 요청 관리 화면(<code>GET /api/organizations/{organizationId}/join-requests</code>)으로 이동해 USER의 targetId와 같은 <code>requesterUserId</code>의 요청을 강조합니다. 조직 관리자 모두가 받으며, USER는 가입을 요청한 사용자입니다. 목록에 그 요청이 없으면(승인·거절·취소·기한 경과) 목록에 머무릅니다.</td>
+    </tr>
+    <tr>
+        <td><code>ORGANIZATION_JOIN_APPROVED</code></td>
+        <td>USER, ORGANIZATION</td>
+        <td>가입한 조직의 페이지</td>
+        <td>ORGANIZATION의 targetId로 조직 페이지로 이동합니다. USER는 가입 요청을 승인한 조직 관리자입니다. 거절은 요청한 사람에게 알리지 않습니다.</td>
+    </tr>
     </tbody>
 </table>
 </div>
