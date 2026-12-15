@@ -1,11 +1,11 @@
 package com.techtaurant.mainserver.organization.infrastructure.`in`
 
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
 import com.techtaurant.mainserver.organization.enums.OrganizationStatus
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestOrganization
-import com.techtaurant.mainserver.organization.saveTestOrganizationCategory
 import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.post.entity.Category
 import com.techtaurant.mainserver.post.entity.Post
@@ -55,24 +55,27 @@ class OrganizationCategoryIntegrationTest : IntegrationTest() {
     }
 
     @Test
-    @DisplayName("조직 카테고리를 depth·이름 순으로 돌려주고 게시물 수는 하위 카테고리 글까지 센다")
-    fun searchCategories_returnsCategoriesWithDescendantPostCount() {
+    @DisplayName("조직 글이 쓰는 카테고리와 상위 카테고리를 depth·이름 순으로 돌려주고 게시물 수는 하위 카테고리 글까지 센다")
+    fun searchCategories_returnsUsedCategoriesAndAncestorsWithDescendantPostCount() {
         // Given
         val organizationId = requireNotNull(organizationRepository.saveTestOrganization().id)
-        val javaId = dsl.saveTestOrganizationCategory(organizationId, "java")
-        val springId = dsl.saveTestOrganizationCategory(organizationId, "java/spring", parentId = javaId)
-        dsl.saveTestOrganizationCategory(organizationId, "kotlin")
-        savePostIn(javaId)
-        savePostIn(springId)
-        savePostIn(springId)
+        val java = saveCategory("java")
+        val spring = saveCategory("java/spring", parent = java)
+        val batch = saveCategory("java/spring/batch", parent = spring)
+        val kotlin = saveCategory("kotlin")
+        saveCategory("rust")
+        savePostIn(java, organizationId)
+        savePostIn(batch, organizationId)
+        savePostIn(batch, organizationId)
+        savePostIn(kotlin, organizationId)
 
         // When & Then
         searchCategories(organizationId, pathPrefix = null)
             .statusCode(HttpStatus.OK.value())
-            .body("data.path", contains("java", "kotlin", "java/spring"))
-            .body("data.postCount", contains(3, 0, 2))
+            .body("data.path", contains("java", "kotlin", "java/spring", "java/spring/batch"))
+            .body("data.postCount", contains(3, 1, 2, 2))
             .body("data[0].parentId", nullValue())
-            .body("data[2].parentId", equalTo(javaId.toString()))
+            .body("data[2].parentId", equalTo(java.id.toString()))
             .body("data[2].name", equalTo("spring"))
             .body("data[2].depth", equalTo(2))
     }
@@ -82,9 +85,8 @@ class OrganizationCategoryIntegrationTest : IntegrationTest() {
     fun searchCategories_withPath_returnsMatchingCategoriesOnly() {
         // Given
         val organizationId = requireNotNull(organizationRepository.saveTestOrganization().id)
-        val javaId = dsl.saveTestOrganizationCategory(organizationId, "java")
-        dsl.saveTestOrganizationCategory(organizationId, "java/spring", parentId = javaId)
-        dsl.saveTestOrganizationCategory(organizationId, "kotlin")
+        savePostIn(saveCategory("java/spring", parent = saveCategory("java")), organizationId)
+        savePostIn(saveCategory("kotlin"), organizationId)
 
         // When & Then
         searchCategories(organizationId, pathPrefix = "java")
@@ -93,27 +95,26 @@ class OrganizationCategoryIntegrationTest : IntegrationTest() {
     }
 
     @Test
-    @DisplayName("같은 경로의 다른 조직·사용자 카테고리와 그 글은 조직 카테고리 목록과 게시물 수에 섞이지 않는다")
-    fun searchCategories_sameCategoryPathOfOtherOwners_isNotMixed() {
+    @DisplayName("같은 카테고리를 쓰는 다른 조직·사용자의 글은 조직과 사용자의 게시물 수에 섞이지 않는다")
+    fun searchCategories_sharedCategory_countsOnlyOwnPosts() {
         // Given
         val organizationId = requireNotNull(organizationRepository.saveTestOrganization().id)
         val otherOrganizationId = requireNotNull(organizationRepository.saveTestOrganization(name = "다른 조직").id)
-        val organizationJavaId = dsl.saveTestOrganizationCategory(organizationId, "java")
-        val otherOrganizationJavaId = dsl.saveTestOrganizationCategory(otherOrganizationId, "java")
-        val userJava = categoryRepository.save(Category(user = author, name = "java", path = "java", depth = 1))
-        savePostIn(organizationJavaId)
-        savePostIn(otherOrganizationJavaId)
-        savePostIn(requireNotNull(userJava.id))
-        savePostIn(requireNotNull(userJava.id))
+        val java = saveCategory("java")
+        savePostIn(java, organizationId)
+        savePostIn(java, otherOrganizationId)
+        savePostIn(saveCategory("kotlin"), otherOrganizationId)
+        savePostIn(java, organizationId = null)
+        savePostIn(java, organizationId = null)
 
         // When & Then
         searchCategories(organizationId, pathPrefix = null)
             .statusCode(HttpStatus.OK.value())
-            .body("data.id", contains(organizationJavaId.toString()))
+            .body("data.id", contains(java.id.toString()))
             .body("data.postCount", contains(1))
         searchUserCategories(requireNotNull(author.id))
             .statusCode(HttpStatus.OK.value())
-            .body("data.id", contains(userJava.id.toString()))
+            .body("data.id", contains(java.id.toString()))
             .body("data.postCount", contains(2))
     }
 
@@ -138,10 +139,21 @@ class OrganizationCategoryIntegrationTest : IntegrationTest() {
             .body("status", equalTo(OrganizationStatus.ORGANIZATION_NOT_FOUND.getCustomStatusCode()))
     }
 
-    // 게시물 저장은 카테고리 ID만 쓰므로 소유자와 상관없이 ID만 채운 카테고리로 연결한다.
-    private fun savePostIn(categoryId: UUID) {
-        val categoryReference = Category(user = author, name = "", path = "", depth = 1).apply { id = categoryId }
-        postRepository.save(Post(title = "제목", content = "본문", author = author, category = categoryReference))
+    private fun saveCategory(
+        path: String,
+        parent: Category? = null,
+    ): Category =
+        categoryRepository.saveIfAbsent(
+            Category(name = path.substringAfterLast("/"), path = path, depth = path.split("/").size, parent = parent),
+        )
+
+    // 조직 글 작성은 아직 없으므로 저장한 글에 발행 조직을 직접 채운다.
+    private fun savePostIn(
+        category: Category,
+        organizationId: UUID?,
+    ) {
+        val post = postRepository.save(Post(title = "제목", content = "본문", author = author, category = category))
+        dsl.update(POSTS).set(POSTS.ORGANIZATION_ID, organizationId).where(POSTS.ID.eq(post.id)).execute()
     }
 
     private fun searchCategories(
