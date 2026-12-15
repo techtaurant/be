@@ -60,10 +60,6 @@ open class CategoriesRecord() : UpdatableRecordImpl<CategoriesRecord>(Categories
         set(value): Unit = set(9, value)
         get(): OffsetDateTime? = get(9) as OffsetDateTime?
 
-    open var organizationId: UUID?
-        set(value): Unit = set(10, value)
-        get(): UUID? = get(10) as UUID?
-
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -73,7 +69,7 @@ open class CategoriesRecord() : UpdatableRecordImpl<CategoriesRecord>(Categories
     /**
      * Create a detached, initialised CategoriesRecord
      */
-    constructor(id: UUID? = null, name: String? = null, path: String? = null, depth: Int? = null, parentId: UUID? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, userId: UUID? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, organizationId: UUID? = null): this() {
+    constructor(id: UUID? = null, name: String? = null, path: String? = null, depth: Int? = null, parentId: UUID? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, userId: UUID? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
         this.id = id
         this.name = name
         this.path = path
@@ -84,7 +80,6 @@ open class CategoriesRecord() : UpdatableRecordImpl<CategoriesRecord>(Categories
         this.userId = userId
         this.createdAtUtc = createdAtUtc
         this.updatedAtUtc = updatedAtUtc
-        this.organizationId = organizationId
         resetChangedOnNotNull()
     }
 }

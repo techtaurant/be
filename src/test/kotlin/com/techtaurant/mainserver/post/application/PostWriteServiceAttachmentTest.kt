@@ -2,7 +2,6 @@ package com.techtaurant.mainserver.post.application
 
 import com.techtaurant.mainserver.attachment.application.AttachmentService
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
-import com.techtaurant.mainserver.common.lock.DistributedLock
 import com.techtaurant.mainserver.notification.application.NotificationWriteService
 import com.techtaurant.mainserver.post.dto.CreatePostRequest
 import com.techtaurant.mainserver.post.dto.UpdatePostRequest
@@ -36,7 +35,6 @@ class PostWriteServiceAttachmentTest {
     private val tagWriteService: TagWriteService = mockk()
     private val userRepository: UserRepository = mockk()
     private val userFollowRepository: UserFollowRepository = mockk()
-    private val distributedLock: DistributedLock = mockk()
     private val attachmentService: AttachmentService = mockk()
     private val notificationWriteService: NotificationWriteService = mockk()
 
@@ -47,7 +45,6 @@ class PostWriteServiceAttachmentTest {
             tagWriteService = tagWriteService,
             userRepository = userRepository,
             userFollowRepository = userFollowRepository,
-            distributedLock = distributedLock,
             attachmentService = attachmentService,
             notificationWriteService = notificationWriteService,
             organizationRepository = mockk(),
