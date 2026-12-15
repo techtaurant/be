@@ -61,9 +61,8 @@ class CommentControllerIntegrationTest : IntegrationTest() {
             )
 
         val testCategory =
-            categoryRepository.save(
+            categoryRepository.saveIfAbsent(
                 Category(
-                    user = testUser,
                     name = "테스트카테고리",
                     path = "테스트카테고리",
                     depth = 1,
