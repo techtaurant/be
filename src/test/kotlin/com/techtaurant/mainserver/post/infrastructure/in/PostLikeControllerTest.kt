@@ -73,9 +73,8 @@ class PostLikeControllerTest : IntegrationTest() {
 
         // Create test category
         val testCategory =
-            categoryRepository.save(
+            categoryRepository.saveIfAbsent(
                 Category(
-                    user = testUser,
                     name = "테스트 카테고리",
                     path = "테스트 카테고리",
                     depth = 1,

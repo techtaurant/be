@@ -3,7 +3,6 @@ package com.techtaurant.mainserver.post.application
 import com.techtaurant.mainserver.attachment.application.AttachmentService
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.exception.ApiException
-import com.techtaurant.mainserver.common.lock.DistributedLock
 import com.techtaurant.mainserver.notification.application.NotificationWriteService
 import com.techtaurant.mainserver.post.dto.CreatePostRequest
 import com.techtaurant.mainserver.post.dto.UpdatePostRequest
@@ -24,7 +23,6 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.verify
-import io.mockk.verifyOrder
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
@@ -49,7 +47,6 @@ class PostWriteServiceValidationTest {
     private val tagWriteService: TagWriteService = mockk()
     private val userRepository: UserRepository = mockk()
     private val userFollowRepository: UserFollowRepository = mockk()
-    private val distributedLock: DistributedLock = mockk()
     private val attachmentService: AttachmentService = mockk()
     private val notificationWriteService: NotificationWriteService = mockk()
 
@@ -60,7 +57,6 @@ class PostWriteServiceValidationTest {
             tagWriteService = tagWriteService,
             userRepository = userRepository,
             userFollowRepository = userFollowRepository,
-            distributedLock = distributedLock,
             attachmentService = attachmentService,
             notificationWriteService = notificationWriteService,
             organizationRepository = mockk(),
@@ -101,9 +97,6 @@ class PostWriteServiceValidationTest {
             }
         }
         every { postRepository.updateThumbnailImage(any(), any()) } returns Instant.now()
-        every { distributedLock.withLockAndTransaction<Category>(any(), any(), any()) } answers {
-            thirdArg<() -> Category>().invoke()
-        }
     }
 
     @Nested
@@ -189,7 +182,7 @@ class PostWriteServiceValidationTest {
 
             // then
             assertThat(savedPost?.category).isNull()
-            verify(exactly = 0) { categoryRepository.findByUserAndPath(any(), any()) }
+            verify(exactly = 0) { categoryRepository.findByPath(any()) }
         }
 
         @Test
@@ -214,7 +207,7 @@ class PostWriteServiceValidationTest {
 
             // then
             assertThat(savedPost?.category).isNull()
-            verify(exactly = 0) { categoryRepository.findByUserAndPath(any(), any()) }
+            verify(exactly = 0) { categoryRepository.findByPath(any()) }
         }
 
         @Test
@@ -235,11 +228,11 @@ class PostWriteServiceValidationTest {
         fun createPost_withNestedCategoryPath_createsMissingLevelsOnly() {
             // given
             val existingRoot =
-                Category(user = author, name = "java", path = "java", depth = 1)
+                Category(name = "java", path = "java", depth = 1)
                     .apply { id = UUID.randomUUID() }
-            every { categoryRepository.findByUserAndPath(author, "java") } returns existingRoot
-            every { categoryRepository.findByUserAndPath(author, "java/spring") } returns null
-            every { categoryRepository.save(any()) } answers {
+            every { categoryRepository.findByPath("java") } returns existingRoot
+            every { categoryRepository.findByPath("java/spring") } returns null
+            every { categoryRepository.saveIfAbsent(any()) } answers {
                 firstArg<Category>().apply { id = UUID.randomUUID() }
             }
 
@@ -265,29 +258,7 @@ class PostWriteServiceValidationTest {
             assertThat(leafCategory?.name).isEqualTo("spring")
             assertThat(leafCategory?.depth).isEqualTo(2)
             assertThat(leafCategory?.parent).isEqualTo(existingRoot)
-            verify(exactly = 1) { categoryRepository.save(any()) }
-        }
-
-        @Test
-        @DisplayName("사용자 카테고리는 단계마다 사용자 소유자 유형·ID·경로로 만든 락 안에서 찾거나 만든다")
-        fun createPost_withNestedCategoryPath_locksEachLevelByUserOwner() {
-            // given
-            every { categoryRepository.findByUserAndPath(author, any()) } returns null
-            every { categoryRepository.save(any()) } answers {
-                firstArg<Category>().apply { id = UUID.randomUUID() }
-            }
-
-            // when
-            postWriteService.createPost(
-                author.id!!,
-                CreatePostRequest(title = "제목", content = "본문", categoryPath = "java/spring"),
-            )
-
-            // then
-            verifyOrder {
-                distributedLock.withLockAndTransaction<Category>("category:USER:${author.id}:java", any(), any())
-                distributedLock.withLockAndTransaction<Category>("category:USER:${author.id}:java/spring", any(), any())
-            }
+            verify(exactly = 1) { categoryRepository.saveIfAbsent(any()) }
         }
     }
 
@@ -380,8 +351,8 @@ class PostWriteServiceValidationTest {
             // given
             val post = publishedPost()
             every { postRepository.findPostByIdWithAuthor(post.id!!) } returns post
-            every { categoryRepository.findByUserAndPath(author, "java") } returns
-                Category(user = author, name = "java", path = "java", depth = 1).apply { id = UUID.randomUUID() }
+            every { categoryRepository.findByPath("java") } returns
+                Category(name = "java", path = "java", depth = 1).apply { id = UUID.randomUUID() }
 
             // when
             val response =
