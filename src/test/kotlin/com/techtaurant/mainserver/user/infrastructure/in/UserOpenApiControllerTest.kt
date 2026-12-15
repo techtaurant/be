@@ -56,15 +56,13 @@ class UserOpenApiControllerTest : IntegrationTest() {
         )
 
     private fun createCategory(
-        user: User,
         name: String,
         path: String,
         depth: Int,
         parent: Category? = null,
     ): Category =
-        categoryRepository.save(
+        categoryRepository.saveIfAbsent(
             Category(
-                user = user,
                 name = name,
                 path = path,
                 depth = depth,
@@ -246,8 +244,8 @@ class UserOpenApiControllerTest : IntegrationTest() {
         fun getPostsByUserId_withCategory_returnsCategoryInResponse() {
             // given
             val author = createUser("김테크")
-            val rootCategory = createCategory(author, name = "백엔드", path = "backend", depth = 1)
-            val childCategory = createCategory(author, name = "Kotlin", path = "backend/kotlin", depth = 2, parent = rootCategory)
+            val rootCategory = createCategory(name = "백엔드", path = "backend", depth = 1)
+            val childCategory = createCategory(name = "Kotlin", path = "backend/kotlin", depth = 2, parent = rootCategory)
             val post = createPost(author = author, title = "카테고리 포함 게시물", category = childCategory)
 
             // when
