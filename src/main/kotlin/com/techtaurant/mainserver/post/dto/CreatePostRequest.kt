@@ -46,7 +46,7 @@ data class CreatePostRequest(
     @field:Schema(description = "게시물 생성일시 (ISO-8601 UTC, 입력하지 않으면 서버 시간이 사용됨)", example = "2026-04-25T10:15:30Z")
     val createdAt: Instant? = null,
     @field:Schema(
-        description = "발행 대상 조직 ID (입력하지 않으면 개인 글, 그 조직 멤버만 지정할 수 있다)",
+        description = "발행 대상 조직 ID (입력하지 않으면 개인 글, 그 조직 멤버만 지정할 수 있고 카테고리는 조직 카테고리에서 찾거나 만든다)",
         example = "01234567-89ab-cdef-0123-456789abcdef",
     )
     val organizationId: UUID? = null,
