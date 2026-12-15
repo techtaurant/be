@@ -57,8 +57,8 @@ class OrganizationPostWriteIntegrationTest : IntegrationTest() {
     private lateinit var dsl: DSLContext
 
     @Test
-    @DisplayName("멤버가 조직 글을 쓰면 글에 조직이 저장되고 카테고리는 작성자가 아닌 조직 카테고리로 만들어지고 다시 쓰인다")
-    fun createPost_member_createsOrganizationPostWithOrganizationCategory() {
+    @DisplayName("멤버가 조직 글을 쓰면 글에 조직이 저장되고 카테고리는 작성자가 아닌 조직의 카테고리 목록에 나온다")
+    fun createPost_member_listsCategoryUnderOrganizationOnly() {
         // Given
         val organization = organizationRepository.saveTestOrganization()
         val member = saveMember(organization, OrganizationRole.MEMBER)
@@ -84,8 +84,8 @@ class OrganizationPostWriteIntegrationTest : IntegrationTest() {
     }
 
     @Test
-    @DisplayName("조직 글의 카테고리를 바꾸면 조직 카테고리에서 찾거나 만든다")
-    fun updatePost_organizationPost_resolvesOrganizationCategory() {
+    @DisplayName("조직 글의 카테고리를 바꾸면 조직 카테고리 목록에서 이전 카테고리가 빠지고 새 카테고리가 나온다")
+    fun updatePost_organizationPostCategory_replacesListedCategory() {
         // Given
         val organization = organizationRepository.saveTestOrganization()
         val member = saveMember(organization, OrganizationRole.MEMBER)
@@ -102,10 +102,31 @@ class OrganizationPostWriteIntegrationTest : IntegrationTest() {
 
         // Then
         searchCategories("/open-api/organizations/{ownerId}/categories", requireNotNull(organization.id))
-            .body("data.path", contains("java", "kotlin"))
-            .body("data.postCount", contains(0, 1))
+            .body("data.path", contains("kotlin"))
+            .body("data.postCount", contains(1))
         searchCategories("/open-api/users/{ownerId}/categories", requireNotNull(member.id))
             .body("data", empty<Any>())
+    }
+
+    @Test
+    @DisplayName("개인 글과 조직 글은 같은 경로면 한 카테고리를 함께 쓰고, 사용자 글을 그 카테고리로 거르면 개인 글만 나온다")
+    fun getUserPosts_filteredBySharedCategory_excludesOrganizationPosts() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val member = saveMember(organization, OrganizationRole.MEMBER)
+        createPost(member, organization.id, categoryPath = "java").statusCode(HttpStatus.CREATED.value())
+        val personalPostId =
+            createPost(member, organizationId = null, categoryPath = "java").statusCode(HttpStatus.CREATED.value()).extractPostId()
+        val categoryId = dsl.select(CATEGORIES.ID).from(CATEGORIES).fetchOne(CATEGORIES.ID)
+
+        // When & Then
+        jwtTokenProvider.requestAs(null)
+            .queryParam("categoryId", categoryId)
+            .`when`()
+            .get("/open-api/users/{userId}/posts", member.id)
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .body("data.content.id", contains(personalPostId.toString()))
     }
 
     @Test
