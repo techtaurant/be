@@ -1,6 +1,5 @@
 package com.techtaurant.mainserver.series.infrastructure.out
 
-import com.techtaurant.mainserver.common.jooq.postgresEnumValue
 import com.techtaurant.mainserver.common.lexorank.LexoRank
 import com.techtaurant.mainserver.jooq.tables.PostCoauthors.Companion.POST_COAUTHORS
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
@@ -135,7 +134,7 @@ class SeriesPostJooqRepository(
             DSL.field(
                 DSL.selectCount().from(SERIES_POSTS).where(SERIES_POSTS.POST_ID.eq(POSTS.ID)).and(SERIES_POSTS.SERIES_ID.ne(seriesId)),
             )
-        val publishedCondition = POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PUBLISHED))
+        val publishedCondition = POSTS.STATUS.eq(PostStatusEnum.PUBLISHED)
         val conditions = mutableListOf(publishedCondition, ownerPostCondition(series))
         titleKeyword?.let { conditions += DSL.lower(POSTS.TITLE).like("%${escapeLikeWildcards(it.lowercase())}%", LIKE_ESCAPE_CHAR) }
 
@@ -173,12 +172,12 @@ class SeriesPostJooqRepository(
 
     // 담긴 뒤 비공개로 바뀐 글은 쓴 사람에게만 보이고, 임시 저장 글은 누구에게도 보이지 않는다.
     private fun visibleToViewerCondition(viewerId: UUID?): Condition {
-        val publishedCondition = POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PUBLISHED))
+        val publishedCondition = POSTS.STATUS.eq(PostStatusEnum.PUBLISHED)
         if (viewerId == null) {
             return publishedCondition
         }
         return publishedCondition.or(
-            POSTS.AUTHOR_ID.eq(viewerId).and(POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PRIVATE))),
+            POSTS.AUTHOR_ID.eq(viewerId).and(POSTS.STATUS.eq(PostStatusEnum.PRIVATE)),
         )
     }
 

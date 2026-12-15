@@ -5,6 +5,8 @@ package com.techtaurant.mainserver.jooq.tables
 
 
 import com.techtaurant.mainserver.jooq.Public
+import com.techtaurant.mainserver.jooq.enums.LinkCrawlRunStatus
+import com.techtaurant.mainserver.jooq.enums.LinkCrawlRunTriggerType
 import com.techtaurant.mainserver.jooq.indexes.IDX_LINK_CRAWL_RUNS_BATCH_ID_STARTED_AT
 import com.techtaurant.mainserver.jooq.keys.LINK_CRAWL_RUNS_PKEY
 import com.techtaurant.mainserver.jooq.keys.LINK_CRAWL_RUNS__LINK_CRAWL_RUNS_BATCH_ID_FKEY
@@ -34,6 +36,7 @@ import org.jooq.TableField
 import org.jooq.TableOptions
 import org.jooq.UniqueKey
 import org.jooq.impl.DSL
+import org.jooq.impl.EnumConverter
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 
@@ -88,12 +91,12 @@ open class LinkCrawlRuns(
     /**
      * The column <code>public.link_crawl_runs.trigger_type</code>.
      */
-    val TRIGGER_TYPE: TableField<LinkCrawlRunsRecord, String?> = createField(DSL.name("trigger_type"), SQLDataType.VARCHAR.nullable(false), this, "")
+    val TRIGGER_TYPE: TableField<LinkCrawlRunsRecord, com.techtaurant.mainserver.link.enums.LinkCrawlRunTriggerType?> = createField(DSL.name("trigger_type"), SQLDataType.VARCHAR.nullable(false).asEnumDataType(LinkCrawlRunTriggerType::class.java), this, "", EnumConverter<LinkCrawlRunTriggerType, com.techtaurant.mainserver.link.enums.LinkCrawlRunTriggerType>(LinkCrawlRunTriggerType::class.java, com.techtaurant.mainserver.link.enums.LinkCrawlRunTriggerType::class.java))
 
     /**
      * The column <code>public.link_crawl_runs.status</code>.
      */
-    val STATUS: TableField<LinkCrawlRunsRecord, String?> = createField(DSL.name("status"), SQLDataType.VARCHAR.nullable(false), this, "")
+    val STATUS: TableField<LinkCrawlRunsRecord, com.techtaurant.mainserver.link.enums.LinkCrawlRunStatus?> = createField(DSL.name("status"), SQLDataType.VARCHAR.nullable(false).asEnumDataType(LinkCrawlRunStatus::class.java), this, "", EnumConverter<LinkCrawlRunStatus, com.techtaurant.mainserver.link.enums.LinkCrawlRunStatus>(LinkCrawlRunStatus::class.java, com.techtaurant.mainserver.link.enums.LinkCrawlRunStatus::class.java))
 
     /**
      * The column <code>public.link_crawl_runs.collected_count</code>.

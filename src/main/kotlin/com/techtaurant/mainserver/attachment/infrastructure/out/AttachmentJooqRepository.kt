@@ -4,7 +4,6 @@ import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.attachment.entity.Attachment
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
-import com.techtaurant.mainserver.common.jooq.postgresEnumValue
 import com.techtaurant.mainserver.jooq.tables.Attachments.Companion.ATTACHMENTS
 import com.techtaurant.mainserver.jooq.tables.records.AttachmentsRecord
 import org.jooq.Condition
@@ -26,9 +25,9 @@ class AttachmentJooqRepository(
         dsl.insertInto(ATTACHMENTS)
             .set(ATTACHMENTS.ID, id)
             .set(ATTACHMENTS.REFERENCE_ID, attachment.referenceId)
-            .set(ATTACHMENTS.REFERENCE_TYPE, postgresEnumValue("attachment_reference_type", attachment.referenceType))
+            .set(ATTACHMENTS.REFERENCE_TYPE, attachment.referenceType)
             .set(ATTACHMENTS.OBJECT_KEY, attachment.objectKey)
-            .set(ATTACHMENTS.STATUS, postgresEnumValue("attachment_status", attachment.status))
+            .set(ATTACHMENTS.STATUS, attachment.status)
             .set(ATTACHMENTS.ORIGINAL_FILE_NAME, attachment.originalFileName)
             .set(ATTACHMENTS.CONTENT_TYPE, attachment.contentType)
             .set(ATTACHMENTS.FILE_SIZE, attachment.fileSize)
@@ -37,8 +36,8 @@ class AttachmentJooqRepository(
             .onConflict(ATTACHMENTS.ID)
             .doUpdate()
             .set(ATTACHMENTS.REFERENCE_ID, attachment.referenceId)
-            .set(ATTACHMENTS.REFERENCE_TYPE, postgresEnumValue("attachment_reference_type", attachment.referenceType))
-            .set(ATTACHMENTS.STATUS, postgresEnumValue("attachment_status", attachment.status))
+            .set(ATTACHMENTS.REFERENCE_TYPE, attachment.referenceType)
+            .set(ATTACHMENTS.STATUS, attachment.status)
             .set(ATTACHMENTS.OBJECT_KEY, attachment.objectKey)
             .set(ATTACHMENTS.ORIGINAL_FILE_NAME, attachment.originalFileName)
             .set(ATTACHMENTS.CONTENT_TYPE, attachment.contentType)
@@ -109,7 +108,7 @@ class AttachmentJooqRepository(
         dsl.selectFrom(ATTACHMENTS)
             .where(
                 // 컬럼을 캐스팅하면 idx_attachments_unclaimed_status_created_at의 선두 컬럼과 형태가 달라져 인덱스가 선택되지 않는다.
-                ATTACHMENTS.STATUS.eq(postgresEnumValue("attachment_status", status))
+                ATTACHMENTS.STATUS.eq(status)
                     .and(ATTACHMENTS.REFERENCE_ID.isNull)
                     .and(ATTACHMENTS.CREATED_AT_UTC.lt(createdAtBefore.atOffset(ZoneOffset.UTC))),
             )
@@ -126,7 +125,7 @@ class AttachmentJooqRepository(
             emptyList()
         } else {
             fetchAttachments(
-                ATTACHMENTS.OBJECT_KEY.`in`(objectKeys).and(ATTACHMENTS.STATUS.cast(String::class.java).eq(status.name)),
+                ATTACHMENTS.OBJECT_KEY.`in`(objectKeys).and(ATTACHMENTS.STATUS.eq(status)),
             )
         }
 
@@ -155,14 +154,14 @@ class AttachmentJooqRepository(
             emptyList()
         } else {
             fetchAttachments(
-                ATTACHMENTS.REFERENCE_ID.`in`(referenceIds).and(ATTACHMENTS.REFERENCE_TYPE.cast(String::class.java).eq(referenceType.name)),
+                ATTACHMENTS.REFERENCE_ID.`in`(referenceIds).and(ATTACHMENTS.REFERENCE_TYPE.eq(referenceType)),
             )
         }
 
     private fun referenceCondition(
         referenceId: UUID,
         referenceType: AttachmentReferenceType,
-    ): Condition = ATTACHMENTS.REFERENCE_ID.eq(referenceId).and(ATTACHMENTS.REFERENCE_TYPE.cast(String::class.java).eq(referenceType.name))
+    ): Condition = ATTACHMENTS.REFERENCE_ID.eq(referenceId).and(ATTACHMENTS.REFERENCE_TYPE.eq(referenceType))
 
     private fun fetchAttachments(condition: Condition): List<Attachment> =
         dsl.selectFrom(ATTACHMENTS).where(condition).fetch().map { record -> record.toAttachment() }
@@ -170,9 +169,9 @@ class AttachmentJooqRepository(
     private fun AttachmentsRecord.toAttachment(): Attachment =
         Attachment(
             referenceId = referenceId,
-            referenceType = AttachmentReferenceType.valueOf(requireNotNull(referenceType).toString()),
+            referenceType = requireNotNull(referenceType),
             objectKey = requireNotNull(objectKey),
-            status = AttachmentStatus.valueOf(requireNotNull(status).toString()),
+            status = requireNotNull(status),
             originalFileName = requireNotNull(originalFileName),
             contentType = requireNotNull(contentType),
             fileSize = requireNotNull(fileSize),

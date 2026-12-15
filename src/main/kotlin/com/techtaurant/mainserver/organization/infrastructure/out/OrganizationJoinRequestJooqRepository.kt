@@ -1,7 +1,6 @@
 package com.techtaurant.mainserver.organization.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
-import com.techtaurant.mainserver.common.jooq.postgresEnumValue
 import com.techtaurant.mainserver.jooq.tables.OrganizationJoinRequests.Companion.ORGANIZATION_JOIN_REQUESTS
 import com.techtaurant.mainserver.jooq.tables.records.OrganizationJoinRequestsRecord
 import com.techtaurant.mainserver.organization.entity.Organization
@@ -24,7 +23,6 @@ class OrganizationJoinRequestJooqRepository(
     override fun save(joinRequest: OrganizationJoinRequest): OrganizationJoinRequest {
         val id = joinRequest.id ?: UuidCreator.getTimeOrderedEpoch().also { joinRequest.id = it }
         val now = Instant.now()
-        val status = postgresEnumValue("organization_join_request_status", joinRequest.status)
         val resolverUserId = joinRequest.resolver?.id
         val resolvedAtUtc = joinRequest.resolvedAt?.atOffset(ZoneOffset.UTC)
         val createdAtUtc =
@@ -34,13 +32,13 @@ class OrganizationJoinRequestJooqRepository(
                 .set(ORGANIZATION_JOIN_REQUESTS.REQUESTER_USER_ID, requireNotNull(joinRequest.requester.id))
                 .set(ORGANIZATION_JOIN_REQUESTS.RESOLVER_USER_ID, resolverUserId)
                 .set(ORGANIZATION_JOIN_REQUESTS.MESSAGE, joinRequest.message)
-                .set(ORGANIZATION_JOIN_REQUESTS.STATUS, status)
+                .set(ORGANIZATION_JOIN_REQUESTS.STATUS, joinRequest.status)
                 .set(ORGANIZATION_JOIN_REQUESTS.RESOLVED_AT_UTC, resolvedAtUtc)
                 .set(ORGANIZATION_JOIN_REQUESTS.CREATED_AT_UTC, joinRequest.createdAt.atOffset(ZoneOffset.UTC))
                 .set(ORGANIZATION_JOIN_REQUESTS.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC))
                 .onConflict(ORGANIZATION_JOIN_REQUESTS.ID)
                 .doUpdate()
-                .set(ORGANIZATION_JOIN_REQUESTS.STATUS, status)
+                .set(ORGANIZATION_JOIN_REQUESTS.STATUS, joinRequest.status)
                 .set(ORGANIZATION_JOIN_REQUESTS.RESOLVER_USER_ID, resolverUserId)
                 .set(ORGANIZATION_JOIN_REQUESTS.RESOLVED_AT_UTC, resolvedAtUtc)
                 .set(ORGANIZATION_JOIN_REQUESTS.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC))
@@ -66,11 +64,7 @@ class OrganizationJoinRequestJooqRepository(
         return dsl.selectFrom(ORGANIZATION_JOIN_REQUESTS)
             .where(
                 ORGANIZATION_JOIN_REQUESTS.ORGANIZATION_ID.eq(organizationId)
-                    .and(
-                        ORGANIZATION_JOIN_REQUESTS.STATUS.eq(
-                            postgresEnumValue("organization_join_request_status", OrganizationJoinRequestStatus.PENDING),
-                        ),
-                    )
+                    .and(ORGANIZATION_JOIN_REQUESTS.STATUS.eq(OrganizationJoinRequestStatus.PENDING))
                     .and(ORGANIZATION_JOIN_REQUESTS.CREATED_AT_UTC.gt(pendingSince)),
             )
             .orderBy(ORGANIZATION_JOIN_REQUESTS.CREATED_AT_UTC.desc(), ORGANIZATION_JOIN_REQUESTS.ID.desc())
@@ -88,11 +82,7 @@ class OrganizationJoinRequestJooqRepository(
             .where(
                 ORGANIZATION_JOIN_REQUESTS.ORGANIZATION_ID.eq(organizationId)
                     .and(ORGANIZATION_JOIN_REQUESTS.REQUESTER_USER_ID.eq(requesterUserId))
-                    .and(
-                        ORGANIZATION_JOIN_REQUESTS.STATUS.eq(
-                            postgresEnumValue("organization_join_request_status", OrganizationJoinRequestStatus.PENDING),
-                        ),
-                    ),
+                    .and(ORGANIZATION_JOIN_REQUESTS.STATUS.eq(OrganizationJoinRequestStatus.PENDING)),
             )
             .fetchOne()
             ?.toOrganizationJoinRequest()
@@ -102,7 +92,7 @@ class OrganizationJoinRequestJooqRepository(
             organization = organizationReference(requireNotNull(organizationId)),
             requester = userReference(requireNotNull(requesterUserId)),
             message = message,
-            status = OrganizationJoinRequestStatus.valueOf(requireNotNull(status)),
+            status = requireNotNull(status),
             resolver = resolverUserId?.let { userReference(it) },
             resolvedAt = resolvedAtUtc?.toInstant(),
         ).apply {

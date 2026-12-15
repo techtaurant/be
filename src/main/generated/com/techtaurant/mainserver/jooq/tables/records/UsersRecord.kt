@@ -5,6 +5,8 @@ package com.techtaurant.mainserver.jooq.tables.records
 
 
 import com.techtaurant.mainserver.jooq.tables.Users
+import com.techtaurant.mainserver.security.enums.OAuthProvider
+import com.techtaurant.mainserver.user.enums.UserRole
 
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -32,17 +34,17 @@ open class UsersRecord() : UpdatableRecordImpl<UsersRecord>(Users.USERS) {
         set(value): Unit = set(2, value)
         get(): String? = get(2) as String?
 
-    open var provider: String?
+    open var provider: OAuthProvider?
         set(value): Unit = set(3, value)
-        get(): String? = get(3) as String?
+        get(): OAuthProvider? = get(3) as OAuthProvider?
 
     open var identifier: String?
         set(value): Unit = set(4, value)
         get(): String? = get(4) as String?
 
-    open var role: String?
+    open var role: UserRole?
         set(value): Unit = set(5, value)
-        get(): String? = get(5) as String?
+        get(): UserRole? = get(5) as UserRole?
 
     open var profileImageUrl: String?
         set(value): Unit = set(6, value)
@@ -77,7 +79,7 @@ open class UsersRecord() : UpdatableRecordImpl<UsersRecord>(Users.USERS) {
     /**
      * Create a detached, initialised UsersRecord
      */
-    constructor(id: UUID? = null, name: String? = null, email: String? = null, provider: String? = null, identifier: String? = null, role: String? = null, profileImageUrl: String? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, serviceProfileImageAttachmentId: UUID? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
+    constructor(id: UUID? = null, name: String? = null, email: String? = null, provider: OAuthProvider? = null, identifier: String? = null, role: UserRole? = null, profileImageUrl: String? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, serviceProfileImageAttachmentId: UUID? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
         this.id = id
         this.name = name
         this.email = email

@@ -1,13 +1,11 @@
 package com.techtaurant.mainserver.organization.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
-import com.techtaurant.mainserver.common.jooq.postgresEnumValue
 import com.techtaurant.mainserver.jooq.tables.OrganizationInvites.Companion.ORGANIZATION_INVITES
 import com.techtaurant.mainserver.jooq.tables.records.OrganizationInvitesRecord
 import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.organization.entity.OrganizationInvite
 import com.techtaurant.mainserver.organization.enums.OrganizationInviteStatus
-import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserRole
@@ -31,14 +29,14 @@ class OrganizationInviteJooqRepository(
                 .set(ORGANIZATION_INVITES.ORGANIZATION_ID, requireNotNull(invite.organization.id))
                 .set(ORGANIZATION_INVITES.INVITEE_USER_ID, requireNotNull(invite.invitee.id))
                 .set(ORGANIZATION_INVITES.INVITER_USER_ID, requireNotNull(invite.inviter.id))
-                .set(ORGANIZATION_INVITES.ROLE, postgresEnumValue("organization_role", invite.role))
-                .set(ORGANIZATION_INVITES.STATUS, postgresEnumValue("organization_invite_status", invite.status))
+                .set(ORGANIZATION_INVITES.ROLE, invite.role)
+                .set(ORGANIZATION_INVITES.STATUS, invite.status)
                 .set(ORGANIZATION_INVITES.EXPIRES_AT_UTC, invite.expiresAt.atOffset(ZoneOffset.UTC))
                 .set(ORGANIZATION_INVITES.CREATED_AT_UTC, invite.createdAt.atOffset(ZoneOffset.UTC))
                 .set(ORGANIZATION_INVITES.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC))
                 .onConflict(ORGANIZATION_INVITES.ID)
                 .doUpdate()
-                .set(ORGANIZATION_INVITES.STATUS, postgresEnumValue("organization_invite_status", invite.status))
+                .set(ORGANIZATION_INVITES.STATUS, invite.status)
                 .set(ORGANIZATION_INVITES.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC))
                 .returning(ORGANIZATION_INVITES.CREATED_AT_UTC)
                 .fetchOne(ORGANIZATION_INVITES.CREATED_AT_UTC)
@@ -60,7 +58,7 @@ class OrganizationInviteJooqRepository(
         dsl.selectFrom(ORGANIZATION_INVITES)
             .where(
                 ORGANIZATION_INVITES.ORGANIZATION_ID.eq(organizationId)
-                    .and(ORGANIZATION_INVITES.STATUS.eq(postgresEnumValue("organization_invite_status", status))),
+                    .and(ORGANIZATION_INVITES.STATUS.eq(status)),
             )
             .orderBy(ORGANIZATION_INVITES.CREATED_AT_UTC.asc(), ORGANIZATION_INVITES.ID.asc())
             .fetch()
@@ -73,7 +71,7 @@ class OrganizationInviteJooqRepository(
         dsl.selectFrom(ORGANIZATION_INVITES)
             .where(
                 ORGANIZATION_INVITES.INVITEE_USER_ID.eq(inviteeUserId)
-                    .and(ORGANIZATION_INVITES.STATUS.eq(postgresEnumValue("organization_invite_status", status))),
+                    .and(ORGANIZATION_INVITES.STATUS.eq(status)),
             )
             .orderBy(ORGANIZATION_INVITES.CREATED_AT_UTC.asc(), ORGANIZATION_INVITES.ID.asc())
             .fetch()
@@ -84,9 +82,9 @@ class OrganizationInviteJooqRepository(
             organization = organizationReference(requireNotNull(organizationId)),
             invitee = userReference(requireNotNull(inviteeUserId)),
             inviter = userReference(requireNotNull(inviterUserId)),
-            role = OrganizationRole.valueOf(requireNotNull(role)),
+            role = requireNotNull(role),
             expiresAt = requireNotNull(expiresAtUtc).toInstant(),
-            status = OrganizationInviteStatus.valueOf(requireNotNull(status)),
+            status = requireNotNull(status),
         ).apply {
             id = requireNotNull(this@toOrganizationInvite.id)
             createdAt = requireNotNull(createdAtUtc).toInstant()

@@ -1,7 +1,6 @@
 package com.techtaurant.mainserver.user.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
-import com.techtaurant.mainserver.common.jooq.postgresEnumValue
 import com.techtaurant.mainserver.jooq.tables.UserTokens.Companion.USER_TOKENS
 import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
 import com.techtaurant.mainserver.user.entity.User
@@ -71,7 +70,7 @@ class UserTokenJooqRepository(
                 .where(
                     USER_TOKENS.USER_ID.eq(userId)
                         .and(USER_TOKENS.TOKEN_HASH.eq(tokenHash))
-                        .and(USERS.ROLE.eq(postgresEnumValue("user_role", role))),
+                        .and(USERS.ROLE.eq(role)),
                 ),
         )
 }
