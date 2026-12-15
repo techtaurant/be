@@ -87,8 +87,9 @@ class PostJooqRepositoryTest : IntegrationTest() {
                 ),
             )
         category =
-            categoryRepository.saveIfAbsent(
+            categoryRepository.save(
                 Category(
+                    user = userA,
                     name = "테스트 카테고리",
                     path = "테스트카테고리",
                     depth = 1,
