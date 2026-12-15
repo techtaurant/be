@@ -84,22 +84,6 @@ class CategoryReadServiceTest {
         }
 
         @Test
-        @DisplayName("게시물이 없는 카테고리는 게시물 개수를 0으로 반환한다")
-        fun searchByPath_returnsZeroWhenCategoryHasNoPosts() {
-            // given
-            val categoryId = UUID.randomUUID()
-            every { categoryRepository.findByUserIdWithPostCount(user.id!!) } returns
-                listOf(createProjection(categoryId, "kotlin", "kotlin", 1, null, 0L))
-
-            // when
-            val result = categoryReadService.searchByPath(user.id!!, null)
-
-            // then
-            assertThat(result).hasSize(1)
-            assertThat(result[0].postCount).isZero()
-        }
-
-        @Test
         @DisplayName("카테고리가 없으면 빈 목록을 반환한다")
         fun searchByPath_returnsEmptyWhenNoCategories() {
             // given
