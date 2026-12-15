@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.security.SecurityConstants
 import com.techtaurant.mainserver.series.application.SeriesReadService
 import com.techtaurant.mainserver.series.dto.SeriesDetailResponse
 import com.techtaurant.mainserver.series.dto.SeriesListItemResponse
+import com.techtaurant.mainserver.series.dto.SeriesNavigationResponse
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -39,5 +40,13 @@ class SeriesReadOpenApiController(
         @AuthenticationPrincipal viewerId: UUID?,
     ): ApiResponse<SeriesDetailResponse> {
         return ApiResponse.ok(seriesReadService.getSeriesDetail(seriesId, viewerId))
+    }
+
+    @GetMapping("/posts/{postId}/series-navigation")
+    override fun getPostSeriesNavigations(
+        @PathVariable postId: UUID,
+        @AuthenticationPrincipal viewerId: UUID?,
+    ): ApiResponse<List<SeriesNavigationResponse>> {
+        return ApiResponse.ok(seriesReadService.getPostSeriesNavigations(postId, viewerId))
     }
 }
