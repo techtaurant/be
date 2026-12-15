@@ -67,6 +67,8 @@ class PostListReadServiceTest {
             expiredDraftCleanupService = expiredDraftCleanupService,
             postPermissionPolicy = PostPermissionPolicy(mockk(), emptyPostCoauthorRepository()),
             postOrganizationResolver = PostOrganizationResolver(mockk(), attachmentService),
+            postCoauthorResolver = PostCoauthorResolver(emptyPostCoauthorRepository(), mockk(), userProfileImageResolver),
+            seriesPostRepository = mockk { every { countSeriesByPostIds(any()) } returns emptyMap() },
             organizationRepository = mockk(),
         )
 

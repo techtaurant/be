@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.organization.application.getOrganization
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.post.dto.CategoryResponse
 import com.techtaurant.mainserver.post.dto.DraftListItemResponse
+import com.techtaurant.mainserver.post.dto.PostCoauthorResponse
 import com.techtaurant.mainserver.post.dto.PostCursor
 import com.techtaurant.mainserver.post.dto.PostListItemResponse
 import com.techtaurant.mainserver.post.dto.PostListTagResponse
@@ -15,6 +16,7 @@ import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.PostPeriod
 import com.techtaurant.mainserver.post.entity.PostSortType
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
+import com.techtaurant.mainserver.series.infrastructure.out.SeriesPostRepository
 import com.techtaurant.mainserver.user.application.UserProfileImageResolver
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -36,6 +38,8 @@ class PostListReadService(
     private val expiredDraftCleanupService: ExpiredDraftCleanupService,
     private val postPermissionPolicy: PostPermissionPolicy,
     private val postOrganizationResolver: PostOrganizationResolver,
+    private val postCoauthorResolver: PostCoauthorResolver,
+    private val seriesPostRepository: SeriesPostRepository,
     private val organizationRepository: OrganizationRepository,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -164,6 +168,8 @@ class PostListReadService(
         val authorProfileImageUrlByUserId =
             userProfileImageResolver.resolve(content.map { it.author }.distinctBy { it.id })
         val organizationByOrganizationId = postOrganizationResolver.resolve(content)
+        val coauthorsByPostId = postCoauthorResolver.resolve(content)
+        val seriesCountByPostId = seriesPostRepository.countSeriesByPostIds(content.map { it.id!! })
 
         return content.map { post ->
             val postId = post.id!!
@@ -175,6 +181,8 @@ class PostListReadService(
                 authorProfileImageUrl =
                     authorProfileImageUrlByUserId[post.author.id] ?: post.author.getFallbackProfileImageUrl(),
                 organization = post.organizationId?.let { organizationByOrganizationId[it] },
+                coauthors = coauthorsByPostId[postId].orEmpty(),
+                seriesCount = seriesCountByPostId[postId] ?: 0,
             )
         }
     }
@@ -343,6 +351,8 @@ class PostListReadService(
         permission: PostPermission,
         authorProfileImageUrl: String,
         organization: PostOrganizationResponse?,
+        coauthors: List<PostCoauthorResponse>,
+        seriesCount: Int,
     ): PostListItemResponse {
         return PostListItemResponse(
             id = post.id!!,
@@ -352,6 +362,7 @@ class PostListReadService(
             authorName = post.author.name,
             authorProfileImageUrl = authorProfileImageUrl,
             organization = organization,
+            coauthors = coauthors,
             thumbnailUrl = metadata.thumbnailUrl,
             category = post.category?.let(CategoryResponse::from),
             isRead = viewerState?.isRead ?: false,
@@ -359,6 +370,7 @@ class PostListReadService(
             viewCount = metadata.viewCount,
             likeCount = metadata.likeCount,
             commentCount = metadata.commentCount,
+            seriesCount = seriesCount,
             status = metadata.status,
             canEdit = permission.canEdit,
             canDelete = permission.canDelete,

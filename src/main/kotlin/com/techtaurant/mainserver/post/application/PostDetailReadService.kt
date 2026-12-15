@@ -32,6 +32,7 @@ class PostDetailReadService(
     private val userProfileImageResolver: UserProfileImageResolver,
     private val postPermissionPolicy: PostPermissionPolicy,
     private val postOrganizationResolver: PostOrganizationResolver,
+    private val postCoauthorResolver: PostCoauthorResolver,
     private val postCoauthorRepository: PostCoauthorRepository,
 ) {
     /**
@@ -108,6 +109,7 @@ class PostDetailReadService(
         val authorProfileImageUrl = userProfileImageResolver.resolve(post.author)
         val permission = postPermissionPolicy.getPostPermission(post, userId)
         val organization = post.organizationId?.let { postOrganizationResolver.resolve(listOf(post))[it] }
+        val coauthors = postCoauthorResolver.resolve(listOf(post))[postId].orEmpty()
 
         return PostDetailResponse.from(
             post = post,
@@ -117,6 +119,7 @@ class PostDetailReadService(
             canDelete = permission.canDelete,
             authorProfileImageUrl = authorProfileImageUrl,
             organization = organization,
+            coauthors = coauthors,
             attachmentPresignedUrls = attachmentPresignedUrls,
         )
     }
