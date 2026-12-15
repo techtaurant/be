@@ -45,7 +45,7 @@ interface OrganizationOpenApiControllerDocs {
     @Operation(
         summary = "조직 카테고리 path prefix 검색",
         description =
-            "조직 글이 쓰는 카테고리와 그 상위 카테고리를 path prefix로 검색합니다. 사용자 카테고리 검색과 같은 응답이며, " +
+            "조직의 카테고리를 path prefix로 검색합니다. 사용자 카테고리 검색과 같은 응답이며, " +
                 "각 카테고리와 그 하위 카테고리에 속한 게시물 개수도 함께 제공합니다. " +
                 "path가 없으면 전체 카테고리를 반환하고, 비로그인 사용자도 조회할 수 있습니다",
     )
