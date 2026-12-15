@@ -31,6 +31,7 @@ import com.techtaurant.mainserver.jooq.tables.PostTags
 import com.techtaurant.mainserver.jooq.tables.PostViewLog
 import com.techtaurant.mainserver.jooq.tables.Posts
 import com.techtaurant.mainserver.jooq.tables.Series
+import com.techtaurant.mainserver.jooq.tables.SeriesPosts
 import com.techtaurant.mainserver.jooq.tables.Tags
 import com.techtaurant.mainserver.jooq.tables.UserBans
 import com.techtaurant.mainserver.jooq.tables.UserFollows
@@ -195,6 +196,11 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
     val SERIES: Series get() = Series.SERIES
 
     /**
+     * 시리즈에 담긴 글과 순서
+     */
+    val SERIES_POSTS: SeriesPosts get() = SeriesPosts.SERIES_POSTS
+
+    /**
      * The table <code>public.tags</code>.
      */
     val TAGS: Tags get() = Tags.TAGS
@@ -259,6 +265,7 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
         PostViewLog.POST_VIEW_LOG,
         Posts.POSTS,
         Series.SERIES,
+        SeriesPosts.SERIES_POSTS,
         Tags.TAGS,
         UserBans.USER_BANS,
         UserFollows.USER_FOLLOWS,
