@@ -19,8 +19,11 @@ class PostOrganizationResolver(
     private val organizationRepository: OrganizationRepository,
     private val attachmentService: AttachmentService,
 ) {
-    fun resolve(posts: List<Post>): Map<UUID, PostOrganizationResponse> {
-        val organizationIds = posts.mapNotNull { it.organizationId }.distinct()
+    fun resolve(posts: List<Post>): Map<UUID, PostOrganizationResponse> =
+        resolveByOrganizationIds(posts.mapNotNull { it.organizationId }.distinct())
+
+    // 시리즈처럼 글이 아닌 대상에 붙일 조직 칩도 같은 방식으로 만든다.
+    fun resolveByOrganizationIds(organizationIds: List<UUID>): Map<UUID, PostOrganizationResponse> {
         if (organizationIds.isEmpty()) {
             return emptyMap()
         }

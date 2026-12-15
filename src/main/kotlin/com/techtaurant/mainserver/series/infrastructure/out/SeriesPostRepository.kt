@@ -22,6 +22,12 @@ interface SeriesPostRepository {
     // 시리즈에 담긴 글 ID를 순서대로 돌려준다.
     fun findPostIdsBySeriesId(seriesId: UUID): List<UUID>
 
+    // 시리즈마다 보는 사람에게 보이는 글을 순서대로 돌려준다. 공개 글과 보는 사람 본인의 비공개 글만 보이고, 보는 사람이 차단한 작성자의 글은 빠진다.
+    fun findVisiblePostsBySeriesIds(
+        seriesIds: Collection<UUID>,
+        viewerId: UUID?,
+    ): List<VisibleSeriesPostProjection>
+
     // 시리즈에서 글을 뺀다. 빠진 자리의 순서는 당기지 않으며, 지운 연결 수를 돌려준다.
     fun deletePost(
         seriesId: UUID,

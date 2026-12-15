@@ -132,8 +132,25 @@ class PostListReadService(
         postPage: CursorPageResponse<Post>,
         currentUserId: UUID?,
     ): CursorPageResponse<PostListItemResponse> {
-        val content = postPage.content
+        return CursorPageResponse(
+            content = getPostListItems(postPage.content, currentUserId),
+            nextCursor = postPage.nextCursor,
+            hasNext = postPage.hasNext,
+            size = postPage.size,
+        )
+    }
 
+    /**
+     * 이미 골라 온 게시물을 받은 순서 그대로 목록 아이템으로 바꿉니다.
+     * 시리즈 상세처럼 글 목록을 다른 기준으로 고른 화면도 글 목록과 같은 응답을 쓰도록 공개합니다.
+     *
+     * @param content 응답 순서대로 정렬된 게시물
+     * @param currentUserId 현재 로그인 사용자 ID (비회원이면 null)
+     */
+    fun getPostListItems(
+        content: List<Post>,
+        currentUserId: UUID?,
+    ): List<PostListItemResponse> {
         val metadataByPostId =
             postMetadataReadService
                 .getPostMetadataForPosts(content)
@@ -148,24 +165,18 @@ class PostListReadService(
             userProfileImageResolver.resolve(content.map { it.author }.distinctBy { it.id })
         val organizationByOrganizationId = postOrganizationResolver.resolve(content)
 
-        return CursorPageResponse(
-            content =
-                content.map { post ->
-                    val postId = post.id!!
-                    convertToResponse(
-                        post = post,
-                        metadata = metadataByPostId.getValue(postId),
-                        viewerState = viewerStateByPostId[postId],
-                        permission = permissionByPostId.getValue(postId),
-                        authorProfileImageUrl =
-                            authorProfileImageUrlByUserId[post.author.id] ?: post.author.getFallbackProfileImageUrl(),
-                        organization = post.organizationId?.let { organizationByOrganizationId[it] },
-                    )
-                },
-            nextCursor = postPage.nextCursor,
-            hasNext = postPage.hasNext,
-            size = postPage.size,
-        )
+        return content.map { post ->
+            val postId = post.id!!
+            convertToResponse(
+                post = post,
+                metadata = metadataByPostId.getValue(postId),
+                viewerState = viewerStateByPostId[postId],
+                permission = permissionByPostId.getValue(postId),
+                authorProfileImageUrl =
+                    authorProfileImageUrlByUserId[post.author.id] ?: post.author.getFallbackProfileImageUrl(),
+                organization = post.organizationId?.let { organizationByOrganizationId[it] },
+            )
+        }
     }
 
     private fun getPostPage(
