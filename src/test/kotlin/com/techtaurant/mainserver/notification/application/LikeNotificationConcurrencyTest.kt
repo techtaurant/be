@@ -68,8 +68,9 @@ class LikeNotificationConcurrencyTest : IntegrationTest() {
         liker = saveUser("좋아요사용자")
 
         val category =
-            categoryRepository.saveIfAbsent(
+            categoryRepository.save(
                 Category(
+                    user = author,
                     name = "테스트카테고리",
                     path = "테스트카테고리",
                     depth = 1,
