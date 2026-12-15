@@ -144,12 +144,14 @@ class PostListReadServiceTest {
         ).apply { id = attachmentId }
 
     private fun createCategory(
+        user: User,
         name: String = "백엔드",
         path: String = "backend",
         depth: Int = 1,
         parent: Category? = null,
     ): Category =
         Category(
+            user = user,
             name = name,
             path = path,
             depth = depth,
@@ -752,7 +754,7 @@ class PostListReadServiceTest {
         @DisplayName("게시물 카테고리가 있으면 응답에 함께 포함된다")
         fun getPosts_includesCategoryInResponse() {
             // given
-            val category = createCategory(name = "Kotlin", path = "backend/kotlin", depth = 2)
+            val category = createCategory(otherUser, name = "Kotlin", path = "backend/kotlin", depth = 2)
             val posts = listOf(createPost(otherUser, category = category))
             every {
                 postRepository.findPostsWithConditions(
