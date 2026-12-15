@@ -4,11 +4,23 @@ import com.techtaurant.mainserver.notification.enums.NotificationType
 import org.springframework.stereotype.Component
 
 @Component
-internal class OrganizationInviteNotificationListItemRenderStrategy(
-    notificationPayloadService: NotificationPayloadService,
-    notificationPayloadResourceResolver: NotificationPayloadResourceResolver,
-) : ActorOrganizationNotificationListItemRenderStrategy(notificationPayloadService, notificationPayloadResourceResolver) {
+internal class OrganizationInviteNotificationListItemRenderStrategy : NotificationListItemRenderStrategy {
     override val type: NotificationType = NotificationType.ORGANIZATION_INVITE
 
-    override val messageKey: String = "notification.payload.organization-invite"
+    override val requiredTargets: Set<NotificationTargetKey<*>> = setOf(NotificationTargetKeys.USER, NotificationTargetKeys.ORGANIZATION)
+
+    override fun buildMessage(command: NotificationListItemRenderCommand): NotificationListItemMessage {
+        val actor = command.target(NotificationTargetKeys.USER)
+        val organization = command.target(NotificationTargetKeys.ORGANIZATION)
+
+        return NotificationListItemMessage(
+            messageKey = MESSAGE_KEY,
+            messageArguments = listOf(actor?.name.orEmpty(), organization?.name.orEmpty()),
+            thumbnailSource = NotificationThumbnailSource.ActorProfileImage(actor),
+        )
+    }
+
+    private companion object {
+        const val MESSAGE_KEY = "notification.payload.organization-invite"
+    }
 }

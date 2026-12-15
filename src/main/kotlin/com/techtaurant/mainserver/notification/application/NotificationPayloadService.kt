@@ -19,8 +19,6 @@ class NotificationPayloadService(
         return "<div><span>$messageHtml</span></div>"
     }
 
-    fun resolveThumbnailUrl(media: NotificationPayloadMedia): String = media.url
-
     private fun buildMessage(
         key: String,
         locale: Locale?,
@@ -31,8 +29,4 @@ class NotificationPayloadService(
 
         return localizedMessage.trim()
     }
-
-    data class NotificationPayloadMedia(
-        val url: String,
-    )
 }

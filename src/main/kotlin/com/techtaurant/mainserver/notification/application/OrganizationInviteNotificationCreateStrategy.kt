@@ -1,0 +1,11 @@
+package com.techtaurant.mainserver.notification.application
+
+import com.techtaurant.mainserver.notification.enums.NotificationType
+import org.springframework.stereotype.Component
+
+@Component
+internal class OrganizationInviteNotificationCreateStrategy : NotificationCreateStrategy {
+    override val type: NotificationType = NotificationType.ORGANIZATION_INVITE
+
+    override val requiredTargets: List<NotificationTargetKey<*>> = listOf(NotificationTargetKeys.ORGANIZATION)
+}
