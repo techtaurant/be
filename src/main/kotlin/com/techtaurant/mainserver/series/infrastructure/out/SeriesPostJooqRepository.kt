@@ -1,7 +1,14 @@
 package com.techtaurant.mainserver.series.infrastructure.out
 
+import com.techtaurant.mainserver.common.jooq.postgresEnumValue
 import com.techtaurant.mainserver.common.lexorank.LexoRank
+import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
 import com.techtaurant.mainserver.jooq.tables.SeriesPosts.Companion.SERIES_POSTS
+import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
+import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.series.dto.SeriesCandidatePostResponse
+import com.techtaurant.mainserver.series.entity.Series
+import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
@@ -53,4 +60,75 @@ class SeriesPostJooqRepository(
             .orderBy(SERIES_POSTS.SERIES_ID)
             .fetch(SERIES_POSTS.SERIES_ID)
             .filterNotNull()
+
+    override fun findPostIdsBySeriesId(seriesId: UUID): List<UUID> =
+        dsl.select(SERIES_POSTS.POST_ID)
+            .from(SERIES_POSTS)
+            .where(SERIES_POSTS.SERIES_ID.eq(seriesId))
+            .orderBy(SERIES_POSTS.RANK, SERIES_POSTS.POST_ID)
+            .fetch(SERIES_POSTS.POST_ID)
+            .filterNotNull()
+
+    override fun deletePost(
+        seriesId: UUID,
+        postId: UUID,
+    ): Int =
+        dsl.deleteFrom(SERIES_POSTS)
+            .where(SERIES_POSTS.SERIES_ID.eq(seriesId))
+            .and(SERIES_POSTS.POST_ID.eq(postId))
+            .execute()
+
+    override fun findCandidatePosts(
+        series: Series,
+        titleKeyword: String?,
+    ): List<SeriesCandidatePostResponse> {
+        val seriesId = requireNotNull(series.id)
+        val alreadyInSeries =
+            DSL.exists(
+                DSL.selectOne().from(SERIES_POSTS).where(SERIES_POSTS.POST_ID.eq(POSTS.ID)).and(SERIES_POSTS.SERIES_ID.eq(seriesId)),
+            )
+        val otherSeriesCount =
+            DSL.field(
+                DSL.selectCount().from(SERIES_POSTS).where(SERIES_POSTS.POST_ID.eq(POSTS.ID)).and(SERIES_POSTS.SERIES_ID.ne(seriesId)),
+            )
+        val publishedCondition = POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PUBLISHED))
+        val conditions = mutableListOf(publishedCondition, ownerPostCondition(series))
+        titleKeyword?.let { conditions += DSL.lower(POSTS.TITLE).like("%${escapeLikeWildcards(it.lowercase())}%", LIKE_ESCAPE_CHAR) }
+
+        return dsl.select(POSTS.ID, POSTS.TITLE, USERS.ID, USERS.NAME, POSTS.CREATED_AT_UTC, alreadyInSeries, otherSeriesCount)
+            .from(POSTS)
+            .join(USERS).on(POSTS.AUTHOR_ID.eq(USERS.ID))
+            .where(conditions)
+            .orderBy(POSTS.CREATED_AT_UTC.desc(), POSTS.ID.desc())
+            .fetch { record ->
+                SeriesCandidatePostResponse(
+                    postId = requireNotNull(record.value1()),
+                    title = requireNotNull(record.value2()),
+                    authorId = requireNotNull(record.value3()),
+                    authorName = requireNotNull(record.value4()),
+                    createdAt = requireNotNull(record.value5()).toInstant(),
+                    alreadyInSeries = requireNotNull(record.value6()),
+                    otherSeriesCount = requireNotNull(record.value7()),
+                )
+            }
+    }
+
+    // 조직 시리즈는 그 조직 글만, 개인 시리즈는 주인이 개인으로 쓴 글만 담을 수 있다.
+    private fun ownerPostCondition(series: Series): Condition {
+        val ownerOrganizationId = series.ownerOrganization?.id
+        if (ownerOrganizationId != null) {
+            return POSTS.ORGANIZATION_ID.eq(ownerOrganizationId)
+        }
+        return POSTS.AUTHOR_ID.eq(requireNotNull(series.ownerUser?.id)).and(POSTS.ORGANIZATION_ID.isNull)
+    }
+
+    // 검색어에 든 LIKE 와일드카드를 글자 그대로 찾도록 이스케이프한다. 역슬래시를 먼저 바꿔야 이중 이스케이프를 피한다.
+    private fun escapeLikeWildcards(keyword: String): String =
+        keyword.replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+
+    companion object {
+        private const val LIKE_ESCAPE_CHAR = '\\'
+    }
 }
