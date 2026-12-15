@@ -97,6 +97,7 @@ class SwaggerErrorResponseConfig {
         statuses += apiErrorResponses.oauths
         statuses += apiErrorResponses.organizations
         statuses += apiErrorResponses.posts
+        statuses += apiErrorResponses.series
         statuses += apiErrorResponses.users
 
         if (apiErrorResponses.includeAuthenticationErrors) {
