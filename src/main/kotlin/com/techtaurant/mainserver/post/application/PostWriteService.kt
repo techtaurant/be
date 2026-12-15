@@ -3,7 +3,6 @@ package com.techtaurant.mainserver.post.application
 import com.techtaurant.mainserver.attachment.application.AttachmentService
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.exception.ApiException
-import com.techtaurant.mainserver.common.lock.DistributedLock
 import com.techtaurant.mainserver.common.status.StatusIfs
 import com.techtaurant.mainserver.notification.application.NotificationWriteService
 import com.techtaurant.mainserver.organization.application.getOrganization
@@ -39,7 +38,6 @@ class PostWriteService(
     private val tagWriteService: TagWriteService,
     private val userRepository: UserRepository,
     private val userFollowRepository: UserFollowRepository,
-    private val distributedLock: DistributedLock,
     private val attachmentService: AttachmentService,
     private val notificationWriteService: NotificationWriteService,
     private val organizationRepository: OrganizationRepository,
@@ -55,10 +53,10 @@ class PostWriteService(
 
     /**
      * 게시물을 생성합니다.
-     * 카테고리/태그 생성 시 락과 트랜잭션이 함께 관리되며, 게시물 저장은 별도 트랜잭션에서 수행됩니다.
+     * 태그 생성 시 락과 트랜잭션이 함께 관리되며, 게시물 저장은 별도 트랜잭션에서 수행됩니다.
      * DRAFT 상태일 경우 빈 제목/본문에 기본값을 설정하고, PUBLISHED/PRIVATE 상태일 경우 제목/본문이 필수입니다.
      * 썸네일은 상태와 무관하게 저장하며, DRAFT는 첨부를 확정하지 않으므로 tmp 경로의 미확정 첨부를 그대로 가리킵니다.
-     * 발행 대상 조직을 지정하면 그 조직 멤버만 작성할 수 있고, 카테고리는 조직 카테고리에서 찾거나 만듭니다.
+     * 발행 대상 조직을 지정하면 그 조직 멤버만 작성할 수 있습니다.
      * 공동 저자는 작성자와 서로 팔로우하는 사용자만, 조직 글이면 그 조직 멤버만 지정할 수 있습니다.
      * 고른 시리즈마다 맨 뒤에 글을 담으며, 시리즈 글 추가 API와 같은 규칙이라 발행한 글만 담을 수 있습니다.
      *
@@ -103,7 +101,7 @@ class PostWriteService(
                 else -> request.content
             }
 
-        val category = resolveCategory(request.categoryPath, author, request.organizationId)
+        val category = resolveCategory(request.categoryPath)
         val tags = resolvePostTags(request.tags)
 
         val post =
@@ -192,7 +190,7 @@ class PostWriteService(
         request.coauthorIds?.let { coauthorIds -> replaceCoauthors(post, coauthorIds.distinct(), userId) }
         request.title?.let { post.title = it }
         request.content?.let { post.content = it }
-        request.categoryPath?.let { post.category = resolveCategory(it, post.author, post.organizationId) }
+        request.categoryPath?.let { post.category = resolveCategory(it) }
         request.tags?.let { post.replaceTags(resolvePostTags(it)) }
 
         request.status?.let { newStatus ->
@@ -411,18 +409,12 @@ class PostWriteService(
 
     /**
      * 카테고리 경로를 파싱하여 해당 카테고리를 반환합니다.
-     * 존재하지 않는 카테고리는 자동으로 생성되며, 동시성 제어를 위해 락을 사용합니다.
+     * 존재하지 않는 카테고리는 자동으로 생성되며, 같은 경로의 카테고리는 모든 사용자와 조직이 함께 씁니다.
      *
      * @param categoryPath 카테고리 경로 (예: "java/spring")
-     * @param author 글 작성자 (개인 글이면 카테고리 소유자)
-     * @param organizationId 발행 대상 조직 ID (조직 글이면 카테고리 소유자, 개인 글이면 null)
      * @return 카테고리 엔티티 (경로가 없으면 null)
      */
-    private fun resolveCategory(
-        categoryPath: String?,
-        author: User,
-        organizationId: UUID?,
-    ): Category? {
+    private fun resolveCategory(categoryPath: String?): Category? {
         if (categoryPath.isNullOrBlank()) {
             return null
         }
@@ -443,38 +435,20 @@ class PostWriteService(
         for ((index, curPathSegment) in pathSegments.withIndex()) {
             totalPath = if (totalPath.isEmpty()) curPathSegment else "$totalPath/$curPathSegment"
 
-            // 카테고리 소유자가 사용자 또는 조직이므로 락 키에 소유자 유형을 넣어 category:{소유자 유형}:{소유자 ID}:{경로} 형식으로 맞춘다.
-            val lockKey =
-                if (organizationId == null) "category:USER:${author.id}:$totalPath" else "category:ORGANIZATION:$organizationId:$totalPath"
             parentCategory =
-                distributedLock.withLockAndTransaction(lockKey) {
-                    findCategory(totalPath, author, organizationId)
-                        ?: categoryRepository.save(
-                            Category(
-                                user = author.takeIf { organizationId == null },
-                                name = curPathSegment,
-                                path = totalPath,
-                                depth = index + 1,
-                                parent = parentCategory,
-                                organizationId = organizationId,
-                            ),
-                        )
-                }
+                categoryRepository.findByPath(totalPath)
+                    ?: categoryRepository.saveIfAbsent(
+                        Category(
+                            name = curPathSegment,
+                            path = totalPath,
+                            depth = index + 1,
+                            parent = parentCategory,
+                        ),
+                    )
         }
 
         return parentCategory
     }
-
-    private fun findCategory(
-        path: String,
-        author: User,
-        organizationId: UUID?,
-    ): Category? =
-        if (organizationId == null) {
-            categoryRepository.findByUserAndPath(author, path)
-        } else {
-            categoryRepository.findByOrganizationIdAndPath(organizationId, path)
-        }
 
     private fun resolvePostTags(tagNames: List<String>?): Set<Tag> = tagWriteService.resolveTags(tagNames.orEmpty().map(String::lowercase))
 }
