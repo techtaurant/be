@@ -16,7 +16,7 @@ interface CategoryReadControllerDocs {
     @Operation(
         summary = "카테고리 path prefix 검색",
         description =
-            "특정 유저의 카테고리를 path prefix로 검색합니다. " +
+            "특정 유저의 개인 글이 쓰는 카테고리와 그 상위 카테고리를 path prefix로 검색합니다. " +
                 "해당 경로로 시작하는 모든 카테고리를 반환하며, " +
                 "각 카테고리와 그 하위 카테고리에 속한 게시물 개수도 함께 제공합니다. " +
                 "path가 없으면 전체 카테고리를 반환합니다.",
