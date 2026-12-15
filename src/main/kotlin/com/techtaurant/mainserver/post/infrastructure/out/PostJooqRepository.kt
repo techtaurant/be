@@ -555,7 +555,7 @@ class PostJooqRepository(
         val firstRow = rows.first()
         val postRecord = firstRow.into(POSTS)
         val author = firstRow.into(USERS).toUser()
-        val category = firstRow.into(CATEGORIES).takeIf { it.id != null }?.toCategory()
+        val category = firstRow.into(CATEGORIES).takeIf { it.id != null }?.toCategory(author)
         val tags = rows.mapNotNull { row -> row.into(TAGS).takeIf { it.id != null }?.toTag() }.toMutableSet()
 
         return Post(
@@ -591,10 +591,10 @@ class PostJooqRepository(
             updatedAt = requireNotNull(updatedAtUtc).toInstant()
         }
 
-    private fun CategoriesRecord.toCategory(): Category =
-        Category(name = requireNotNull(name), path = requireNotNull(path), depth = requireNotNull(depth)).apply {
+    private fun CategoriesRecord.toCategory(owner: User): Category =
+        Category(user = owner, name = requireNotNull(name), path = requireNotNull(path), depth = requireNotNull(depth)).apply {
             id = requireNotNull(this@toCategory.id)
-            parent = parentId?.let { parentId -> Category("", "", 1).apply { id = parentId } }
+            parent = parentId?.let { parentId -> Category(owner, "", "", 1).apply { id = parentId } }
             createdAt = requireNotNull(createdAtUtc).toInstant()
             updatedAt = requireNotNull(updatedAtUtc).toInstant()
         }

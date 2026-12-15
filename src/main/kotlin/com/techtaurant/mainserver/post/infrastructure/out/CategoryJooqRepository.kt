@@ -5,10 +5,13 @@ import com.techtaurant.mainserver.jooq.tables.Categories.Companion.CATEGORIES
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
 import com.techtaurant.mainserver.jooq.tables.records.CategoriesRecord
 import com.techtaurant.mainserver.post.entity.Category
+import com.techtaurant.mainserver.security.enums.OAuthProvider
+import com.techtaurant.mainserver.user.entity.User
+import com.techtaurant.mainserver.user.enums.UserRole
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.TableField
 import org.jooq.impl.DSL
-import org.jooq.impl.SQLDataType
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.ZoneOffset
@@ -18,27 +21,29 @@ import java.util.UUID
 class CategoryJooqRepository(
     private val dsl: DSLContext,
 ) : CategoryRepository {
-    override fun saveIfAbsent(category: Category): Category {
-        val id = category.id ?: UuidCreator.getTimeOrderedEpoch()
-        val now = Instant.now()
-        val insertedCount =
-            dsl.insertInto(CATEGORIES)
-                .set(CATEGORIES.ID, id)
-                .set(CATEGORIES.NAME, category.name)
-                .set(CATEGORIES.PATH, category.path)
-                .set(CATEGORIES.DEPTH, category.depth)
-                .set(CATEGORIES.PARENT_ID, category.parent?.id)
-                .set(CATEGORIES.CREATED_AT_UTC, category.createdAt.atOffset(ZoneOffset.UTC))
-                .set(CATEGORIES.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC))
-                .onConflict(CATEGORIES.PATH)
-                .doNothing()
-                .execute()
-        if (insertedCount == 0) {
-            return requireNotNull(findByPath(category.path))
-        }
+    private val descendant = CATEGORIES.`as`("descendant")
 
-        category.id = id
-        category.updatedAt = now
+    override fun save(category: Category): Category {
+        val id = category.id ?: UuidCreator.getTimeOrderedEpoch().also { category.id = it }
+        val now = Instant.now().atOffset(ZoneOffset.UTC)
+        dsl.insertInto(CATEGORIES)
+            .set(CATEGORIES.ID, id)
+            .set(CATEGORIES.USER_ID, requireNotNull(category.user.id))
+            .set(CATEGORIES.NAME, category.name)
+            .set(CATEGORIES.PATH, category.path)
+            .set(CATEGORIES.DEPTH, category.depth)
+            .set(CATEGORIES.PARENT_ID, category.parent?.id)
+            .set(CATEGORIES.CREATED_AT_UTC, category.createdAt.atOffset(ZoneOffset.UTC))
+            .set(CATEGORIES.UPDATED_AT_UTC, now)
+            .onConflict(CATEGORIES.ID)
+            .doUpdate()
+            .set(CATEGORIES.NAME, category.name)
+            .set(CATEGORIES.PATH, category.path)
+            .set(CATEGORIES.DEPTH, category.depth)
+            .set(CATEGORIES.PARENT_ID, category.parent?.id)
+            .set(CATEGORIES.UPDATED_AT_UTC, now)
+            .execute()
+        category.updatedAt = now.toInstant()
         return category
     }
 
@@ -46,53 +51,68 @@ class CategoryJooqRepository(
         dsl.deleteFrom(CATEGORIES).execute()
     }
 
-    override fun findByPath(path: String): Category? = dsl.selectFrom(CATEGORIES).where(CATEGORIES.PATH.eq(path)).fetchOne()?.toCategory()
+    override fun findByUserAndPath(
+        user: User,
+        path: String,
+    ): Category? = fetchCategories(CATEGORIES.USER_ID.eq(user.id).and(CATEGORIES.PATH.eq(path)), user).firstOrNull()
+
+    override fun findByUserId(userId: UUID): List<Category> =
+        fetchCategories(CATEGORIES.USER_ID.eq(userId), userReference(userId), CATEGORIES.DEPTH.asc(), CATEGORIES.NAME.asc())
+
+    override fun findByUserIdAndPathPrefix(
+        userId: UUID,
+        pathPrefix: String,
+    ): List<Category> =
+        fetchCategories(
+            CATEGORIES.USER_ID.eq(userId).and(CATEGORIES.PATH.like("$pathPrefix%")),
+            userReference(userId),
+            CATEGORIES.DEPTH.asc(),
+            CATEGORIES.NAME.asc(),
+        )
 
     override fun findByUserIdWithPostCount(userId: UUID): List<CategoryWithPostCountProjection> =
-        fetchCategoryCounts(personalPostsOf(userId))
+        fetchCategoryCounts(CATEGORIES.USER_ID, CATEGORIES.USER_ID.eq(userId))
 
     override fun findByUserIdAndPathPrefixWithPostCount(
         userId: UUID,
         pathPrefix: String,
-    ): List<CategoryWithPostCountProjection> = fetchCategoryCounts(personalPostsOf(userId), CATEGORIES.PATH.like("$pathPrefix%"))
+    ): List<CategoryWithPostCountProjection> =
+        fetchCategoryCounts(CATEGORIES.USER_ID, CATEGORIES.USER_ID.eq(userId).and(CATEGORIES.PATH.like("$pathPrefix%")))
 
     override fun findByOrganizationIdWithPostCount(organizationId: UUID): List<CategoryWithPostCountProjection> =
-        fetchCategoryCounts(POSTS.ORGANIZATION_ID.eq(organizationId))
+        fetchCategoryCounts(CATEGORIES.ORGANIZATION_ID, CATEGORIES.ORGANIZATION_ID.eq(organizationId))
 
     override fun findByOrganizationIdAndPathPrefixWithPostCount(
         organizationId: UUID,
         pathPrefix: String,
     ): List<CategoryWithPostCountProjection> =
-        fetchCategoryCounts(POSTS.ORGANIZATION_ID.eq(organizationId), CATEGORIES.PATH.like("$pathPrefix%"))
+        fetchCategoryCounts(
+            CATEGORIES.ORGANIZATION_ID,
+            CATEGORIES.ORGANIZATION_ID.eq(organizationId).and(CATEGORIES.PATH.like("$pathPrefix%")),
+        )
 
-    private fun personalPostsOf(userId: UUID): Condition = POSTS.AUTHOR_ID.eq(userId).and(POSTS.ORGANIZATION_ID.isNull)
+    private fun fetchCategories(
+        condition: Condition,
+        owner: User,
+        vararg orderBy: org.jooq.SortField<*>,
+    ): List<Category> =
+        dsl.selectFrom(CATEGORIES).where(condition).orderBy(orderBy.asList()).fetch().map { record -> record.toCategory(owner) }
 
-    // 글이 놓인 카테고리마다 글 수를 세고, 부모를 따라 올라가며 같은 글 수를 상위 카테고리에도 더한다.
+    // 하위 카테고리는 같은 소유자 컬럼(사용자 또는 조직)으로 묶어야 다른 소유자의 같은 경로 카테고리 글이 섞이지 않는다.
     private fun fetchCategoryCounts(
-        postCondition: Condition,
-        categoryCondition: Condition = DSL.noCondition(),
+        ownerField: TableField<CategoriesRecord, UUID?>,
+        condition: Condition,
     ): List<CategoryWithPostCountProjection> {
-        val postCounts = DSL.name("category_post_counts")
-        val countedCategoryId = DSL.field(postCounts.append("category_id"), SQLDataType.UUID)
-        val countedPosts = DSL.field(postCounts.append("post_count"), SQLDataType.BIGINT)
-        val directCounts =
-            DSL.select(POSTS.CATEGORY_ID, DSL.count().cast(SQLDataType.BIGINT))
-                .from(POSTS)
-                .where(postCondition.and(POSTS.CATEGORY_ID.isNotNull))
-                .groupBy(POSTS.CATEGORY_ID)
-        val ancestorCounts =
-            DSL.select(CATEGORIES.PARENT_ID, countedPosts)
-                .from(DSL.table(postCounts))
-                .join(CATEGORIES).on(CATEGORIES.ID.eq(countedCategoryId))
-                .where(CATEGORIES.PARENT_ID.isNotNull)
-        val categoryPostCounts = postCounts.fields("category_id", "post_count").`as`(directCounts.unionAll(ancestorCounts))
-        val totalPostCount = DSL.sum(countedPosts).cast(SQLDataType.BIGINT)
+        val postCount = DSL.coalesce(DSL.countDistinct(POSTS.ID).cast(Long::class.java), 0L)
+        val descendantPath = descendant.PATH.eq(CATEGORIES.PATH).or(descendant.PATH.like(CATEGORIES.PATH.concat("/%")))
 
-        return dsl.withRecursive(categoryPostCounts)
-            .select(CATEGORIES.ID, CATEGORIES.NAME, CATEGORIES.PATH, CATEGORIES.DEPTH, CATEGORIES.PARENT_ID, totalPostCount)
-            .from(categoryPostCounts)
-            .join(CATEGORIES).on(CATEGORIES.ID.eq(countedCategoryId))
-            .where(categoryCondition)
+        return dsl.select(CATEGORIES.ID, CATEGORIES.NAME, CATEGORIES.PATH, CATEGORIES.DEPTH, CATEGORIES.PARENT_ID, postCount)
+            .from(CATEGORIES)
+            .leftJoin(descendant)
+            .on(requireNotNull(descendant.field(ownerField)).eq(ownerField).and(descendantPath))
+            .leftJoin(POSTS)
+            .on(POSTS.CATEGORY_ID.eq(descendant.ID))
+            .where(condition)
             .groupBy(CATEGORIES.ID, CATEGORIES.NAME, CATEGORIES.PATH, CATEGORIES.DEPTH, CATEGORIES.PARENT_ID)
             .orderBy(CATEGORIES.DEPTH.asc(), CATEGORIES.NAME.asc())
             .fetch { record ->
@@ -102,18 +122,20 @@ class CategoryJooqRepository(
                     path = requireNotNull(record[CATEGORIES.PATH]),
                     depth = requireNotNull(record[CATEGORIES.DEPTH]),
                     parentId = record[CATEGORIES.PARENT_ID],
-                    postCount = requireNotNull(record[totalPostCount]),
+                    postCount = requireNotNull(record[postCount]),
                 )
             }
     }
 
-    private fun CategoriesRecord.toCategory(): Category =
-        Category(requireNotNull(name), requireNotNull(path), requireNotNull(depth)).apply {
+    private fun CategoriesRecord.toCategory(owner: User): Category =
+        Category(owner, requireNotNull(name), requireNotNull(path), requireNotNull(depth)).apply {
             id = requireNotNull(this@toCategory.id)
-            parent = parentId?.let { parentId -> Category("", "", 1).apply { id = parentId } }
+            parent = parentId?.let { parentId -> Category(owner, "", "", 1).apply { id = parentId } }
             createdAt = requireNotNull(createdAtUtc).toInstant()
             updatedAt = requireNotNull(updatedAtUtc).toInstant()
         }
+
+    private fun userReference(userId: UUID): User = User("", "", OAuthProvider.GOOGLE, "", UserRole.USER, "").apply { id = userId }
 
     private data class CategoryPostCount(
         private val id: UUID,
