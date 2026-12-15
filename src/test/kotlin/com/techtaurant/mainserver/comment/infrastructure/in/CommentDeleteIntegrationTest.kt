@@ -58,8 +58,9 @@ class CommentDeleteIntegrationTest : IntegrationTest() {
         otherUser = createUser("other")
 
         val category =
-            categoryRepository.saveIfAbsent(
+            categoryRepository.save(
                 Category(
+                    user = author,
                     name = "댓글테스트카테고리",
                     path = "댓글테스트카테고리-${UUID.randomUUID()}",
                     depth = 1,
