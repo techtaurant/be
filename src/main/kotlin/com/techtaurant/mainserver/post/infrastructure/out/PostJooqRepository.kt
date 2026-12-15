@@ -454,6 +454,10 @@ class PostJooqRepository(
         authorId?.let { conditions += POSTS.AUTHOR_ID.eq(it) }
         categoryId?.let { conditions += POSTS.CATEGORY_ID.eq(it) }
         organizationId?.let { conditions += POSTS.ORGANIZATION_ID.eq(it) }
+        // 카테고리는 개인 글과 조직 글이 함께 쓰므로, 사용자 카테고리로 거를 때는 그 글 수와 같게 조직 글을 뺀다.
+        if (categoryId != null && organizationId == null) {
+            conditions += POSTS.ORGANIZATION_ID.isNull
+        }
         keyword?.let { conditions += keywordCondition(it) }
         tagIds?.takeIf { it.isNotEmpty() }?.let { ids ->
             conditions += DSL.exists(dsl.selectOne().from(POST_TAGS).where(POST_TAGS.POST_ID.eq(POSTS.ID).and(POST_TAGS.TAG_ID.`in`(ids))))
@@ -585,7 +589,7 @@ class PostJooqRepository(
         val firstRow = rows.first()
         val postRecord = firstRow.into(POSTS)
         val author = firstRow.into(USERS).toUser()
-        val category = firstRow.into(CATEGORIES).takeIf { it.id != null }?.toCategory(author)
+        val category = firstRow.into(CATEGORIES).takeIf { it.id != null }?.toCategory()
         val tags = rows.mapNotNull { row -> row.into(TAGS).takeIf { it.id != null }?.toTag() }.toMutableSet()
 
         return Post(
@@ -622,17 +626,10 @@ class PostJooqRepository(
             updatedAt = requireNotNull(updatedAtUtc).toInstant()
         }
 
-    // 조직 글의 카테고리는 조직이 가지므로 작성자를 카테고리 소유자로 채우지 않는다.
-    private fun CategoriesRecord.toCategory(author: User): Category =
-        Category(
-            user = author.takeIf { userId != null },
-            name = requireNotNull(name),
-            path = requireNotNull(path),
-            depth = requireNotNull(depth),
-            organizationId = organizationId,
-        ).apply {
+    private fun CategoriesRecord.toCategory(): Category =
+        Category(name = requireNotNull(name), path = requireNotNull(path), depth = requireNotNull(depth)).apply {
             id = requireNotNull(this@toCategory.id)
-            parent = parentId?.let { parentId -> Category(user, "", "", 1, organizationId = organizationId).apply { id = parentId } }
+            parent = parentId?.let { parentId -> Category("", "", 1).apply { id = parentId } }
             createdAt = requireNotNull(createdAtUtc).toInstant()
             updatedAt = requireNotNull(updatedAtUtc).toInstant()
         }
