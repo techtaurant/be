@@ -318,6 +318,7 @@ class FlywayMigrationValidationTest : IntegrationTest() {
                 TemporalColumn("link_crawl_runs", "finished_at_utc"),
                 TemporalColumn("links", "published_at_utc"),
                 TemporalColumn("notification_recipients", "read_at_utc"),
+                TemporalColumn("post_coauthors", "created_at_utc"),
                 TemporalColumn("posts", "stats_updated_at_utc"),
                 TemporalColumn("user_refresh_tokens", "expires_at"),
             )

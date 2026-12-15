@@ -24,6 +24,7 @@ import com.techtaurant.mainserver.jooq.tables.OrganizationFollows
 import com.techtaurant.mainserver.jooq.tables.OrganizationInvites
 import com.techtaurant.mainserver.jooq.tables.OrganizationMembers
 import com.techtaurant.mainserver.jooq.tables.Organizations
+import com.techtaurant.mainserver.jooq.tables.PostCoauthors
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
 import com.techtaurant.mainserver.jooq.tables.PostLikeLog
 import com.techtaurant.mainserver.jooq.tables.PostReadLog
@@ -141,6 +142,11 @@ val ORGANIZATION_MEMBERS: OrganizationMembers = OrganizationMembers.ORGANIZATION
  * 조직
  */
 val ORGANIZATIONS: Organizations = Organizations.ORGANIZATIONS
+
+/**
+ * 글의 공동 저자
+ */
+val POST_COAUTHORS: PostCoauthors = PostCoauthors.POST_COAUTHORS
 
 /**
  * The table <code>public.post_daily_stats</code>.
