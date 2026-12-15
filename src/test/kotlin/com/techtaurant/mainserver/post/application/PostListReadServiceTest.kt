@@ -65,7 +65,7 @@ class PostListReadServiceTest {
             postViewerStateReadService = postViewerStateReadService,
             userProfileImageResolver = userProfileImageResolver,
             expiredDraftCleanupService = expiredDraftCleanupService,
-            postPermissionPolicy = PostPermissionPolicy(mockk()),
+            postPermissionPolicy = PostPermissionPolicy(mockk(), emptyPostCoauthorRepository()),
             postOrganizationResolver = PostOrganizationResolver(mockk(), attachmentService),
             organizationRepository = mockk(),
         )
