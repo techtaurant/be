@@ -4,7 +4,6 @@ import com.techtaurant.mainserver.attachment.application.S3StorageService
 import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
 import com.techtaurant.mainserver.attachment.infrastructure.out.AttachmentRepository
 import com.techtaurant.mainserver.base.IntegrationTest
-import com.techtaurant.mainserver.jooq.tables.Categories.Companion.CATEGORIES
 import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import com.techtaurant.mainserver.organization.enums.OrganizationStatus
@@ -14,6 +13,7 @@ import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestAttachment
 import com.techtaurant.mainserver.organization.saveTestMember
 import com.techtaurant.mainserver.organization.saveTestOrganization
+import com.techtaurant.mainserver.organization.saveTestOrganizationCategory
 import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.entity.User
@@ -96,13 +96,12 @@ class OrganizationPostListIntegrationTest : IntegrationTest() {
         // Given
         val organization = organizationRepository.saveTestOrganization()
         val author = saveMember(organization)
+        val categoryId = dsl.saveTestOrganizationCategory(requireNotNull(organization.id), "backend")
         val oldCategoryPostId =
             createPost(author, organization.id, categoryPath = "backend", createdAt = Instant.now().minus(30, ChronoUnit.DAYS))
         val firstCategoryPostId = createPost(author, organization.id, categoryPath = "backend")
         val secondCategoryPostId = createPost(author, organization.id, categoryPath = "backend")
         createPost(author, organization.id)
-        createPost(author, organizationId = null, categoryPath = "backend")
-        val categoryId = requireNotNull(dsl.select(CATEGORIES.ID).from(CATEGORIES).fetchOne(CATEGORIES.ID))
 
         // When & Then
         getOrganizationPosts(organization.id!!, viewer = null, "categoryId" to categoryId, "period" to "WEEK")
