@@ -10,6 +10,7 @@ import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserRole
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.TableField
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import java.time.Instant
@@ -70,12 +71,25 @@ class CategoryJooqRepository(
         )
 
     override fun findByUserIdWithPostCount(userId: UUID): List<CategoryWithPostCountProjection> =
-        fetchCategoryCounts(CATEGORIES.USER_ID.eq(userId))
+        fetchCategoryCounts(CATEGORIES.USER_ID, CATEGORIES.USER_ID.eq(userId))
 
     override fun findByUserIdAndPathPrefixWithPostCount(
         userId: UUID,
         pathPrefix: String,
-    ): List<CategoryWithPostCountProjection> = fetchCategoryCounts(CATEGORIES.USER_ID.eq(userId).and(CATEGORIES.PATH.like("$pathPrefix%")))
+    ): List<CategoryWithPostCountProjection> =
+        fetchCategoryCounts(CATEGORIES.USER_ID, CATEGORIES.USER_ID.eq(userId).and(CATEGORIES.PATH.like("$pathPrefix%")))
+
+    override fun findByOrganizationIdWithPostCount(organizationId: UUID): List<CategoryWithPostCountProjection> =
+        fetchCategoryCounts(CATEGORIES.ORGANIZATION_ID, CATEGORIES.ORGANIZATION_ID.eq(organizationId))
+
+    override fun findByOrganizationIdAndPathPrefixWithPostCount(
+        organizationId: UUID,
+        pathPrefix: String,
+    ): List<CategoryWithPostCountProjection> =
+        fetchCategoryCounts(
+            CATEGORIES.ORGANIZATION_ID,
+            CATEGORIES.ORGANIZATION_ID.eq(organizationId).and(CATEGORIES.PATH.like("$pathPrefix%")),
+        )
 
     private fun fetchCategories(
         condition: Condition,
@@ -84,14 +98,18 @@ class CategoryJooqRepository(
     ): List<Category> =
         dsl.selectFrom(CATEGORIES).where(condition).orderBy(orderBy.asList()).fetch().map { record -> record.toCategory(owner) }
 
-    private fun fetchCategoryCounts(condition: Condition): List<CategoryWithPostCountProjection> {
+    // 하위 카테고리는 같은 소유자 컬럼(사용자 또는 조직)으로 묶어야 다른 소유자의 같은 경로 카테고리 글이 섞이지 않는다.
+    private fun fetchCategoryCounts(
+        ownerField: TableField<CategoriesRecord, UUID?>,
+        condition: Condition,
+    ): List<CategoryWithPostCountProjection> {
         val postCount = DSL.coalesce(DSL.countDistinct(POSTS.ID).cast(Long::class.java), 0L)
         val descendantPath = descendant.PATH.eq(CATEGORIES.PATH).or(descendant.PATH.like(CATEGORIES.PATH.concat("/%")))
 
         return dsl.select(CATEGORIES.ID, CATEGORIES.NAME, CATEGORIES.PATH, CATEGORIES.DEPTH, CATEGORIES.PARENT_ID, postCount)
             .from(CATEGORIES)
             .leftJoin(descendant)
-            .on(descendant.USER_ID.eq(CATEGORIES.USER_ID).and(descendantPath))
+            .on(requireNotNull(descendant.field(ownerField)).eq(ownerField).and(descendantPath))
             .leftJoin(POSTS)
             .on(POSTS.CATEGORY_ID.eq(descendant.ID))
             .where(condition)

@@ -186,6 +186,12 @@ class OrganizationControllerSwaggerIntegrationTest : IntegrationTest() {
                     httpStatusCode = "404",
                     status = OrganizationStatus.ORGANIZATION_NOT_FOUND,
                 ),
+                DocumentedError(
+                    path = OPEN_ORGANIZATION_CATEGORIES_PATH,
+                    method = "get",
+                    httpStatusCode = "404",
+                    status = OrganizationStatus.ORGANIZATION_NOT_FOUND,
+                ),
             )
 
         // When
@@ -234,6 +240,7 @@ class OrganizationControllerSwaggerIntegrationTest : IntegrationTest() {
         const val ORGANIZATION_INVITE_DECLINE_PATH = "/api/organization-invites/{inviteId}/decline"
         const val OPEN_ORGANIZATION_PATH = "/open-api/organizations/{organizationId}"
         const val OPEN_ORGANIZATION_MEMBERS_PATH = "/open-api/organizations/{organizationId}/members"
+        const val OPEN_ORGANIZATION_CATEGORIES_PATH = "/open-api/organizations/{organizationId}/categories"
     }
 
     private data class DocumentedError(
