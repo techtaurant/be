@@ -65,6 +65,7 @@ class PostListReadServiceTest {
             postViewerStateReadService = postViewerStateReadService,
             userProfileImageResolver = userProfileImageResolver,
             expiredDraftCleanupService = expiredDraftCleanupService,
+            postPermissionPolicy = PostPermissionPolicy(mockk()),
         )
 
     private lateinit var testUser: User

@@ -14,6 +14,11 @@ interface OrganizationMemberRepository {
 
     fun findAllByOrganizationId(organizationId: UUID): List<OrganizationMember>
 
+    fun findAllByUserIdAndOrganizationIdIn(
+        userId: UUID,
+        organizationIds: Collection<UUID>,
+    ): List<OrganizationMember>
+
     fun deleteByOrganizationIdAndUserId(
         organizationId: UUID,
         userId: UUID,

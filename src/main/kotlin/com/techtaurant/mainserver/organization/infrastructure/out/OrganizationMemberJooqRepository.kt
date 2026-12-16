@@ -58,6 +58,15 @@ class OrganizationMemberJooqRepository(
             .fetch()
             .map { it.toOrganizationMember() }
 
+    override fun findAllByUserIdAndOrganizationIdIn(
+        userId: UUID,
+        organizationIds: Collection<UUID>,
+    ): List<OrganizationMember> =
+        dsl.selectFrom(ORGANIZATION_MEMBERS)
+            .where(ORGANIZATION_MEMBERS.USER_ID.eq(userId).and(ORGANIZATION_MEMBERS.ORGANIZATION_ID.`in`(organizationIds)))
+            .fetch()
+            .map { it.toOrganizationMember() }
+
     override fun deleteByOrganizationIdAndUserId(
         organizationId: UUID,
         userId: UUID,
