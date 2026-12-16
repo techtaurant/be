@@ -7,7 +7,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 
-// 조직 카테고리를 만드는 기능은 조직 글 작성(#244)에서 추가되므로, 그 전까지 테스트는 테이블에 직접 저장한다.
+// 조직 카테고리 조회 테스트가 글 작성 경로를 거치지 않고 원하는 카테고리 트리를 바로 만들도록 테이블에 직접 저장한다.
 fun DSLContext.saveTestOrganizationCategory(
     organizationId: UUID,
     path: String,

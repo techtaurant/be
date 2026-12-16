@@ -6,6 +6,7 @@ import com.techtaurant.mainserver.common.lock.LockStatus
 import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.common.swagger.ApiErrorCodeResponse
 import com.techtaurant.mainserver.common.swagger.ApiErrorCodeResponses
+import com.techtaurant.mainserver.organization.enums.OrganizationStatus
 import com.techtaurant.mainserver.post.dto.CreatePostRequest
 import com.techtaurant.mainserver.post.dto.DraftListItemResponse
 import com.techtaurant.mainserver.post.dto.PostDetailResponse
@@ -22,7 +23,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse as SwaggerApiResponse
 
 @Tag(name = "게시물", description = "게시물 API")
 interface PostControllerDocs {
-    @Operation(summary = "게시물 작성", description = "새 게시물을 작성합니다")
+    @Operation(
+        summary = "게시물 작성",
+        description = "새 게시물을 작성합니다. organizationId를 주면 그 조직 글로 작성하며, 그 조직 멤버만 작성할 수 있습니다.",
+    )
     @SwaggerApiResponse(
         responseCode = "201",
         description = "작성 성공",
@@ -33,6 +37,7 @@ interface PostControllerDocs {
             ApiErrorCodeResponse(JwtStatus::class, ["AUTHENTICATION_REQUIRED"]),
             ApiErrorCodeResponse(LockStatus::class, ["LOCK_ACQUISITION_FAILED"]),
             ApiErrorCodeResponse(UserStatus::class, ["ID_NOT_FOUND"]),
+            ApiErrorCodeResponse(OrganizationStatus::class, ["ORGANIZATION_NOT_FOUND", "ORGANIZATION_MEMBER_REQUIRED"]),
             ApiErrorCodeResponse(DefaultStatus::class, ["UNKNOWN_EXCEPTION"]),
         ],
     )

@@ -18,6 +18,7 @@ import java.util.UUID
  * @property commentCount 댓글수 (이벤트 발생 시 원자적 증분)
  * @property thumbnailImage 게시물 썸네일 이미지 attachment ID
  * @property status 게시물 상태 (DRAFT: 임시저장, PUBLISHED: 발행, PRIVATE: 비공개)
+ * @property organizationId 글을 발행한 조직 ID (개인 글이면 null, 작성할 때만 정한다)
  */
 class Post(
     var title: String,
@@ -30,6 +31,7 @@ class Post(
     var commentCount: Long = 0,
     var thumbnailImage: java.util.UUID? = null,
     var status: PostStatusEnum = PostStatusEnum.PUBLISHED,
+    val organizationId: UUID? = null,
 ) : EntityBase(), TaggedContent {
     init {
         validateTagCount()

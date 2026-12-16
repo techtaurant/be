@@ -84,6 +84,10 @@ open class PostsRecord() : UpdatableRecordImpl<PostsRecord>(Posts.POSTS) {
         set(value): Unit = set(15, value)
         get(): OffsetDateTime? = get(15) as OffsetDateTime?
 
+    open var organizationId: UUID?
+        set(value): Unit = set(16, value)
+        get(): UUID? = get(16) as UUID?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -93,7 +97,7 @@ open class PostsRecord() : UpdatableRecordImpl<PostsRecord>(Posts.POSTS) {
     /**
      * Create a detached, initialised PostsRecord
      */
-    constructor(id: UUID? = null, title: String? = null, content: String? = null, authorId: UUID? = null, categoryId: UUID? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, viewCount: Long? = null, likeCount: Long? = null, commentCount: Long? = null, statsUpdatedAt: LocalDateTime? = null, status: String? = null, thumbnailImage: UUID? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, statsUpdatedAtUtc: OffsetDateTime? = null): this() {
+    constructor(id: UUID? = null, title: String? = null, content: String? = null, authorId: UUID? = null, categoryId: UUID? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, viewCount: Long? = null, likeCount: Long? = null, commentCount: Long? = null, statsUpdatedAt: LocalDateTime? = null, status: String? = null, thumbnailImage: UUID? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, statsUpdatedAtUtc: OffsetDateTime? = null, organizationId: UUID? = null): this() {
         this.id = id
         this.title = title
         this.content = content
@@ -110,6 +114,7 @@ open class PostsRecord() : UpdatableRecordImpl<PostsRecord>(Posts.POSTS) {
         this.createdAtUtc = createdAtUtc
         this.updatedAtUtc = updatedAtUtc
         this.statsUpdatedAtUtc = statsUpdatedAtUtc
+        this.organizationId = organizationId
         resetChangedOnNotNull()
     }
 }

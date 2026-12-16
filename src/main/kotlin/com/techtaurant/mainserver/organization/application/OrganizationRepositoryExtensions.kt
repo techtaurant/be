@@ -23,3 +23,12 @@ fun OrganizationMemberRepository.validateAdmin(
         throw ApiException(OrganizationStatus.ORGANIZATION_ADMIN_REQUIRED)
     }
 }
+
+fun OrganizationMemberRepository.validateMember(
+    organizationId: UUID,
+    userId: UUID,
+) {
+    if (findByOrganizationIdAndUserId(organizationId, userId) == null) {
+        throw ApiException(OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED)
+    }
+}

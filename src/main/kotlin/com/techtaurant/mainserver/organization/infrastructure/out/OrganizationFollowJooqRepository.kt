@@ -38,6 +38,14 @@ class OrganizationFollowJooqRepository(
     override fun countByOrganizationId(organizationId: UUID): Long =
         dsl.fetchCount(ORGANIZATION_FOLLOWS, ORGANIZATION_FOLLOWS.ORGANIZATION_ID.eq(organizationId)).toLong()
 
+    override fun findFollowerIdsByOrganizationId(organizationId: UUID): List<UUID> =
+        dsl.select(ORGANIZATION_FOLLOWS.USER_ID)
+            .from(ORGANIZATION_FOLLOWS)
+            .where(ORGANIZATION_FOLLOWS.ORGANIZATION_ID.eq(organizationId))
+            .orderBy(ORGANIZATION_FOLLOWS.CREATED_AT_UTC.desc())
+            .fetch(ORGANIZATION_FOLLOWS.USER_ID)
+            .filterNotNull()
+
     override fun existsByOrganizationIdAndUserId(
         organizationId: UUID,
         userId: UUID,
