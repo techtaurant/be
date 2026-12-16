@@ -30,6 +30,7 @@ import com.techtaurant.mainserver.jooq.tables.PostReadLog
 import com.techtaurant.mainserver.jooq.tables.PostTags
 import com.techtaurant.mainserver.jooq.tables.PostViewLog
 import com.techtaurant.mainserver.jooq.tables.Posts
+import com.techtaurant.mainserver.jooq.tables.Series
 import com.techtaurant.mainserver.jooq.tables.Tags
 import com.techtaurant.mainserver.jooq.tables.UserBans
 import com.techtaurant.mainserver.jooq.tables.UserFollows
@@ -63,6 +64,7 @@ import com.techtaurant.mainserver.jooq.tables.records.PostReadLogRecord
 import com.techtaurant.mainserver.jooq.tables.records.PostTagsRecord
 import com.techtaurant.mainserver.jooq.tables.records.PostViewLogRecord
 import com.techtaurant.mainserver.jooq.tables.records.PostsRecord
+import com.techtaurant.mainserver.jooq.tables.records.SeriesRecord
 import com.techtaurant.mainserver.jooq.tables.records.TagsRecord
 import com.techtaurant.mainserver.jooq.tables.records.UserBansRecord
 import com.techtaurant.mainserver.jooq.tables.records.UserFollowsRecord
@@ -122,6 +124,7 @@ val POST_READ_LOG_POST_ID_USER_ID_KEY: UniqueKey<PostReadLogRecord> = Internal.c
 val POST_TAGS_PKEY: UniqueKey<PostTagsRecord> = Internal.createUniqueKey(PostTags.POST_TAGS, DSL.name("post_tags_pkey"), arrayOf(PostTags.POST_TAGS.POST_ID, PostTags.POST_TAGS.TAG_ID), true)
 val POST_VIEW_LOG_PKEY: UniqueKey<PostViewLogRecord> = Internal.createUniqueKey(PostViewLog.POST_VIEW_LOG, DSL.name("post_view_log_pkey"), arrayOf(PostViewLog.POST_VIEW_LOG.ID), true)
 val POSTS_PKEY: UniqueKey<PostsRecord> = Internal.createUniqueKey(Posts.POSTS, DSL.name("posts_pkey"), arrayOf(Posts.POSTS.ID), true)
+val SERIES_PKEY: UniqueKey<SeriesRecord> = Internal.createUniqueKey(Series.SERIES, DSL.name("series_pkey"), arrayOf(Series.SERIES.ID), true)
 val TAGS_PKEY: UniqueKey<TagsRecord> = Internal.createUniqueKey(Tags.TAGS, DSL.name("tags_pkey"), arrayOf(Tags.TAGS.ID), true)
 val UK_TAGS_NAME: UniqueKey<TagsRecord> = Internal.createUniqueKey(Tags.TAGS, DSL.name("uk_tags_name"), arrayOf(Tags.TAGS.NAME), true)
 val UK_USER_BANS_USER_ID_BANNED_USER_ID: UniqueKey<UserBansRecord> = Internal.createUniqueKey(UserBans.USER_BANS, DSL.name("uk_user_bans_user_id_banned_user_id"), arrayOf(UserBans.USER_BANS.USER_ID, UserBans.USER_BANS.BANNED_USER_ID), true)
@@ -187,6 +190,9 @@ val POSTS__FK_POSTS_ORGANIZATION_ID: ForeignKey<PostsRecord, OrganizationsRecord
 val POSTS__FK_POSTS_THUMBNAIL_IMAGE: ForeignKey<PostsRecord, AttachmentsRecord> = Internal.createForeignKey(Posts.POSTS, DSL.name("fk_posts_thumbnail_image"), arrayOf(Posts.POSTS.THUMBNAIL_IMAGE), com.techtaurant.mainserver.jooq.keys.ATTACHMENTS_PKEY, arrayOf(Attachments.ATTACHMENTS.ID), true)
 val POSTS__POSTS_AUTHOR_ID_FKEY: ForeignKey<PostsRecord, UsersRecord> = Internal.createForeignKey(Posts.POSTS, DSL.name("posts_author_id_fkey"), arrayOf(Posts.POSTS.AUTHOR_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
 val POSTS__POSTS_CATEGORY_ID_FKEY: ForeignKey<PostsRecord, CategoriesRecord> = Internal.createForeignKey(Posts.POSTS, DSL.name("posts_category_id_fkey"), arrayOf(Posts.POSTS.CATEGORY_ID), com.techtaurant.mainserver.jooq.keys.CATEGORIES_PKEY, arrayOf(Categories.CATEGORIES.ID), true)
+val SERIES__SERIES_CREATOR_USER_ID_FKEY: ForeignKey<SeriesRecord, UsersRecord> = Internal.createForeignKey(Series.SERIES, DSL.name("series_creator_user_id_fkey"), arrayOf(Series.SERIES.CREATOR_USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
+val SERIES__SERIES_OWNER_ORGANIZATION_ID_FKEY: ForeignKey<SeriesRecord, OrganizationsRecord> = Internal.createForeignKey(Series.SERIES, DSL.name("series_owner_organization_id_fkey"), arrayOf(Series.SERIES.OWNER_ORGANIZATION_ID), com.techtaurant.mainserver.jooq.keys.ORGANIZATIONS_PKEY, arrayOf(Organizations.ORGANIZATIONS.ID), true)
+val SERIES__SERIES_OWNER_USER_ID_FKEY: ForeignKey<SeriesRecord, UsersRecord> = Internal.createForeignKey(Series.SERIES, DSL.name("series_owner_user_id_fkey"), arrayOf(Series.SERIES.OWNER_USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
 val USER_BANS__USER_BANS_BANNED_USER_ID_FKEY: ForeignKey<UserBansRecord, UsersRecord> = Internal.createForeignKey(UserBans.USER_BANS, DSL.name("user_bans_banned_user_id_fkey"), arrayOf(UserBans.USER_BANS.BANNED_USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
 val USER_BANS__USER_BANS_USER_ID_FKEY: ForeignKey<UserBansRecord, UsersRecord> = Internal.createForeignKey(UserBans.USER_BANS, DSL.name("user_bans_user_id_fkey"), arrayOf(UserBans.USER_BANS.USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
 val USER_FOLLOWS__USER_FOLLOWS_FOLLOWER_ID_FKEY: ForeignKey<UserFollowsRecord, UsersRecord> = Internal.createForeignKey(UserFollows.USER_FOLLOWS, DSL.name("user_follows_follower_id_fkey"), arrayOf(UserFollows.USER_FOLLOWS.FOLLOWER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)

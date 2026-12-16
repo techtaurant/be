@@ -256,6 +256,7 @@ class FlywayMigrationValidationTest : IntegrationTest() {
                 "post_read_log",
                 "post_view_log",
                 "posts",
+                "series",
                 "tags",
                 "user_bans",
                 "user_follows",
