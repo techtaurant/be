@@ -13,7 +13,7 @@ class Link(
     viewCount: Long = 0,
     likeCount: Long = 0,
     createdAt: Instant = Instant.now(),
-) : EntityBase(createdAt = createdAt), TaggedContent {
+) : EntityBase(), TaggedContent {
     var title: String = title
         set(value) {
             validateTitle(value)
@@ -30,6 +30,7 @@ class Link(
     var likeCount: Long = likeCount
 
     init {
+        this.createdAt = createdAt
         validateTitle(title)
         validateUrl(url)
         validateTagCount()

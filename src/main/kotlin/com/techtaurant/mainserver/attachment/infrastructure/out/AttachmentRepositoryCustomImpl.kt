@@ -4,7 +4,7 @@ import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.attachment.entity.Attachment
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
-import com.techtaurant.mainserver.common.jooq.postgresEnumValue
+import com.techtaurant.mainserver.common.jooq.PostgresEnumValue.postgresEnumValue
 import com.techtaurant.mainserver.jooq.tables.Attachments.ATTACHMENTS
 import com.techtaurant.mainserver.jooq.tables.records.AttachmentsRecord
 import org.jooq.Condition
@@ -52,7 +52,7 @@ class AttachmentRepositoryCustomImpl(
     override fun saveAll(attachments: Iterable<Attachment>): List<Attachment> = attachments.map(::save)
 
     override fun deleteAll(attachments: Iterable<Attachment>) {
-        val ids = attachments.mapNotNull(Attachment::id)
+        val ids = attachments.mapNotNull { it.id }
         if (ids.isNotEmpty()) dsl.deleteFrom(ATTACHMENTS).where(ATTACHMENTS.ID.`in`(ids)).execute()
     }
 

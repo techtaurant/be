@@ -2,7 +2,7 @@ package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.common.exception.ApiException
-import com.techtaurant.mainserver.common.jooq.postgresEnumValue
+import com.techtaurant.mainserver.common.jooq.PostgresEnumValue.postgresEnumValue
 import com.techtaurant.mainserver.jooq.tables.Categories.CATEGORIES
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats.POST_DAILY_STATS
 import com.techtaurant.mainserver.jooq.tables.PostTags.POST_TAGS
@@ -138,7 +138,7 @@ class PostRepositoryCustomImpl(
     }
 
     override fun deleteAll(posts: Iterable<Post>) {
-        posts.mapNotNull(Post::id).forEach(::deleteById)
+        posts.mapNotNull { it.id }.forEach(::deleteById)
     }
 
     override fun deleteAll() {

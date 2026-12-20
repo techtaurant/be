@@ -1,7 +1,7 @@
 package com.techtaurant.mainserver.notification.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
-import com.techtaurant.mainserver.common.jooq.postgresEnumValue
+import com.techtaurant.mainserver.common.jooq.PostgresEnumValue.postgresEnumValue
 import com.techtaurant.mainserver.jooq.tables.NotificationArguments.NOTIFICATION_ARGUMENTS
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients.NOTIFICATION_RECIPIENTS
 import com.techtaurant.mainserver.jooq.tables.Notifications.NOTIFICATIONS
@@ -76,7 +76,7 @@ class NotificationRepositoryCustomImpl(
     }
 
     override fun deleteAll(notifications: Iterable<Notification>) {
-        val ids = notifications.mapNotNull(Notification::id)
+        val ids = notifications.mapNotNull { it.id }
         if (ids.isNotEmpty()) dsl.deleteFrom(NOTIFICATIONS).where(NOTIFICATIONS.ID.`in`(ids)).execute()
     }
 

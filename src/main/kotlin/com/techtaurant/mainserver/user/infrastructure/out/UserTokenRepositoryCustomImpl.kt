@@ -1,7 +1,7 @@
 package com.techtaurant.mainserver.user.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
-import com.techtaurant.mainserver.common.jooq.postgresEnumValue
+import com.techtaurant.mainserver.common.jooq.PostgresEnumValue.postgresEnumValue
 import com.techtaurant.mainserver.jooq.tables.UserTokens.USER_TOKENS
 import com.techtaurant.mainserver.jooq.tables.Users.USERS
 import com.techtaurant.mainserver.user.entity.User
