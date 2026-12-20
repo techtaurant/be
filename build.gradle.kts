@@ -3,6 +3,7 @@ import org.jooq.meta.jaxb.ForcedType
 plugins {
     kotlin("jvm") version "1.9.25"
     kotlin("plugin.spring") version "1.9.25"
+    kotlin("plugin.lombok") version "1.9.25"
     id("org.springframework.boot") version "3.5.7"
     id("io.spring.dependency-management") version "1.1.7"
     id("org.jooq.jooq-codegen-gradle") version "3.19.27"
@@ -38,6 +39,10 @@ dependencies {
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("com.google.guava:guava:33.6.0-jre")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
+
+    // Lombok
+    compileOnly("org.projectlombok:lombok")
+    annotationProcessor("org.projectlombok:lombok")
 
     // Database
     runtimeOnly("org.postgresql:postgresql")
@@ -112,6 +117,11 @@ kotlin {
     compilerOptions {
         freeCompilerArgs.addAll("-Xjsr305=strict")
     }
+}
+
+// main에 Kotlin과 Java가 섞여 있는 동안 Kotlin 코드가 Java 클래스의 Lombok 생성 멤버를 볼 수 있게 한다.
+kotlinLombok {
+    lombokConfigurationFile(file("lombok.config"))
 }
 
 val jooqCodegenUrl = providers.gradleProperty("jooqCodegenUrl").orElse("jdbc:postgresql://localhost:5432/techtaurant")
@@ -243,6 +253,14 @@ spotless {
         target("src/**/*.kt")
         targetExclude("src/main/generated/**/*.kt")
         ktlint("1.2.1")
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+    java {
+        target("src/**/*.java")
+        targetExclude("src/main/generated/**/*.java")
+        palantirJavaFormat("2.50.0")
+        removeUnusedImports()
         trimTrailingWhitespace()
         endWithNewline()
     }
