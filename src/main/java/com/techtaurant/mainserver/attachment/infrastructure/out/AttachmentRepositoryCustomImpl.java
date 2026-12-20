@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.attachment.infrastructure.out;
 
 import static com.techtaurant.mainserver.common.jooq.PostgresEnumValue.postgresEnumValue;
+import static com.techtaurant.mainserver.common.util.RequiredValue.requireNotNull;
 import static com.techtaurant.mainserver.jooq.tables.Attachments.ATTACHMENTS;
 
 import com.github.f4b6a3.uuid.UuidCreator;
@@ -224,13 +225,5 @@ public class AttachmentRepositoryCustomImpl implements AttachmentRepository {
         attachment.setCreatedAt(requireNotNull(record.getCreatedAtUtc()).toInstant());
         attachment.setUpdatedAt(requireNotNull(record.getUpdatedAtUtc()).toInstant());
         return attachment;
-    }
-
-    // Kotlin requireNotNull과 같은 예외(IllegalArgumentException)와 메시지를 유지한다.
-    private static <T> T requireNotNull(T value) {
-        if (value == null) {
-            throw new IllegalArgumentException("Required value was null.");
-        }
-        return value;
     }
 }
