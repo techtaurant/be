@@ -1,6 +1,6 @@
-package com.techtaurant.mainserver.attachment.enums
+package com.techtaurant.mainserver.attachment.enums;
 
-enum class AttachmentStatus {
+public enum AttachmentStatus {
     /** S3 tmp/ 경로에 임시 저장된 상태. 게시물 publish 전까지 유지된다. */
     TMP,
 

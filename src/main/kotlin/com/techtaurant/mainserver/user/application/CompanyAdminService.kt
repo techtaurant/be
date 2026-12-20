@@ -77,9 +77,9 @@ class CompanyAdminService(
 
         if (attachmentId != null) {
             attachmentService.confirmAttachmentsByIds(
-                referenceId = savedCompany.id ?: throw ApiException(UserStatus.ID_NOT_FOUND),
-                referenceType = AttachmentReferenceType.USER,
-                attachmentIds = listOf(attachmentId),
+                savedCompany.id ?: throw ApiException(UserStatus.ID_NOT_FOUND),
+                AttachmentReferenceType.USER,
+                listOf(attachmentId),
             )
         }
 

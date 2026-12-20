@@ -1,6 +1,8 @@
 package com.techtaurant.mainserver.user.application
 
 import com.techtaurant.mainserver.attachment.application.AttachmentService
+import com.techtaurant.mainserver.attachment.application.confirmAttachmentsByIds
+import com.techtaurant.mainserver.attachment.application.deleteOrphanedAttachmentsByIds
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.security.enums.OAuthProvider

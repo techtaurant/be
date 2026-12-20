@@ -51,16 +51,16 @@ class UserWriteService(
 
             if (attachmentId != null) {
                 attachmentService.confirmAttachmentsByIds(
-                    referenceId = userId,
-                    referenceType = AttachmentReferenceType.USER,
-                    attachmentIds = listOf(attachmentId),
+                    userId,
+                    AttachmentReferenceType.USER,
+                    listOf(attachmentId),
                 )
             }
 
             attachmentService.deleteOrphanedAttachmentsByIds(
-                referenceId = userId,
-                referenceType = AttachmentReferenceType.USER,
-                keepAttachmentIds = listOfNotNull(attachmentId),
+                userId,
+                AttachmentReferenceType.USER,
+                listOfNotNull(attachmentId),
             )
         }
 

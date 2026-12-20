@@ -108,15 +108,15 @@ class PostWriteService(
             // DRAFT는 확정하지 않고 소유만 기록해 첨부를 tmp 경로에 남긴다.
             // 확정하면 objectKey가 tmp/에서 벗어나 재진입 시 TMP 미리보기 URL 발급이 거절된다.
             attachmentService.claimTmpAttachments(
-                referenceId = savedPost.id!!,
-                referenceType = AttachmentReferenceType.POST,
-                attachmentIds = attachmentIds,
+                savedPost.id!!,
+                AttachmentReferenceType.POST,
+                attachmentIds,
             )
         } else {
             attachmentService.confirmAttachmentsByIds(
-                referenceId = savedPost.id!!,
-                referenceType = AttachmentReferenceType.POST,
-                attachmentIds = attachmentIds,
+                savedPost.id!!,
+                AttachmentReferenceType.POST,
+                attachmentIds,
             )
         }
 
@@ -185,25 +185,24 @@ class PostWriteService(
                 // 그때 롤백된 DB와 이미 변경된 S3가 어긋난다.
                 if (request.attachmentIds != null || request.thumbnailAttachmentId != null) {
                     attachmentService.confirmAttachmentsByIds(
-                        referenceId = postId,
-                        referenceType = AttachmentReferenceType.POST,
-                        attachmentIds =
-                            mergeAttachmentIds(
-                                filterAttachmentIdsIncludedInContent(
-                                    attachmentIdsReferencedInContent,
-                                    request.attachmentIds,
-                                ),
-                                request.thumbnailAttachmentId,
+                        postId,
+                        AttachmentReferenceType.POST,
+                        mergeAttachmentIds(
+                            filterAttachmentIdsIncludedInContent(
+                                attachmentIdsReferencedInContent,
+                                request.attachmentIds,
                             ),
+                            request.thumbnailAttachmentId,
+                        ),
                     )
                 }
 
                 request.thumbnailAttachmentId?.let { post.thumbnailImage = it }
 
                 attachmentService.deleteOrphanedAttachmentsByIds(
-                    referenceId = postId,
-                    referenceType = AttachmentReferenceType.POST,
-                    keepAttachmentIds = mergeAttachmentIds(attachmentIdsReferencedInContent, post.thumbnailImage),
+                    postId,
+                    AttachmentReferenceType.POST,
+                    mergeAttachmentIds(attachmentIdsReferencedInContent, post.thumbnailImage),
                 )
             }
         } else {
@@ -212,13 +211,12 @@ class PostWriteService(
             // 본문에서 참조가 끊긴 첨부는 여기서 지우지 않는다. 편집 중 되돌리기를 막게 되고,
             // 발행 시 orphan 정리와 보관 기간 배치가 그 역할을 이미 맡고 있다.
             attachmentService.claimTmpAttachments(
-                referenceId = postId,
-                referenceType = AttachmentReferenceType.POST,
-                attachmentIds =
-                    mergeAttachmentIds(
-                        filterAttachmentIdsIncludedInContent(post.referencedAttachmentIds(), request.attachmentIds),
-                        request.thumbnailAttachmentId,
-                    ),
+                postId,
+                AttachmentReferenceType.POST,
+                mergeAttachmentIds(
+                    filterAttachmentIdsIncludedInContent(post.referencedAttachmentIds(), request.attachmentIds),
+                    request.thumbnailAttachmentId,
+                ),
             )
 
             request.thumbnailAttachmentId?.let { post.thumbnailImage = it }

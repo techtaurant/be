@@ -29,8 +29,8 @@ class PostMetadataReadService(
 
         val attachmentsByPostId =
             attachmentService.getConfirmedAttachmentsByReferenceIds(
-                referenceIds = loadedPostIds,
-                referenceType = AttachmentReferenceType.POST,
+                loadedPostIds,
+                AttachmentReferenceType.POST,
             )
         val presignedUrlByAttachmentId = generatePresignedUrlByAttachmentId(attachmentsByPostId)
 
