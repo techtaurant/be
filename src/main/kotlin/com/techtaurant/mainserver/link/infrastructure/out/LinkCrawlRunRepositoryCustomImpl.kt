@@ -2,7 +2,7 @@ package com.techtaurant.mainserver.link.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.common.jooq.postgresEnumValue
-import com.techtaurant.mainserver.jooq.tables.LinkCrawlRuns.Companion.LINK_CRAWL_RUNS
+import com.techtaurant.mainserver.jooq.tables.LinkCrawlRuns.LINK_CRAWL_RUNS
 import com.techtaurant.mainserver.jooq.tables.records.LinkCrawlRunsRecord
 import com.techtaurant.mainserver.link.entity.LinkCrawlBatch
 import com.techtaurant.mainserver.link.entity.LinkCrawlRun

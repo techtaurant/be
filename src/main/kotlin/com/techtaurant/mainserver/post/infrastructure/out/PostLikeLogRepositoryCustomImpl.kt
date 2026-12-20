@@ -1,6 +1,6 @@
 package com.techtaurant.mainserver.post.infrastructure.out
 
-import com.techtaurant.mainserver.jooq.tables.PostLikeLog.Companion.POST_LIKE_LOG
+import com.techtaurant.mainserver.jooq.tables.PostLikeLog.POST_LIKE_LOG
 import com.techtaurant.mainserver.jooq.tables.records.PostLikeLogRecord
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.PostLikeLog

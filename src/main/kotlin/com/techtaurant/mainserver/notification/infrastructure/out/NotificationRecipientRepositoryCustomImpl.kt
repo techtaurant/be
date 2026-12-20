@@ -1,7 +1,7 @@
 package com.techtaurant.mainserver.notification.infrastructure.out
 
-import com.techtaurant.mainserver.jooq.tables.NotificationRecipients.Companion.NOTIFICATION_RECIPIENTS
-import com.techtaurant.mainserver.jooq.tables.Notifications.Companion.NOTIFICATIONS
+import com.techtaurant.mainserver.jooq.tables.NotificationRecipients.NOTIFICATION_RECIPIENTS
+import com.techtaurant.mainserver.jooq.tables.Notifications.NOTIFICATIONS
 import com.techtaurant.mainserver.jooq.tables.records.NotificationsRecord
 import com.techtaurant.mainserver.notification.entity.Notification
 import com.techtaurant.mainserver.notification.entity.NotificationRecipient

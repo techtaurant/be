@@ -1,7 +1,7 @@
 package com.techtaurant.mainserver.security.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
-import com.techtaurant.mainserver.jooq.tables.UserRefreshTokens.Companion.USER_REFRESH_TOKENS
+import com.techtaurant.mainserver.jooq.tables.UserRefreshTokens.USER_REFRESH_TOKENS
 import com.techtaurant.mainserver.security.jwt.JwtProperties
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import org.jooq.DSLContext

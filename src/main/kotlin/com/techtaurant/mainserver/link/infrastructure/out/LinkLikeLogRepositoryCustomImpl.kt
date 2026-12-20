@@ -1,6 +1,6 @@
 package com.techtaurant.mainserver.link.infrastructure.out
 
-import com.techtaurant.mainserver.jooq.tables.LinkLikeLog.Companion.LINK_LIKE_LOG
+import com.techtaurant.mainserver.jooq.tables.LinkLikeLog.LINK_LIKE_LOG
 import com.techtaurant.mainserver.jooq.tables.records.LinkLikeLogRecord
 import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.entity.LinkLikeLog

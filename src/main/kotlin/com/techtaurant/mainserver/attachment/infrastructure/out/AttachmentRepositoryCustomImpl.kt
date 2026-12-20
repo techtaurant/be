@@ -5,7 +5,7 @@ import com.techtaurant.mainserver.attachment.entity.Attachment
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
 import com.techtaurant.mainserver.common.jooq.postgresEnumValue
-import com.techtaurant.mainserver.jooq.tables.Attachments.Companion.ATTACHMENTS
+import com.techtaurant.mainserver.jooq.tables.Attachments.ATTACHMENTS
 import com.techtaurant.mainserver.jooq.tables.records.AttachmentsRecord
 import org.jooq.Condition
 import org.jooq.DSLContext

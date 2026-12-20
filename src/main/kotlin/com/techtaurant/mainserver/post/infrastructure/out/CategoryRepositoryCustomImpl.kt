@@ -1,8 +1,8 @@
 package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
-import com.techtaurant.mainserver.jooq.tables.Categories.Companion.CATEGORIES
-import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
+import com.techtaurant.mainserver.jooq.tables.Categories.CATEGORIES
+import com.techtaurant.mainserver.jooq.tables.Posts.POSTS
 import com.techtaurant.mainserver.jooq.tables.records.CategoriesRecord
 import com.techtaurant.mainserver.post.entity.Category
 import com.techtaurant.mainserver.security.enums.OAuthProvider

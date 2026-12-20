@@ -1,6 +1,6 @@
 package com.techtaurant.mainserver.link.infrastructure.out
 
-import com.techtaurant.mainserver.jooq.tables.LinkViewLog.Companion.LINK_VIEW_LOG
+import com.techtaurant.mainserver.jooq.tables.LinkViewLog.LINK_VIEW_LOG
 import com.techtaurant.mainserver.jooq.tables.records.LinkViewLogRecord
 import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.entity.LinkViewLog

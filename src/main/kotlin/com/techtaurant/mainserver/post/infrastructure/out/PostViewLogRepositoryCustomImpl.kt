@@ -1,7 +1,7 @@
 package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
-import com.techtaurant.mainserver.jooq.tables.PostViewLog.Companion.POST_VIEW_LOG
+import com.techtaurant.mainserver.jooq.tables.PostViewLog.POST_VIEW_LOG
 import com.techtaurant.mainserver.post.entity.PostViewLog
 import org.jooq.DSLContext
 import org.springframework.stereotype.Repository
