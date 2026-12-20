@@ -300,7 +300,7 @@ class LinkRepositoryCustomImpl(
         }
 
     private fun TagsRecord.toTag(): Tag =
-        Tag(requireNotNull(name)).apply {
+        Tag.builder().name(requireNotNull(name)).build().apply {
             id = requireNotNull(this@toTag.id)
             createdAt = requireNotNull(createdAtUtc).toInstant()
             updatedAt = requireNotNull(updatedAtUtc).toInstant()

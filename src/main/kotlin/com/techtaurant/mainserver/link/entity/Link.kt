@@ -25,7 +25,7 @@ class Link(
             field = value
         }
     var summary: String = summary
-    override var tags: MutableSet<Tag> = tags
+    private var tags: MutableSet<Tag> = tags
     var viewCount: Long = viewCount
     var likeCount: Long = likeCount
 
@@ -34,6 +34,13 @@ class Link(
         validateTitle(title)
         validateUrl(url)
         validateTagCount()
+    }
+
+    // TaggedContent가 Java 인터페이스가 되어 Kotlin 프로퍼티로는 getter·setter를 구현할 수 없다. Link가 Java가 될 때까지만 함수로 둔다.
+    override fun getTags(): MutableSet<Tag> = tags
+
+    override fun setTags(tags: MutableSet<Tag>) {
+        this.tags = tags
     }
 
     companion object {

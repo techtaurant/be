@@ -41,8 +41,7 @@ public class UserPostController implements UserPostControllerDocs {
             @RequestParam(defaultValue = "ALL") PostPeriod period,
             @RequestParam(defaultValue = "LATEST") PostSortType sort,
             @RequestParam(required = false) UUID categoryId) {
-        return ApiResponse.ok(
-                postListReadService.getPosts(cursor, size, period, sort, userId, userId, categoryId, null, null));
+        return ApiResponse.ok(postListReadService.getPosts(cursor, size, period, sort, userId, userId, categoryId));
     }
 
     @ApiErrorResponses(

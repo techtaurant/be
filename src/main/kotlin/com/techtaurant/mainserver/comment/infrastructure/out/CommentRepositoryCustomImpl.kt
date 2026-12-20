@@ -248,18 +248,19 @@ class CommentRepositoryCustomImpl(
             }
 
     private fun PostsRecord.toPost(author: User): Post =
-        Post(
-            title = requireNotNull(title),
-            content = requireNotNull(content),
-            author = author,
-            viewCount = requireNotNull(viewCount),
-            likeCount = requireNotNull(likeCount),
-            commentCount = requireNotNull(commentCount),
-            thumbnailImage = thumbnailImage,
-            status = PostStatusEnum.valueOf(requireNotNull(status)),
-        ).apply {
-            id = requireNotNull(this@toPost.id)
-            createdAt = requireNotNull(createdAtUtc).toInstant()
-            updatedAt = requireNotNull(updatedAtUtc).toInstant()
-        }
+        Post.builder()
+            .title(requireNotNull(title))
+            .content(requireNotNull(content))
+            .author(author)
+            .viewCount(requireNotNull(viewCount))
+            .likeCount(requireNotNull(likeCount))
+            .commentCount(requireNotNull(commentCount))
+            .thumbnailImage(thumbnailImage)
+            .status(PostStatusEnum.valueOf(requireNotNull(status)))
+            .build()
+            .apply {
+                id = requireNotNull(this@toPost.id)
+                createdAt = requireNotNull(createdAtUtc).toInstant()
+                updatedAt = requireNotNull(updatedAtUtc).toInstant()
+            }
 }

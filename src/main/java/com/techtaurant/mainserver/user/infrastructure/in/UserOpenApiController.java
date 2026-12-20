@@ -82,7 +82,7 @@ public class UserOpenApiController implements UserOpenApiControllerDocs {
             @RequestParam(defaultValue = "LATEST") PostSortType sort,
             @RequestParam(required = false) UUID categoryId,
             @AuthenticationPrincipal UUID currentUserId) {
-        return ApiResponse.ok(postListReadService.getPosts(
-                cursor, size, period, sort, currentUserId, userId, categoryId, null, null));
+        return ApiResponse.ok(
+                postListReadService.getPosts(cursor, size, period, sort, currentUserId, userId, categoryId));
     }
 }

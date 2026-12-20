@@ -83,7 +83,11 @@ class CommentLikeLogRepositoryCustomImpl(
         }
 
     private fun commentReference(commentId: UUID): Comment =
-        Comment("", Post("", "", userReference(commentId)), userReference(commentId)).apply { id = commentId }
+        Comment(
+            "",
+            Post.builder().title("").content("").author(userReference(commentId)).build(),
+            userReference(commentId),
+        ).apply { id = commentId }
 
     private fun userReference(userId: UUID): User =
         User.builder()
