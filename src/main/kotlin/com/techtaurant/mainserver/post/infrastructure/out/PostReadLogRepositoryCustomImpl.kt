@@ -83,5 +83,14 @@ class PostReadLogRepositoryCustomImpl(
             updatedAt = requireNotNull(updatedAtUtc).toInstant()
         }
 
-    private fun userReference(userId: UUID): User = User("", "", OAuthProvider.GOOGLE, "", UserRole.USER, "").apply { id = userId }
+    private fun userReference(userId: UUID): User =
+        User.builder()
+            .name("")
+            .email("")
+            .provider(OAuthProvider.GOOGLE)
+            .identifier("")
+            .role(UserRole.USER)
+            .profileImageUrl("")
+            .build()
+            .apply { id = userId }
 }

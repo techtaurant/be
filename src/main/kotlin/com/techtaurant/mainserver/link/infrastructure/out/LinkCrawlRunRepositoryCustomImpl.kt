@@ -118,7 +118,15 @@ class LinkCrawlRunRepositoryCustomImpl(
 
     private fun batchReference(batchId: UUID): LinkCrawlBatch =
         LinkCrawlBatch(
-            companyUser = User("", "", OAuthProvider.GOOGLE, "", UserRole.USER, ""),
+            companyUser =
+                User.builder()
+                    .name("")
+                    .email("")
+                    .provider(OAuthProvider.GOOGLE)
+                    .identifier("")
+                    .role(UserRole.USER)
+                    .profileImageUrl("")
+                    .build(),
             name = "",
             baseUrl = "",
             pageUriTemplate = "",

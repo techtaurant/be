@@ -582,19 +582,20 @@ class PostRepositoryCustomImpl(
     }
 
     private fun UsersRecord.toUser(): User =
-        User(
-            name = requireNotNull(name),
-            email = requireNotNull(email),
-            provider = OAuthProvider.valueOf(requireNotNull(provider)),
-            identifier = requireNotNull(identifier),
-            role = UserRole.valueOf(requireNotNull(role)),
-            profileImageUrl = profileImageUrl.orEmpty(),
-            serviceProfileImageAttachmentId = serviceProfileImageAttachmentId,
-        ).apply {
-            id = requireNotNull(this@toUser.id)
-            createdAt = requireNotNull(createdAtUtc).toInstant()
-            updatedAt = requireNotNull(updatedAtUtc).toInstant()
-        }
+        User.builder()
+            .name(requireNotNull(name))
+            .email(requireNotNull(email))
+            .provider(OAuthProvider.valueOf(requireNotNull(provider)))
+            .identifier(requireNotNull(identifier))
+            .role(UserRole.valueOf(requireNotNull(role)))
+            .profileImageUrl(profileImageUrl.orEmpty())
+            .serviceProfileImageAttachmentId(serviceProfileImageAttachmentId)
+            .build()
+            .apply {
+                id = requireNotNull(this@toUser.id)
+                createdAt = requireNotNull(createdAtUtc).toInstant()
+                updatedAt = requireNotNull(updatedAtUtc).toInstant()
+            }
 
     private fun CategoriesRecord.toCategory(owner: User): Category =
         Category(user = owner, name = requireNotNull(name), path = requireNotNull(path), depth = requireNotNull(depth)).apply {

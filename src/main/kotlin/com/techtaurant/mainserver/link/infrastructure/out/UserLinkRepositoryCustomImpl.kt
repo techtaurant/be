@@ -110,16 +110,17 @@ class UserLinkRepositoryCustomImpl(
 
     private fun UserLinksRecord.toUserLink(): UserLink =
         UserLink(
-            User(
-                "",
-                "",
-                com.techtaurant.mainserver.security.enums.OAuthProvider.GOOGLE,
-                "",
-                com.techtaurant.mainserver.user.enums.UserRole.USER,
-                "",
-            ).apply {
-                id = requireNotNull(userId)
-            },
+            User.builder()
+                .name("")
+                .email("")
+                .provider(com.techtaurant.mainserver.security.enums.OAuthProvider.GOOGLE)
+                .identifier("")
+                .role(com.techtaurant.mainserver.user.enums.UserRole.USER)
+                .profileImageUrl("")
+                .build()
+                .apply {
+                    id = requireNotNull(userId)
+                },
             Link("", "https://reference.invalid", "").apply { id = requireNotNull(linkId) },
         ).apply {
             id = requireNotNull(this@toUserLink.id)

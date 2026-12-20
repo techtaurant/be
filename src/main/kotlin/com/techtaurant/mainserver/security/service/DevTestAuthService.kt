@@ -99,14 +99,14 @@ class DevTestAuthService(
         }
 
         return userUniqueNameService.saveNewUser(
-            User(
-                name = request.identifier,
-                email = "${request.identifier}@dev.local",
-                provider = OAuthProvider.DEV_LOCAL,
-                identifier = request.identifier,
-                role = request.role,
-                profileImageUrl = "",
-            ),
+            User.builder()
+                .name(request.identifier)
+                .email("${request.identifier}@dev.local")
+                .provider(OAuthProvider.DEV_LOCAL)
+                .identifier(request.identifier)
+                .role(request.role)
+                .profileImageUrl("")
+                .build(),
         )
     }
 }

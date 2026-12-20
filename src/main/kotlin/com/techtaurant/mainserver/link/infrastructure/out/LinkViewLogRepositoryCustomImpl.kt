@@ -52,7 +52,18 @@ class LinkViewLogRepositoryCustomImpl(
     private fun LinkViewLogRecord.toLinkViewLog(): LinkViewLog =
         LinkViewLog(
             link = Link("", "", "").apply { id = requireNotNull(linkId) },
-            user = userId?.let { User("", "", OAuthProvider.GOOGLE, "", UserRole.USER, "").apply { id = it } },
+            user =
+                userId?.let {
+                    User.builder()
+                        .name("")
+                        .email("")
+                        .provider(OAuthProvider.GOOGLE)
+                        .identifier("")
+                        .role(UserRole.USER)
+                        .profileImageUrl("")
+                        .build()
+                        .apply { id = it }
+                },
             ipAddress = ipAddress,
             userAgent = userAgent,
         ).apply {

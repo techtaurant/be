@@ -232,19 +232,20 @@ class CommentRepositoryCustomImpl(
     ): Comment = Comment(content = "", post = post, author = author).apply { id = parentId }
 
     private fun UsersRecord.toUser(): User =
-        User(
-            name = requireNotNull(name),
-            email = requireNotNull(email),
-            provider = OAuthProvider.valueOf(requireNotNull(provider)),
-            identifier = requireNotNull(identifier),
-            role = UserRole.valueOf(requireNotNull(role)),
-            profileImageUrl = profileImageUrl.orEmpty(),
-            serviceProfileImageAttachmentId = serviceProfileImageAttachmentId,
-        ).apply {
-            id = requireNotNull(this@toUser.id)
-            createdAt = requireNotNull(createdAtUtc).toInstant()
-            updatedAt = requireNotNull(updatedAtUtc).toInstant()
-        }
+        User.builder()
+            .name(requireNotNull(name))
+            .email(requireNotNull(email))
+            .provider(OAuthProvider.valueOf(requireNotNull(provider)))
+            .identifier(requireNotNull(identifier))
+            .role(UserRole.valueOf(requireNotNull(role)))
+            .profileImageUrl(profileImageUrl.orEmpty())
+            .serviceProfileImageAttachmentId(serviceProfileImageAttachmentId)
+            .build()
+            .apply {
+                id = requireNotNull(this@toUser.id)
+                createdAt = requireNotNull(createdAtUtc).toInstant()
+                updatedAt = requireNotNull(updatedAtUtc).toInstant()
+            }
 
     private fun PostsRecord.toPost(author: User): Post =
         Post(

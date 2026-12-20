@@ -85,5 +85,14 @@ class PostLikeLogRepositoryCustomImpl(
 
     private fun postReference(postId: UUID): Post = Post("", "", userReference(postId)).apply { id = postId }
 
-    private fun userReference(userId: UUID): User = User("", "", OAuthProvider.GOOGLE, "", UserRole.USER, "").apply { id = userId }
+    private fun userReference(userId: UUID): User =
+        User.builder()
+            .name("")
+            .email("")
+            .provider(OAuthProvider.GOOGLE)
+            .identifier("")
+            .role(UserRole.USER)
+            .profileImageUrl("")
+            .build()
+            .apply { id = userId }
 }

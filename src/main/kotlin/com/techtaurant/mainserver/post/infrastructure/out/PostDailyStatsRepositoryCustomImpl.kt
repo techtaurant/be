@@ -113,7 +113,19 @@ class PostDailyStatsRepositoryCustomImpl(
 
     private fun PostDailyStatsRecord.toPostDailyStats(): PostDailyStats =
         PostDailyStats(
-            post = Post("", "", User("", "", OAuthProvider.GOOGLE, "", UserRole.USER, "")).apply { id = requireNotNull(postId) },
+            post =
+                Post(
+                    "",
+                    "",
+                    User.builder()
+                        .name("")
+                        .email("")
+                        .provider(OAuthProvider.GOOGLE)
+                        .identifier("")
+                        .role(UserRole.USER)
+                        .profileImageUrl("")
+                        .build(),
+                ).apply { id = requireNotNull(postId) },
             statDate = requireNotNull(statDate),
             viewCount = requireNotNull(viewCount),
             likeCount = requireNotNull(likeCount),

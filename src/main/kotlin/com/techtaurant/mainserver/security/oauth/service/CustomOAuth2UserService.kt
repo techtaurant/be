@@ -66,14 +66,14 @@ class CustomOAuth2UserService(
         provider: OAuthProvider,
     ): User {
         return userUniqueNameService.saveNewUser(
-            User(
-                name = userInfo.getName(),
-                email = userInfo.getEmail(),
-                provider = provider,
-                identifier = userInfo.getId(),
-                role = UserRole.USER,
-                profileImageUrl = userInfo.getProfileImageUrl(),
-            ),
+            User.builder()
+                .name(userInfo.getName())
+                .email(userInfo.getEmail())
+                .provider(provider)
+                .identifier(userInfo.getId())
+                .role(UserRole.USER)
+                .profileImageUrl(userInfo.getProfileImageUrl())
+                .build(),
         )
     }
 }
