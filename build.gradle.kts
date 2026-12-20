@@ -109,11 +109,11 @@ dependencies {
     implementation("software.amazon.awssdk:s3")
 }
 
-kotlin {
-    sourceSets.named("main") {
-        kotlin.srcDir("src/main/generated")
-    }
+sourceSets.named("main") {
+    java.srcDir("src/main/generated")
+}
 
+kotlin {
     compilerOptions {
         freeCompilerArgs.addAll("-Xjsr305=strict")
     }
@@ -137,7 +137,7 @@ jooq {
             password = jooqCodegenPassword.get()
         }
         generator {
-            name = "org.jooq.codegen.KotlinGenerator"
+            name = "org.jooq.codegen.JavaGenerator"
             database {
                 name = "org.jooq.meta.postgres.PostgresDatabase"
                 inputSchema = "public"

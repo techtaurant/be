@@ -1,6 +1,6 @@
 package com.techtaurant.mainserver.post.infrastructure.out
 
-import com.techtaurant.mainserver.jooq.tables.PostReadLog.Companion.POST_READ_LOG
+import com.techtaurant.mainserver.jooq.tables.PostReadLog.POST_READ_LOG
 import com.techtaurant.mainserver.jooq.tables.records.PostReadLogRecord
 import com.techtaurant.mainserver.post.entity.PostReadLog
 import com.techtaurant.mainserver.security.enums.OAuthProvider

@@ -1,7 +1,7 @@
 package com.techtaurant.mainserver.link.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
-import com.techtaurant.mainserver.jooq.tables.LinkDailyStats.Companion.LINK_DAILY_STATS
+import com.techtaurant.mainserver.jooq.tables.LinkDailyStats.LINK_DAILY_STATS
 import com.techtaurant.mainserver.jooq.tables.records.LinkDailyStatsRecord
 import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.entity.LinkDailyStats

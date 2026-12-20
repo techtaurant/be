@@ -1,7 +1,7 @@
 package com.techtaurant.mainserver.link.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
-import com.techtaurant.mainserver.jooq.tables.UserLinks.Companion.USER_LINKS
+import com.techtaurant.mainserver.jooq.tables.UserLinks.USER_LINKS
 import com.techtaurant.mainserver.jooq.tables.records.UserLinksRecord
 import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.entity.UserLink

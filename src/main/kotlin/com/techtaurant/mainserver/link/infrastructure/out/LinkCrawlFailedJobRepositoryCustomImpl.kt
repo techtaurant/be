@@ -1,8 +1,8 @@
 package com.techtaurant.mainserver.link.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
-import com.techtaurant.mainserver.jooq.tables.LinkCrawlBatches.Companion.LINK_CRAWL_BATCHES
-import com.techtaurant.mainserver.jooq.tables.LinkCrawlFailedJobs.Companion.LINK_CRAWL_FAILED_JOBS
+import com.techtaurant.mainserver.jooq.tables.LinkCrawlBatches.LINK_CRAWL_BATCHES
+import com.techtaurant.mainserver.jooq.tables.LinkCrawlFailedJobs.LINK_CRAWL_FAILED_JOBS
 import com.techtaurant.mainserver.jooq.tables.records.LinkCrawlFailedJobsRecord
 import com.techtaurant.mainserver.link.entity.LinkCrawlBatch
 import com.techtaurant.mainserver.link.entity.LinkCrawlFailedJob

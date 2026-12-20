@@ -4,9 +4,9 @@ import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.comment.dto.CommentCursor
 import com.techtaurant.mainserver.comment.entity.Comment
 import com.techtaurant.mainserver.comment.enums.CommentSortType
-import com.techtaurant.mainserver.jooq.tables.Comments.Companion.COMMENTS
-import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
-import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
+import com.techtaurant.mainserver.jooq.tables.Comments.COMMENTS
+import com.techtaurant.mainserver.jooq.tables.Posts.POSTS
+import com.techtaurant.mainserver.jooq.tables.Users.USERS
 import com.techtaurant.mainserver.jooq.tables.records.PostsRecord
 import com.techtaurant.mainserver.jooq.tables.records.UsersRecord
 import com.techtaurant.mainserver.post.entity.Post

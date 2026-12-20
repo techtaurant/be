@@ -2,9 +2,9 @@ package com.techtaurant.mainserver.notification.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.common.jooq.postgresEnumValue
-import com.techtaurant.mainserver.jooq.tables.NotificationArguments.Companion.NOTIFICATION_ARGUMENTS
-import com.techtaurant.mainserver.jooq.tables.NotificationRecipients.Companion.NOTIFICATION_RECIPIENTS
-import com.techtaurant.mainserver.jooq.tables.Notifications.Companion.NOTIFICATIONS
+import com.techtaurant.mainserver.jooq.tables.NotificationArguments.NOTIFICATION_ARGUMENTS
+import com.techtaurant.mainserver.jooq.tables.NotificationRecipients.NOTIFICATION_RECIPIENTS
+import com.techtaurant.mainserver.jooq.tables.Notifications.NOTIFICATIONS
 import com.techtaurant.mainserver.jooq.tables.records.NotificationsRecord
 import com.techtaurant.mainserver.notification.entity.Notification
 import com.techtaurant.mainserver.notification.enums.NotificationTargetType

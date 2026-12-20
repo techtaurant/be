@@ -1,8 +1,8 @@
 package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
-import com.techtaurant.mainserver.jooq.tables.PostTags.Companion.POST_TAGS
-import com.techtaurant.mainserver.jooq.tables.Tags.Companion.TAGS
+import com.techtaurant.mainserver.jooq.tables.PostTags.POST_TAGS
+import com.techtaurant.mainserver.jooq.tables.Tags.TAGS
 import com.techtaurant.mainserver.jooq.tables.records.TagsRecord
 import com.techtaurant.mainserver.post.entity.Tag
 import org.jooq.Condition

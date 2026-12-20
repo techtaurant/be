@@ -1,11 +1,11 @@
 package com.techtaurant.mainserver.link.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
-import com.techtaurant.mainserver.jooq.tables.LinkDailyStats.Companion.LINK_DAILY_STATS
-import com.techtaurant.mainserver.jooq.tables.LinkTags.Companion.LINK_TAGS
-import com.techtaurant.mainserver.jooq.tables.Links.Companion.LINKS
-import com.techtaurant.mainserver.jooq.tables.Tags.Companion.TAGS
-import com.techtaurant.mainserver.jooq.tables.UserLinks.Companion.USER_LINKS
+import com.techtaurant.mainserver.jooq.tables.LinkDailyStats.LINK_DAILY_STATS
+import com.techtaurant.mainserver.jooq.tables.LinkTags.LINK_TAGS
+import com.techtaurant.mainserver.jooq.tables.Links.LINKS
+import com.techtaurant.mainserver.jooq.tables.Tags.TAGS
+import com.techtaurant.mainserver.jooq.tables.UserLinks.USER_LINKS
 import com.techtaurant.mainserver.jooq.tables.records.LinksRecord
 import com.techtaurant.mainserver.jooq.tables.records.TagsRecord
 import com.techtaurant.mainserver.link.dto.LinkCursor

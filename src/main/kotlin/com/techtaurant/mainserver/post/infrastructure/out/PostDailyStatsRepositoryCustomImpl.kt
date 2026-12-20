@@ -1,7 +1,7 @@
 package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
-import com.techtaurant.mainserver.jooq.tables.PostDailyStats.Companion.POST_DAILY_STATS
+import com.techtaurant.mainserver.jooq.tables.PostDailyStats.POST_DAILY_STATS
 import com.techtaurant.mainserver.jooq.tables.records.PostDailyStatsRecord
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.PostDailyStats

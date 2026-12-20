@@ -3,7 +3,7 @@ package com.techtaurant.mainserver.comment.infrastructure.out
 import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.comment.entity.Comment
 import com.techtaurant.mainserver.comment.entity.CommentLikeLog
-import com.techtaurant.mainserver.jooq.tables.CommentLikeLog.Companion.COMMENT_LIKE_LOG
+import com.techtaurant.mainserver.jooq.tables.CommentLikeLog.COMMENT_LIKE_LOG
 import com.techtaurant.mainserver.jooq.tables.records.CommentLikeLogRecord
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.security.enums.OAuthProvider
