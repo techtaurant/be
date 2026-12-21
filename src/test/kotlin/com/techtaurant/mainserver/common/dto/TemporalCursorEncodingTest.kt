@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.common.dto
 
 import com.techtaurant.mainserver.comment.dto.CommentCursor
+import com.techtaurant.mainserver.comment.dto.copy
 import com.techtaurant.mainserver.comment.enums.CommentSortType
 import com.techtaurant.mainserver.link.dto.LinkCursor
 import com.techtaurant.mainserver.link.enums.LinkSortType
