@@ -47,7 +47,12 @@ public class NotificationReadService {
         NotificationCursor notificationCursor = cursor == null ? null : NotificationCursor.decode(cursor);
 
         if (cursor != null && notificationCursor == null) {
-            return new CursorPageResponse<>(Collections.emptyList(), null, false, 0);
+            return CursorPageResponse.<NotificationListItemResponse>builder()
+                    .content(Collections.emptyList())
+                    .nextCursor(null)
+                    .hasNext(false)
+                    .size(0)
+                    .build();
         }
 
         List<NotificationRecipient> recipients;
@@ -69,7 +74,12 @@ public class NotificationReadService {
             nextCursor = null;
         }
 
-        return new CursorPageResponse<>(buildNotificationListItems(content), nextCursor, hasNext, content.size());
+        return CursorPageResponse.<NotificationListItemResponse>builder()
+                .content(buildNotificationListItems(content))
+                .nextCursor(nextCursor)
+                .hasNext(hasNext)
+                .size(content.size())
+                .build();
     }
 
     @Transactional(readOnly = true)

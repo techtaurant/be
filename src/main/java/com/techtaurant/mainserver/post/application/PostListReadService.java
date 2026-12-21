@@ -108,8 +108,8 @@ public class PostListReadService {
         Map<UUID, String> authorProfileImageUrlByUserId =
                 userProfileImageResolver.resolve(new ArrayList<>(distinctAuthorById.values()));
 
-        return new CursorPageResponse<>(
-                content.stream()
+        return CursorPageResponse.<PostListItemResponse>builder()
+                .content(content.stream()
                         .map(post -> {
                             UUID postId = Objects.requireNonNull(post.getId());
                             PostMetadataResponse metadata = metadataByPostId.get(postId);
@@ -126,10 +126,11 @@ public class PostListReadService {
                                             ? post.getAuthor().getFallbackProfileImageUrl()
                                             : resolvedAuthorProfileImageUrl);
                         })
-                        .toList(),
-                postPage.getNextCursor(),
-                postPage.getHasNext(),
-                postPage.getSize());
+                        .toList())
+                .nextCursor(postPage.getNextCursor())
+                .hasNext(postPage.getHasNext())
+                .size(postPage.getSize())
+                .build();
     }
 
     public CursorPageResponse<PostListItemResponse> getPosts(
@@ -187,7 +188,12 @@ public class PostListReadService {
             nextCursor = null;
         }
 
-        return new CursorPageResponse<>(content, nextCursor, hasNext, content.size());
+        return CursorPageResponse.<Post>builder()
+                .content(content)
+                .nextCursor(nextCursor)
+                .hasNext(hasNext)
+                .size(content.size())
+                .build();
     }
 
     private PostCursor createPostCursor(PostWithSortValue sortedPost, PostSortType sortType) {
@@ -195,7 +201,12 @@ public class PostListReadService {
     }
 
     private CursorPageResponse<Post> emptyPostPage() {
-        return new CursorPageResponse<>(Collections.emptyList(), null, false, 0);
+        return CursorPageResponse.<Post>builder()
+                .content(Collections.emptyList())
+                .nextCursor(null)
+                .hasNext(false)
+                .size(0)
+                .build();
     }
 
     private List<UUID> normalizeTagIds(List<UUID> tagIds) {
@@ -243,7 +254,12 @@ public class PostListReadService {
             nextCursor = null;
         }
 
-        return new CursorPageResponse<>(content, nextCursor, hasNext, content.size());
+        return CursorPageResponse.<DraftListItemResponse>builder()
+                .content(content)
+                .nextCursor(nextCursor)
+                .hasNext(hasNext)
+                .size(content.size())
+                .build();
     }
 
     @Value

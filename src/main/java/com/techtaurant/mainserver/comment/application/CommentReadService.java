@@ -50,11 +50,12 @@ public class CommentReadService {
                 (commentCursor, pageSize) -> commentRepository.findParentCommentsIncludingDeletedWithConditions(
                         postId, commentCursor, pageSize, sortType));
 
-        return new CursorPageResponse<>(
-                mapCommentsWithLikeStatus(commentPage.getContent(), userId),
-                commentPage.getNextCursor(),
-                commentPage.getHasNext(),
-                commentPage.getSize());
+        return CursorPageResponse.<CommentListResponse>builder()
+                .content(mapCommentsWithLikeStatus(commentPage.getContent(), userId))
+                .nextCursor(commentPage.getNextCursor())
+                .hasNext(commentPage.getHasNext())
+                .size(commentPage.getSize())
+                .build();
     }
 
     /**
@@ -75,11 +76,12 @@ public class CommentReadService {
                 (commentCursor, pageSize) -> commentRepository.findRepliesIncludingDeletedWithConditions(
                         parentId, commentCursor, pageSize, sortType));
 
-        return new CursorPageResponse<>(
-                mapCommentsWithLikeStatus(commentPage.getContent(), userId),
-                commentPage.getNextCursor(),
-                commentPage.getHasNext(),
-                commentPage.getSize());
+        return CursorPageResponse.<CommentListResponse>builder()
+                .content(mapCommentsWithLikeStatus(commentPage.getContent(), userId))
+                .nextCursor(commentPage.getNextCursor())
+                .hasNext(commentPage.getHasNext())
+                .size(commentPage.getSize())
+                .build();
     }
 
     private CursorPageResponse<Comment> getCommentPage(
@@ -90,7 +92,12 @@ public class CommentReadService {
         CommentCursor commentCursor = cursor == null ? null : CommentCursor.decode(cursor);
 
         if (cursor != null && commentCursor == null) {
-            return new CursorPageResponse<>(Collections.emptyList(), null, false, 0);
+            return CursorPageResponse.<Comment>builder()
+                    .content(Collections.emptyList())
+                    .nextCursor(null)
+                    .hasNext(false)
+                    .size(0)
+                    .build();
         }
 
         List<Comment> comments = findComments.apply(commentCursor, size + 1);
@@ -106,7 +113,12 @@ public class CommentReadService {
             nextCursor = null;
         }
 
-        return new CursorPageResponse<>(content, nextCursor, hasNext, content.size());
+        return CursorPageResponse.<Comment>builder()
+                .content(content)
+                .nextCursor(nextCursor)
+                .hasNext(hasNext)
+                .size(content.size())
+                .build();
     }
 
     /**

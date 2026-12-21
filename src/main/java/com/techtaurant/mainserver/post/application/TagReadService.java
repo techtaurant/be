@@ -49,7 +49,12 @@ public class TagReadService {
             nextCursor = null;
         }
 
-        return new CursorPageResponse<>(searchedTagResponses, nextCursor, hasNext, searchedTagResponses.size());
+        return CursorPageResponse.<TagResponse>builder()
+                .content(searchedTagResponses)
+                .nextCursor(nextCursor)
+                .hasNext(hasNext)
+                .size(searchedTagResponses.size())
+                .build();
     }
 
     @Value

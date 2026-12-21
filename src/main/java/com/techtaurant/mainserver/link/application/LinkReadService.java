@@ -59,7 +59,12 @@ public class LinkReadService {
                 .map(link -> LinkContentListItemResponse.from(
                         link, sourceCompanyUserIdByLinkId.get(link.getId()), statsByLinkId.get(link.getId())))
                 .toList();
-        return new CursorPageResponse<>(content, linkPage.getNextCursor(), linkPage.getHasNext(), linkPage.getSize());
+        return CursorPageResponse.<LinkContentListItemResponse>builder()
+                .content(content)
+                .nextCursor(linkPage.getNextCursor())
+                .hasNext(linkPage.getHasNext())
+                .size(linkPage.getSize())
+                .build();
     }
 
     public CursorPageResponse<LinkContentListItemResponse> getPublicCompanyLinkContents(
@@ -124,7 +129,12 @@ public class LinkReadService {
             nextCursor = null;
         }
 
-        return new CursorPageResponse<>(contentLinks, nextCursor, hasNext, contentLinks.size());
+        return CursorPageResponse.<Link>builder()
+                .content(contentLinks)
+                .nextCursor(nextCursor)
+                .hasNext(hasNext)
+                .size(contentLinks.size())
+                .build();
     }
 
     private boolean isValidCursor(LinkCursor linkCursor, LinkSortType sortType) {
