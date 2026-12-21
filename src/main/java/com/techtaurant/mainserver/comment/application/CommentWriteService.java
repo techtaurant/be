@@ -95,8 +95,7 @@ public class CommentWriteService {
                     actorUserId,
                     postAuthorId,
                     Objects.requireNonNull(post.getId()),
-                    Objects.requireNonNull(savedComment.getId()),
-                    null);
+                    Objects.requireNonNull(savedComment.getId()));
         }
 
         for (UUID recipientUserId : replyRecipientIds) {
@@ -104,8 +103,7 @@ public class CommentWriteService {
                     actorUserId,
                     recipientUserId,
                     Objects.requireNonNull(post.getId()),
-                    Objects.requireNonNull(savedComment.getId()),
-                    null);
+                    Objects.requireNonNull(savedComment.getId()));
         }
     }
 

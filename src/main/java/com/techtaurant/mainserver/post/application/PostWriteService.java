@@ -274,7 +274,7 @@ public class PostWriteService {
         }
 
         notificationWriteService.createFollowerPostNotification(
-                authorId, followerIds, Objects.requireNonNull(post.getId()), null);
+                authorId, followerIds, Objects.requireNonNull(post.getId()));
     }
 
     private List<UUID> filterAttachmentIdsIncludedInContent(

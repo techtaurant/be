@@ -51,7 +51,7 @@ public class UserFollowService {
         }
 
         if (shouldNotify) {
-            notificationWriteService.createFollowNotification(followerId, targetUserId, null);
+            notificationWriteService.createFollowNotification(followerId, targetUserId);
         }
 
         return UserFollowResponse.from(userFollow);

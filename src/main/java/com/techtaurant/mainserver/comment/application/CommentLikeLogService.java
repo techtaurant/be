@@ -137,7 +137,6 @@ public class CommentLikeLogService {
                 actorUserId,
                 authorId,
                 Objects.requireNonNull(comment.getPost().getId()),
-                Objects.requireNonNull(comment.getId()),
-                null);
+                Objects.requireNonNull(comment.getId()));
     }
 }

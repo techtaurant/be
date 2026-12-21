@@ -141,7 +141,7 @@ public class PostLikeLogService {
             return;
         }
         notificationWriteService.createPostLikeNotification(
-                actorUserId, authorId, Objects.requireNonNull(post.getId()), null);
+                actorUserId, authorId, Objects.requireNonNull(post.getId()));
     }
 
     private LocalDate toStatDate(PostLikeLog log) {
