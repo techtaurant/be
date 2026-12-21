@@ -1,9 +1,7 @@
 import org.jooq.meta.jaxb.ForcedType
 
 plugins {
-    kotlin("jvm") version "1.9.25"
-    kotlin("plugin.spring") version "1.9.25"
-    kotlin("plugin.lombok") version "1.9.25"
+    java
     id("org.springframework.boot") version "3.5.7"
     id("io.spring.dependency-management") version "1.1.7"
     id("org.jooq.jooq-codegen-gradle") version "3.19.27"
@@ -31,14 +29,11 @@ dependencies {
     implementation(enforcedPlatform("io.opentelemetry.instrumentation:opentelemetry-instrumentation-bom:2.26.1"))
     implementation("org.springframework.data:spring-data-commons")
     implementation("org.springframework.boot:spring-boot-starter-jooq")
-    implementation("org.jooq:jooq-kotlin")
     implementation("org.springframework.boot:spring-boot-starter-oauth2-client")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-web")
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("com.google.guava:guava:33.6.0-jre")
-    implementation("org.jetbrains.kotlin:kotlin-reflect")
 
     // Lombok
     compileOnly("org.projectlombok:lombok")
@@ -53,9 +48,7 @@ dependencies {
     implementation("me.paulschwarz:spring-dotenv:4.0.0")
 
     // Testing
-    testImplementation("io.mockk:mockk:1.13.10")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testImplementation("org.springframework.security:spring-security-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
@@ -111,17 +104,6 @@ dependencies {
 
 sourceSets.named("main") {
     java.srcDir("src/main/generated")
-}
-
-kotlin {
-    compilerOptions {
-        freeCompilerArgs.addAll("-Xjsr305=strict")
-    }
-}
-
-// main에 Kotlin과 Java가 섞여 있는 동안 Kotlin 코드가 Java 클래스의 Lombok 생성 멤버를 볼 수 있게 한다.
-kotlinLombok {
-    lombokConfigurationFile(file("lombok.config"))
 }
 
 val jooqCodegenUrl = providers.gradleProperty("jooqCodegenUrl").orElse("jdbc:postgresql://localhost:5432/techtaurant")
@@ -204,7 +186,6 @@ tasks.named<JacocoReport>("jacocoTestReport") {
                         "**/dto/**",
                         "**/jooq/**",
                         "**/Application.class",
-                        "**/ApplicationKt.class",
                     )
                 }
             },
@@ -249,13 +230,6 @@ tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
 
 // Spotless Configuration
 spotless {
-    kotlin {
-        target("src/**/*.kt")
-        targetExclude("src/main/generated/**/*.kt")
-        ktlint("1.2.1")
-        trimTrailingWhitespace()
-        endWithNewline()
-    }
     java {
         target("src/**/*.java")
         targetExclude("src/main/generated/**/*.java")
