@@ -14,6 +14,8 @@ import com.techtaurant.mainserver.link.infrastructure.out.LinkCrawlFailedJobRepo
 import com.techtaurant.mainserver.link.infrastructure.out.LinkCrawlRunRepository
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
+import com.techtaurant.mainserver.link.infrastructure.out.findRetryableAutomaticJobs
+import com.techtaurant.mainserver.link.infrastructure.out.recordFailure
 import com.techtaurant.mainserver.post.application.TagWriteService
 import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.user.entity.User

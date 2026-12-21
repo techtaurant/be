@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.lock.DistributedLock
 import com.techtaurant.mainserver.notification.application.NotificationWriteService
+import com.techtaurant.mainserver.notification.application.createFollowerPostNotification
 import com.techtaurant.mainserver.post.dto.CreatePostRequest
 import com.techtaurant.mainserver.post.dto.UpdatePostRequest
 import com.techtaurant.mainserver.post.entity.Category
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.Optional
 import java.util.UUID
+import java.util.function.Supplier
 
 /**
  * 게시물 쓰기 경로의 입력 검증과 카테고리 경로 해석 분기를 검증한다.
@@ -95,8 +97,8 @@ class PostWriteServiceValidationTest {
             }
         }
         every { postRepository.updateThumbnailImage(any(), any()) } returns Instant.now()
-        every { distributedLock.withLockAndTransaction<Category>(any(), any(), any()) } answers {
-            thirdArg<() -> Category>().invoke()
+        every { distributedLock.withLockAndTransaction<Category>(any(), any()) } answers {
+            secondArg<Supplier<Category>>().get()
         }
     }
 

@@ -1,0 +1,30 @@
+package com.techtaurant.mainserver.security.infrastructure.in;
+
+import com.techtaurant.mainserver.common.dto.ApiResponse;
+import com.techtaurant.mainserver.common.status.DefaultStatus;
+import com.techtaurant.mainserver.common.swagger.ApiErrorCodeResponse;
+import com.techtaurant.mainserver.common.swagger.ApiErrorCodeResponses;
+import com.techtaurant.mainserver.security.dto.DevTestLoginRequest;
+import com.techtaurant.mainserver.security.dto.DevTestLoginResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+@Tag(name = "개발 인증", description = "개발 환경 전용 인증 API")
+public interface DevTestAuthControllerDocs {
+    @Operation(
+            summary = "개발용 테스트 로그인",
+            description =
+                    "테스트 사용자로 로그인하여 JWT 토큰을 쿠키로 발급받습니다. 사용자가 없으면 자동 생성되며, 요청 role 값으로 USER 또는 ADMIN 권한을 설정할 수 있습니다.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "로그인 성공, 쿠키 및 응답 body에 accessToken/refreshToken 설정")
+    @ApiErrorCodeResponses({
+        @ApiErrorCodeResponse(
+                statusType = DefaultStatus.class,
+                values = {"BAD_REQUEST", "SERVER_ERROR", "UNKNOWN_EXCEPTION"}),
+    })
+    ApiResponse<DevTestLoginResponse> login(
+            DevTestLoginRequest request, HttpServletRequest httpRequest, HttpServletResponse response);
+}

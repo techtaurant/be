@@ -1,11 +1,14 @@
 package com.techtaurant.mainserver.common.dto
 
 import com.techtaurant.mainserver.comment.dto.CommentCursor
+import com.techtaurant.mainserver.comment.dto.copy
 import com.techtaurant.mainserver.comment.enums.CommentSortType
 import com.techtaurant.mainserver.link.dto.LinkCursor
 import com.techtaurant.mainserver.link.enums.LinkSortType
 import com.techtaurant.mainserver.notification.dto.NotificationCursor
+import com.techtaurant.mainserver.notification.dto.copy
 import com.techtaurant.mainserver.post.dto.PostCursor
+import com.techtaurant.mainserver.post.dto.copy
 import com.techtaurant.mainserver.post.entity.PostSortType
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName

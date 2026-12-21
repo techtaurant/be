@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.attachment.application
 
 import com.techtaurant.mainserver.attachment.dto.AttachmentPreviewUrlsRequest
 import com.techtaurant.mainserver.attachment.dto.PresignedUrlRequest
+import com.techtaurant.mainserver.attachment.dto.copy
 import com.techtaurant.mainserver.attachment.entity.Attachment
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.attachment.enums.AttachmentStatus

@@ -5,7 +5,7 @@ import org.springframework.context.annotation.ClassPathScanningCandidateComponen
 import org.springframework.core.type.filter.AssignableTypeFilter
 
 private const val BASE_PACKAGE = "com.techtaurant.mainserver"
-private const val MAIN_CLASSES_PATH = "/classes/kotlin/main/"
+private val MAIN_CLASSES_PATHS = listOf("/classes/kotlin/main/", "/classes/java/main/")
 
 /**
  * 운영 코드에 선언된 StatusIfs 구현 enum을 모두 찾는다.
@@ -31,5 +31,5 @@ internal fun scanStatusEnums(): List<Class<out StatusIfs>> {
 
 private fun isProductionClass(candidate: Class<*>): Boolean {
     val classLocation = candidate.protectionDomain?.codeSource?.location?.path ?: return false
-    return classLocation.contains(MAIN_CLASSES_PATH)
+    return MAIN_CLASSES_PATHS.any { classLocation.contains(it) }
 }
