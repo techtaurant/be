@@ -3,5 +3,5 @@
 # 한 줄에 "<저장소 루트 기준 파일 경로> <사유>" 형식으로 적는다.
 # 여기에 적힌 파일만 동결 규칙에서 빠진다. 와일드카드와 디렉터리는 쓸 수 없고, 사유가 없는 줄은 검사를 실패시킨다.
 # 검사는 PR head의 이 파일을 읽으므로, 예외를 추가하면 그 줄이 PR diff에 드러난다.
-src/test/kotlin/com/techtaurant/mainserver/post/application/PostWriteServiceValidationTest.kt DistributedLock의 action 파라미터가 Kotlin 함수 타입에서 java.util.function.Supplier로 바뀌어, mock 응답에서 인자를 꺼내 실행하는 두 줄(thirdArg<() -> Category>().invoke())을 Supplier 기준으로 고쳤다. 검증 내용은 같다.
+src/test/kotlin/com/techtaurant/mainserver/post/application/PostWriteServiceValidationTest.kt DistributedLock이 Java 인터페이스가 되면서 ttlMillis 기본 인자는 인자 2개짜리 default 메서드로, action은 java.util.function.Supplier로 바뀌었다. PostWriteService가 이제 2개짜리 메서드를 직접 부르고 MockK mock은 default 메서드도 가로채므로, 스텁 대상을 withLockAndTransaction(any(), any(), any())에서 withLockAndTransaction(any(), any())로, 응답을 thirdArg<() -> Category>().invoke()에서 secondArg<Supplier<Category>>().get()으로 고치고 Supplier import 한 줄을 더했다. 원래도 ttlMillis는 any()로 받아 검증하지 않았으므로 검증 내용은 같다.
 src/test/kotlin/com/techtaurant/mainserver/common/status/StatusEnumScanner.kt 운영 클래스 판별 기준이 Kotlin 컴파일 출력 경로(/classes/kotlin/main/)로 하드코딩되어 있어, Java로 옮긴 상태 enum(/classes/java/main/)이 스캔에서 빠진다. 두 경로를 모두 운영 클래스로 보도록 상수와 비교 한 줄을 고쳤다. 스캔 대상과 검증 내용은 같다.
