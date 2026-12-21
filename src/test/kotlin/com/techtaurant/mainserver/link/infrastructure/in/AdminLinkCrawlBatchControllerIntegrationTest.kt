@@ -10,6 +10,7 @@ import com.techtaurant.mainserver.link.infrastructure.out.LinkCrawlFailedJobRepo
 import com.techtaurant.mainserver.link.infrastructure.out.LinkCrawlRunRepository
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
+import com.techtaurant.mainserver.link.infrastructure.out.findAllByBatchIdFilteredByResolution
 import com.techtaurant.mainserver.post.infrastructure.out.TagRepository
 import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.security.jwt.JwtConstants
