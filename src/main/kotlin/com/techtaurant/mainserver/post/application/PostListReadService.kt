@@ -3,14 +3,10 @@ package com.techtaurant.mainserver.post.application
 import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.organization.application.getOrganization
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
-import com.techtaurant.mainserver.post.dto.CategoryResponse
 import com.techtaurant.mainserver.post.dto.DraftListItemResponse
 import com.techtaurant.mainserver.post.dto.PostCursor
+import com.techtaurant.mainserver.post.dto.PostListData
 import com.techtaurant.mainserver.post.dto.PostListItemResponse
-import com.techtaurant.mainserver.post.dto.PostListTagResponse
-import com.techtaurant.mainserver.post.dto.PostMetadataResponse
-import com.techtaurant.mainserver.post.dto.PostOrganizationResponse
-import com.techtaurant.mainserver.post.dto.PostViewerStateResponse
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.PostPeriod
 import com.techtaurant.mainserver.post.entity.PostSortType
@@ -41,8 +37,6 @@ class PostListReadService(
     private val log = LoggerFactory.getLogger(javaClass)
 
     companion object {
-        private const val POST_LIST_CONTENT_MAX_LENGTH = 2000
-
         // 목록 조회가 정리까지 떠안으므로, 밀린 물량이 많은 사용자의 응답이 그만큼 느려지지 않도록 상한을 둔다.
         // 이 상한을 넘긴 나머지는 정리 배치가 회수한다.
         private const val MAX_EXPIRED_DRAFT_DELETE_COUNT_PER_REQUEST = 100
@@ -89,7 +83,7 @@ class PostListReadService(
                 keyword = keyword,
             )
 
-        return toPostListPage(postPage, currentUserId)
+        return PostListItemResponse.fromPage(postPage, loadPostListData(postPage.content, currentUserId))
     }
 
     /**
@@ -125,48 +119,24 @@ class PostListReadService(
                 keyword = null,
             )
 
-        return toPostListPage(postPage, currentUserId)
+        return PostListItemResponse.fromPage(postPage, loadPostListData(postPage.content, currentUserId))
     }
 
-    private fun toPostListPage(
-        postPage: CursorPageResponse<Post>,
+    private fun loadPostListData(
+        content: List<Post>,
         currentUserId: UUID?,
-    ): CursorPageResponse<PostListItemResponse> {
-        val content = postPage.content
-
-        val metadataByPostId =
-            postMetadataReadService
-                .getPostMetadataForPosts(content)
-                .associateBy { it.postId }
-        val viewerStateByPostId =
-            currentUserId
-                ?.let { postViewerStateReadService.getPostViewerStatesForPosts(it, content) }
-                ?.associateBy { it.postId }
-                .orEmpty()
-        val permissionByPostId = postPermissionPolicy.getPostPermissions(content, currentUserId)
-        val authorProfileImageUrlByUserId =
-            userProfileImageResolver.resolve(content.map { it.author }.distinctBy { it.id })
-        val organizationByOrganizationId = postOrganizationResolver.resolve(content)
-
-        return CursorPageResponse(
-            content =
-                content.map { post ->
-                    val postId = post.id!!
-                    convertToResponse(
-                        post = post,
-                        metadata = metadataByPostId.getValue(postId),
-                        viewerState = viewerStateByPostId[postId],
-                        permission = permissionByPostId.getValue(postId),
-                        authorProfileImageUrl =
-                            authorProfileImageUrlByUserId[post.author.id] ?: post.author.getFallbackProfileImageUrl(),
-                        organization = post.organizationId?.let { organizationByOrganizationId[it] },
-                    )
-                },
-            nextCursor = postPage.nextCursor,
-            hasNext = postPage.hasNext,
-            size = postPage.size,
+    ): PostListData =
+        PostListData(
+            metadataByPostId = postMetadataReadService.getPostMetadataForPosts(content).associateBy { it.postId },
+            viewerStateByPostId =
+                currentUserId
+                    ?.let { postViewerStateReadService.getPostViewerStatesForPosts(it, content) }
+                    ?.associateBy { it.postId }
+                    .orEmpty(),
+            permissionByPostId = postPermissionPolicy.getPostPermissions(content, currentUserId),
+            authorProfileImageUrlByUserId = userProfileImageResolver.resolve(content.map { it.author }.distinctBy { it.id }),
+            organizationByOrganizationId = postOrganizationResolver.resolve(content),
         )
-    }
 
     private fun getPostPage(
         cursor: String?,
@@ -316,43 +286,5 @@ class PostListReadService(
         id: UUID,
     ): String {
         return "${updatedAt}_$id"
-    }
-
-    /**
-     * Post 엔티티를 PostListItemResponse DTO로 변환합니다.
-     * 썸네일 URL과 읽음 여부를 계산하여 포함합니다.
-     *
-     * @param post 게시물 엔티티
-     * @return 응답 DTO
-     */
-    private fun convertToResponse(
-        post: Post,
-        metadata: PostMetadataResponse,
-        viewerState: PostViewerStateResponse?,
-        permission: PostPermission,
-        authorProfileImageUrl: String,
-        organization: PostOrganizationResponse?,
-    ): PostListItemResponse {
-        return PostListItemResponse(
-            id = post.id!!,
-            title = post.title,
-            content = post.content.take(POST_LIST_CONTENT_MAX_LENGTH),
-            authorId = post.author.id!!,
-            authorName = post.author.name,
-            authorProfileImageUrl = authorProfileImageUrl,
-            organization = organization,
-            thumbnailUrl = metadata.thumbnailUrl,
-            category = post.category?.let(CategoryResponse::from),
-            isRead = viewerState?.isRead ?: false,
-            tags = post.tags.map { PostListTagResponse.from(it) },
-            viewCount = metadata.viewCount,
-            likeCount = metadata.likeCount,
-            commentCount = metadata.commentCount,
-            status = metadata.status,
-            canEdit = permission.canEdit,
-            canDelete = permission.canDelete,
-            createdAt = post.createdAt,
-            updatedAt = post.updatedAt,
-        )
     }
 }
