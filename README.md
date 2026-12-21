@@ -132,7 +132,7 @@ axios.get('/api/data', {
 | 400 | 2009 | 본문은 필수입니다 |
 | 400 | 2010 | 태그는 최대 10개까지 설정할 수 있습니다 |
 
-**위치**: `post/enums/PostStatus.kt`, `post/enums/TagStatus.kt`
+**위치**: `post/enums/PostStatus.java`, `post/enums/TagStatus.java`
 
 ### OAuthStatus
 
@@ -143,7 +143,7 @@ axios.get('/api/data', {
 | 401 | 4003 | OAuth 인증에 실패했습니다 |
 | 500 | 4004 | 사용자 정보를 불러오는데 실패했습니다 |
 
-**위치**: `security/oauth/status/OAuthStatus.kt`
+**위치**: `security/oauth/status/OAuthStatus.java`
 
 ---
 
@@ -196,10 +196,12 @@ CI에서 spotless 위반 시 PR merge가 차단됩니다.
 
 다음 조건을 모두 만족해야 PR 머지가 가능합니다:
 
-- ✅ **테스트 통과**: `test` 워크플로우 성공
-- ✅ **코드 스타일**: Spotless Check 통과
-- ✅ **최소 커버리지**: 전체 50% 이상, 변경 파일 50% 이상
+- ✅ **테스트 통과**: `Test Visibility` 워크플로우의 `test` job 성공 (required check `test`)
+- ✅ **Kotlin 소스 없음**: `src` 아래에 `.kt` 파일이 없어야 함 (`test` job의 Kotlin Source Check)
+- ✅ **코드 스타일**: Spotless Check 통과 (`test` job 안에서 실행)
 - ✅ **브랜치 최신화**: `main`과 동기화 필요
+
+커버리지는 머지 조건이 아닙니다. CI는 커버리지를 PR 코멘트로 보여 주기만 하고(코멘트의 기준 50%는 표시용), Gradle의 커버리지 검증(`jacocoTestCoverageVerification`)은 건너뜁니다. 로컬에서 `./gradlew test`를 실행하면 이 검증(METHOD 70%, BRANCH 60%, LINE 70%)이 함께 돌아갑니다.
 
 ### 동작 방식
 
@@ -208,7 +210,8 @@ CI에서 spotless 위반 시 PR merge가 차단됩니다.
 | 테스트 진행 중 | ❌ 불가 (완료 대기) |
 | 테스트 실패 | ❌ 불가 (수정 필요) |
 | Spotless 위반 | ❌ 불가 (`spotlessApply` 실행) |
-| 커버리지 미달 | ❌ 불가 (테스트 추가) |
+| `src` 아래 `.kt` 파일 | ❌ 불가 (Java로 작성) |
+| 커버리지 미달 | ✅ 가능 (PR 코멘트에만 표시) |
 | 모든 체크 통과 | ✅ 가능 |
 
 ### 설정 방법

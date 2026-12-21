@@ -19,6 +19,18 @@ jobs:
             - name: Checkout Code
               uses: actions/checkout@v4
 
+            - name: Kotlin Source Check
+              run: |
+                  # Kotlin 플러그인을 걷어냈으므로 src 아래의 .kt 파일은 컴파일되지 않고 조용히 빠진다.
+                  # 그런 파일이 다시 들어오면 테스트를 돌리기 전에 여기서 막는다.
+                  kotlin_sources=$(find src -type f -name '*.kt')
+                  if [ -n "$kotlin_sources" ]; then
+                      echo "❌ src 아래에 Kotlin 소스(.kt)가 있습니다. Java로 작성해 주세요."
+                      echo "$kotlin_sources"
+                      exit 1
+                  fi
+                  echo "✅ src 아래에 Kotlin 소스가 없습니다."
+
             - name: Set Up JDK 17
               uses: actions/setup-java@v4
               with:

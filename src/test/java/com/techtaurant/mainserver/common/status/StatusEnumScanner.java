@@ -12,7 +12,7 @@ import org.springframework.core.type.filter.AssignableTypeFilter;
 
 final class StatusEnumScanner {
     private static final String BASE_PACKAGE = "com.techtaurant.mainserver";
-    private static final List<String> MAIN_CLASSES_PATHS = List.of("/classes/kotlin/main/", "/classes/java/main/");
+    private static final String MAIN_CLASSES_PATH = "/classes/java/main/";
 
     private StatusEnumScanner() {}
 
@@ -65,6 +65,6 @@ final class StatusEnumScanner {
         if (classLocation == null) {
             return false;
         }
-        return MAIN_CLASSES_PATHS.stream().anyMatch(classLocation::contains);
+        return classLocation.contains(MAIN_CLASSES_PATH);
     }
 }
