@@ -106,7 +106,7 @@ class PostListReadService(
     ): CursorPageResponse<PostListItemResponse> {
         organizationRepository.getOrganization(organizationId)
 
-        val visibilityScope = PostVisibilityScope.OrganizationVisible(organizationId = organizationId, currentUserId = currentUserId)
+        val visibilityScope = OrganizationVisible(organizationId = organizationId, currentUserId = currentUserId)
         val postPage =
             getPostPage(
                 cursor = cursor,
