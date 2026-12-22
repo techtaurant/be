@@ -42,18 +42,6 @@ internal sealed class PostVisibilityScope {
         override val appliesCategoryFilter: Boolean = true
     }
 
-    // 조직 글 목록은 전체 목록처럼 공개 글과 보는 사람 본인의 비공개 글을 보여 주되, 그 조직 글로 좁히고 조직 카테고리 필터를 적용한다.
-    data class OrganizationVisible(
-        override val organizationId: UUID,
-        private val currentUserId: UUID?,
-    ) : PostVisibilityScope() {
-        override val authorId: UUID? = null
-        override val statuses: List<PostStatusEnum>? = null
-        override val visibleToUserId: UUID? = currentUserId
-        override val viewerId: UUID? = currentUserId
-        override val appliesCategoryFilter: Boolean = true
-    }
-
     companion object {
         fun from(
             currentUserId: UUID?,
