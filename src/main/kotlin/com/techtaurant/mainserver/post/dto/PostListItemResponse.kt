@@ -1,7 +1,7 @@
 package com.techtaurant.mainserver.post.dto
 
 import com.techtaurant.mainserver.common.dto.CursorPageResponse
-import com.techtaurant.mainserver.post.application.PostPermission
+import com.techtaurant.mainserver.organization.application.ContentPermission
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import io.swagger.v3.oas.annotations.media.Schema
@@ -106,7 +106,7 @@ data class PostListItemResponse(
 internal class PostListData(
     val metadataByPostId: Map<UUID, PostMetadataResponse>,
     val viewerStateByPostId: Map<UUID, PostViewerStateResponse>,
-    val permissionByPostId: Map<UUID, PostPermission>,
+    val permissionByPostId: Map<UUID, ContentPermission>,
     val authorProfileImageUrlByUserId: Map<UUID, String>,
     val organizationByOrganizationId: Map<UUID, PostOrganizationResponse>,
 )

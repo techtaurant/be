@@ -37,7 +37,7 @@ interface SeriesControllerDocs {
         summary = "시리즈 수정",
         description =
             "시리즈 이름·소개를 수정합니다. 보내지 않은 항목은 바꾸지 않습니다. " +
-                "개인 시리즈는 주인만, 조직 시리즈는 그 조직 멤버인 만든 사람 또는 조직 관리자가 수정합니다",
+                "만든 사람만 수정할 수 있습니다. 조직 시리즈는 만든 사람이 현재 조직 멤버여야 합니다",
     )
     @SwaggerApiResponse(responseCode = "200", description = "수정 성공")
     @ApiErrorResponses(

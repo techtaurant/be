@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.post.application
 
-import com.techtaurant.mainserver.organization.enums.OrganizationRole
+import com.techtaurant.mainserver.organization.application.ContentPermission
+import com.techtaurant.mainserver.organization.application.ContentPermissionPolicy
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.post.entity.Post
 import org.springframework.stereotype.Component
@@ -18,25 +19,25 @@ class PostPermissionPolicy(
     fun getPostPermission(
         post: Post,
         viewerId: UUID?,
-    ): PostPermission {
+    ): ContentPermission {
         if (viewerId == null) {
-            return PostPermission.NONE
+            return ContentPermission.NONE
         }
 
         val viewerRole =
             post.organizationId?.let { organizationId ->
                 organizationMemberRepository.findByOrganizationIdAndUserId(organizationId, viewerId)?.role
             }
-        return decidePostPermission(post, viewerId, viewerRole)
+        return ContentPermissionPolicy.decide(post.author.id, post.organizationId, viewerId, viewerRole)
     }
 
     // 목록은 글마다 멤버십을 조회하지 않도록 보는 사람의 조직 역할을 한 번에 읽는다.
     fun getPostPermissions(
         posts: List<Post>,
         viewerId: UUID?,
-    ): Map<UUID, PostPermission> {
+    ): Map<UUID, ContentPermission> {
         if (viewerId == null) {
-            return posts.associate { post -> post.id!! to PostPermission.NONE }
+            return posts.associate { post -> post.id!! to ContentPermission.NONE }
         }
 
         val organizationIds = posts.mapNotNull { it.organizationId }.distinct()
@@ -51,33 +52,7 @@ class PostPermissionPolicy(
 
         return posts.associate { post ->
             val viewerRole = post.organizationId?.let(viewerRoleByOrganizationId::get)
-            post.id!! to decidePostPermission(post, viewerId, viewerRole)
+            post.id!! to ContentPermissionPolicy.decide(post.author.id, post.organizationId, viewerId, viewerRole)
         }
-    }
-
-    private fun decidePostPermission(
-        post: Post,
-        viewerId: UUID,
-        viewerRole: OrganizationRole?,
-    ): PostPermission {
-        val isAuthor = post.author.id == viewerId
-        if (post.organizationId == null) {
-            return PostPermission(canEdit = isAuthor, canDelete = isAuthor)
-        }
-
-        val isMemberAuthor = isAuthor && viewerRole != null
-        return PostPermission(
-            canEdit = isMemberAuthor,
-            canDelete = isMemberAuthor || viewerRole == OrganizationRole.ADMIN,
-        )
-    }
-}
-
-data class PostPermission(
-    val canEdit: Boolean,
-    val canDelete: Boolean,
-) {
-    companion object {
-        val NONE = PostPermission(canEdit = false, canDelete = false)
     }
 }

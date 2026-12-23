@@ -72,8 +72,7 @@ class SeriesControllerIntegrationTest : IntegrationTest() {
 
         // Then
         val series = requireNotNull(seriesRepository.findById(seriesId))
-        assertThat(series.ownerUser?.id).isEqualTo(owner.id)
-        assertThat(series.ownerOrganization).isNull()
+        assertThat(series.organizationId).isNull()
         assertThat(series.creator.id).isEqualTo(owner.id)
         assertThat(series.title).isEqualTo("코틀린 입문")
         assertThat(series.description).isNull()
@@ -92,8 +91,7 @@ class SeriesControllerIntegrationTest : IntegrationTest() {
 
         // Then
         val series = requireNotNull(seriesRepository.findById(seriesId))
-        assertThat(series.ownerOrganization?.id).isEqualTo(organization.id)
-        assertThat(series.ownerUser).isNull()
+        assertThat(series.organizationId).isEqualTo(organization.id)
         assertThat(series.creator.id).isEqualTo(member.id)
         requestCreateSeries(outsider, organization.id, title = "시리즈")
             .statusCode(HttpStatus.FORBIDDEN.value())
@@ -147,8 +145,8 @@ class SeriesControllerIntegrationTest : IntegrationTest() {
     }
 
     @Test
-    @DisplayName("조직 시리즈는 만든 사람과 관리자가 고치고, 일반 멤버는 고치거나 지울 수 없다")
-    fun updateAndDeleteSeries_organizationSeries_creatorAndAdminOnly() {
+    @DisplayName("조직 시리즈는 만든 사람만 수정하고 관리자를 포함한 다른 멤버는 수정할 수 없다")
+    fun updateSeries_organizationSeries_onlyCreatorCanEdit() {
         // Given
         val organization = organizationRepository.saveTestOrganization()
         val admin = saveMember(organization, OrganizationRole.ADMIN)
@@ -158,7 +156,9 @@ class SeriesControllerIntegrationTest : IntegrationTest() {
 
         // When & Then
         updateSeries(creator, seriesId, mapOf("title" to "만든 사람이 고친 이름")).statusCode(HttpStatus.OK.value())
-        updateSeries(admin, seriesId, mapOf("description" to "관리자가 고친 소개")).statusCode(HttpStatus.OK.value())
+        updateSeries(admin, seriesId, mapOf("description" to "관리자가 고친 소개"))
+            .statusCode(HttpStatus.FORBIDDEN.value())
+            .body("status", equalTo(SeriesStatus.CANNOT_MODIFY_OTHERS_SERIES.getCustomStatusCode()))
         updateSeries(member, seriesId, mapOf("title" to "멤버가 고친 이름"))
             .statusCode(HttpStatus.FORBIDDEN.value())
             .body("status", equalTo(SeriesStatus.CANNOT_MODIFY_OTHERS_SERIES.getCustomStatusCode()))
@@ -168,7 +168,7 @@ class SeriesControllerIntegrationTest : IntegrationTest() {
 
         val series = requireNotNull(seriesRepository.findById(seriesId))
         assertThat(series.title).isEqualTo("만든 사람이 고친 이름")
-        assertThat(series.description).isEqualTo("관리자가 고친 소개")
+        assertThat(series.description).isNull()
     }
 
     @Test
