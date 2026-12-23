@@ -143,7 +143,8 @@ jooq {
                             .withName("VARCHAR")
                             .withIncludeTypes(
                                 "attachment_reference_type|attachment_status|notification_target_type|notification_type|" +
-                                    "organization_invite_status|organization_role",
+                                    "organization_invite_status|organization_role|" +
+                                    "user_role|user_provider|post_status|link_crawl_run_trigger_type|link_crawl_run_status",
                             ),
                     )
             }
