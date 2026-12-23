@@ -145,7 +145,7 @@ class SeriesPostJooqRepositoryTest : IntegrationTest() {
     }
 
     private fun saveSeries(owner: User): UUID =
-        seriesRepository.save(Series(ownerUser = owner, ownerOrganization = null, creator = owner, title = "시리즈", description = null)).id!!
+        seriesRepository.save(Series(creator = owner, organizationId = null, title = "시리즈", description = null)).id!!
 
     private fun savePost(author: User): Post = postRepository.save(Post(title = "글", content = "본문", author = author))
 
