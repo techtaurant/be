@@ -23,33 +23,29 @@ open class SeriesRecord() : UpdatableRecordImpl<SeriesRecord>(Series.SERIES) {
         set(value): Unit = set(0, value)
         get(): UUID? = get(0) as UUID?
 
-    open var ownerUserId: UUID?
+    open var creatorUserId: UUID?
         set(value): Unit = set(1, value)
         get(): UUID? = get(1) as UUID?
 
-    open var ownerOrganizationId: UUID?
+    open var organizationId: UUID?
         set(value): Unit = set(2, value)
         get(): UUID? = get(2) as UUID?
 
-    open var creatorUserId: UUID?
-        set(value): Unit = set(3, value)
-        get(): UUID? = get(3) as UUID?
-
     open var title: String?
+        set(value): Unit = set(3, value)
+        get(): String? = get(3) as String?
+
+    open var description: String?
         set(value): Unit = set(4, value)
         get(): String? = get(4) as String?
 
-    open var description: String?
-        set(value): Unit = set(5, value)
-        get(): String? = get(5) as String?
-
     open var createdAtUtc: OffsetDateTime?
-        set(value): Unit = set(6, value)
-        get(): OffsetDateTime? = get(6) as OffsetDateTime?
+        set(value): Unit = set(5, value)
+        get(): OffsetDateTime? = get(5) as OffsetDateTime?
 
     open var updatedAtUtc: OffsetDateTime?
-        set(value): Unit = set(7, value)
-        get(): OffsetDateTime? = get(7) as OffsetDateTime?
+        set(value): Unit = set(6, value)
+        get(): OffsetDateTime? = get(6) as OffsetDateTime?
 
     // -------------------------------------------------------------------------
     // Primary key information
@@ -60,11 +56,10 @@ open class SeriesRecord() : UpdatableRecordImpl<SeriesRecord>(Series.SERIES) {
     /**
      * Create a detached, initialised SeriesRecord
      */
-    constructor(id: UUID? = null, ownerUserId: UUID? = null, ownerOrganizationId: UUID? = null, creatorUserId: UUID? = null, title: String? = null, description: String? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
+    constructor(id: UUID? = null, creatorUserId: UUID? = null, organizationId: UUID? = null, title: String? = null, description: String? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
         this.id = id
-        this.ownerUserId = ownerUserId
-        this.ownerOrganizationId = ownerOrganizationId
         this.creatorUserId = creatorUserId
+        this.organizationId = organizationId
         this.title = title
         this.description = description
         this.createdAtUtc = createdAtUtc

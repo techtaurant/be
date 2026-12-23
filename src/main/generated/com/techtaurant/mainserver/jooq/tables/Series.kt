@@ -6,12 +6,10 @@ package com.techtaurant.mainserver.jooq.tables
 
 import com.techtaurant.mainserver.jooq.Public
 import com.techtaurant.mainserver.jooq.indexes.IDX_SERIES_CREATOR_USER_ID
-import com.techtaurant.mainserver.jooq.indexes.IDX_SERIES_OWNER_ORGANIZATION_ID
-import com.techtaurant.mainserver.jooq.indexes.IDX_SERIES_OWNER_USER_ID
+import com.techtaurant.mainserver.jooq.indexes.IDX_SERIES_ORGANIZATION_ID
 import com.techtaurant.mainserver.jooq.keys.SERIES_PKEY
 import com.techtaurant.mainserver.jooq.keys.SERIES__SERIES_CREATOR_USER_ID_FKEY
-import com.techtaurant.mainserver.jooq.keys.SERIES__SERIES_OWNER_ORGANIZATION_ID_FKEY
-import com.techtaurant.mainserver.jooq.keys.SERIES__SERIES_OWNER_USER_ID_FKEY
+import com.techtaurant.mainserver.jooq.keys.SERIES__SERIES_ORGANIZATION_ID_FKEY
 import com.techtaurant.mainserver.jooq.tables.records.SeriesRecord
 
 import java.time.OffsetDateTime
@@ -20,7 +18,6 @@ import java.util.UUID
 import kotlin.collections.Collection
 import kotlin.collections.List
 
-import org.jooq.Check
 import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.ForeignKey
@@ -39,7 +36,6 @@ import org.jooq.TableField
 import org.jooq.TableOptions
 import org.jooq.UniqueKey
 import org.jooq.impl.DSL
-import org.jooq.impl.Internal
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 
@@ -87,21 +83,15 @@ open class Series(
     val ID: TableField<SeriesRecord, UUID?> = createField(DSL.name("id"), SQLDataType.UUID.nullable(false), this, "")
 
     /**
-     * The column <code>public.series.owner_user_id</code>. 시리즈를 가진 사용자(조직 시리즈면
-     * NULL)
-     */
-    val OWNER_USER_ID: TableField<SeriesRecord, UUID?> = createField(DSL.name("owner_user_id"), SQLDataType.UUID, this, "시리즈를 가진 사용자(조직 시리즈면 NULL)")
-
-    /**
-     * The column <code>public.series.owner_organization_id</code>. 시리즈를 가진
-     * 조직(개인 시리즈면 NULL)
-     */
-    val OWNER_ORGANIZATION_ID: TableField<SeriesRecord, UUID?> = createField(DSL.name("owner_organization_id"), SQLDataType.UUID, this, "시리즈를 가진 조직(개인 시리즈면 NULL)")
-
-    /**
      * The column <code>public.series.creator_user_id</code>. 시리즈를 만든 사용자
      */
     val CREATOR_USER_ID: TableField<SeriesRecord, UUID?> = createField(DSL.name("creator_user_id"), SQLDataType.UUID.nullable(false), this, "시리즈를 만든 사용자")
+
+    /**
+     * The column <code>public.series.organization_id</code>. 시리즈가 속한 조직(개인 시리즈면
+     * NULL)
+     */
+    val ORGANIZATION_ID: TableField<SeriesRecord, UUID?> = createField(DSL.name("organization_id"), SQLDataType.UUID, this, "시리즈가 속한 조직(개인 시리즈면 NULL)")
 
     /**
      * The column <code>public.series.title</code>.
@@ -142,12 +132,9 @@ open class Series(
      */
     constructor(): this(DSL.name("series"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
-    override fun getIndexes(): List<Index> = listOf(IDX_SERIES_CREATOR_USER_ID, IDX_SERIES_OWNER_ORGANIZATION_ID, IDX_SERIES_OWNER_USER_ID)
+    override fun getIndexes(): List<Index> = listOf(IDX_SERIES_CREATOR_USER_ID, IDX_SERIES_ORGANIZATION_ID)
     override fun getPrimaryKey(): UniqueKey<SeriesRecord> = SERIES_PKEY
-    override fun getReferences(): List<ForeignKey<SeriesRecord, *>> = listOf(SERIES__SERIES_CREATOR_USER_ID_FKEY, SERIES__SERIES_OWNER_ORGANIZATION_ID_FKEY, SERIES__SERIES_OWNER_USER_ID_FKEY)
-    override fun getChecks(): List<Check<SeriesRecord>> = listOf(
-        Internal.createCheck(this, DSL.name("ck_series_single_owner"), "((num_nonnulls(owner_user_id, owner_organization_id) = 1))", true)
-    )
+    override fun getReferences(): List<ForeignKey<SeriesRecord, *>> = listOf(SERIES__SERIES_CREATOR_USER_ID_FKEY, SERIES__SERIES_ORGANIZATION_ID_FKEY)
     override fun `as`(alias: String): Series = Series(DSL.name(alias), this)
     override fun `as`(alias: Name): Series = Series(alias, this)
     override fun `as`(alias: Table<*>): Series = Series(alias.qualifiedName, this)

@@ -12,6 +12,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.dao.DataIntegrityViolationException
+import java.util.UUID
 
 @DisplayName("시리즈 저장소 통합 테스트")
 class SeriesJooqRepositoryTest : IntegrationTest() {
@@ -25,7 +26,7 @@ class SeriesJooqRepositoryTest : IntegrationTest() {
     private lateinit var userRepository: UserRepository
 
     @Test
-    @DisplayName("저장한 개인 시리즈는 식별자로 조회하면 UUIDv7 식별자와 주인 사용자, 만든 사람, 이름, 소개가 복원된다")
+    @DisplayName("저장한 개인 시리즈는 식별자로 조회하면 UUIDv7 식별자와 만든 사람, 이름, 소개가 복원된다")
     fun savedUserSeriesIsFoundById() {
         // Given
         val owner = userRepository.saveTestUser()
@@ -33,21 +34,20 @@ class SeriesJooqRepositoryTest : IntegrationTest() {
         // When
         val savedSeries =
             seriesRepository.save(
-                Series(ownerUser = owner, ownerOrganization = null, creator = owner, title = "JVM 혼자 공부하기", description = "바이트코드부터 GC까지"),
+                Series(creator = owner, organizationId = null, title = "JVM 혼자 공부하기", description = "바이트코드부터 GC까지"),
             )
 
         // Then
         val foundSeries = seriesRepository.findById(savedSeries.id!!)!!
         assertThat(foundSeries.id!!.version()).isEqualTo(7)
-        assertThat(foundSeries.ownerUser!!.id).isEqualTo(owner.id)
-        assertThat(foundSeries.ownerOrganization).isNull()
+        assertThat(foundSeries.organizationId).isNull()
         assertThat(foundSeries.creator.id).isEqualTo(owner.id)
         assertThat(foundSeries.title).isEqualTo("JVM 혼자 공부하기")
         assertThat(foundSeries.description).isEqualTo("바이트코드부터 GC까지")
     }
 
     @Test
-    @DisplayName("저장한 조직 시리즈는 식별자로 조회하면 주인 조직과 만든 사람이 복원되고 소개가 없으면 null이다")
+    @DisplayName("저장한 조직 시리즈는 식별자로 조회하면 조직과 만든 사람이 복원되고 소개가 없으면 null이다")
     fun savedOrganizationSeriesIsFoundById() {
         // Given
         val organization = organizationRepository.saveTestOrganization()
@@ -56,13 +56,12 @@ class SeriesJooqRepositoryTest : IntegrationTest() {
         // When
         val savedSeries =
             seriesRepository.save(
-                Series(ownerUser = null, ownerOrganization = organization, creator = creator, title = "분기 회고", description = null),
+                Series(creator = creator, organizationId = organization.id!!, title = "분기 회고", description = null),
             )
 
         // Then
         val foundSeries = seriesRepository.findById(savedSeries.id!!)!!
-        assertThat(foundSeries.ownerUser).isNull()
-        assertThat(foundSeries.ownerOrganization!!.id).isEqualTo(organization.id)
+        assertThat(foundSeries.organizationId).isEqualTo(organization.id)
         assertThat(foundSeries.creator.id).isEqualTo(creator.id)
         assertThat(foundSeries.description).isNull()
     }
@@ -73,7 +72,7 @@ class SeriesJooqRepositoryTest : IntegrationTest() {
         // Given
         val owner = userRepository.saveTestUser()
         val savedSeries =
-            seriesRepository.save(Series(ownerUser = owner, ownerOrganization = null, creator = owner, title = "처음 이름", description = null))
+            seriesRepository.save(Series(creator = owner, organizationId = null, title = "처음 이름", description = null))
         val createdAt = seriesRepository.findById(savedSeries.id!!)!!.createdAt
 
         // When
@@ -89,35 +88,30 @@ class SeriesJooqRepositoryTest : IntegrationTest() {
     }
 
     @Test
-    @DisplayName("주인 사용자와 주인 조직이 모두 있으면 시리즈를 저장할 수 없다")
-    fun seriesWithBothOwnersIsRejected() {
-        // Given
-        val owner = userRepository.saveTestUser()
-        val organization = organizationRepository.saveTestOrganization()
+    @DisplayName("존재하지 않는 조직을 지정하면 시리즈를 저장할 수 없다")
+    fun saveSeries_unknownOrganization_violatesForeignKey() {
+        val creator = userRepository.saveTestUser()
 
-        // When & Then
         assertThatThrownBy {
-            seriesRepository.save(
-                Series(ownerUser = owner, ownerOrganization = organization, creator = owner, title = "주인 둘", description = null),
-            )
-        }
-            .isInstanceOf(DataIntegrityViolationException::class.java)
-            .hasMessageContaining("ck_series_single_owner")
+            seriesRepository.save(Series(creator = creator, organizationId = UUID.randomUUID(), title = "분기 회고", description = null))
+        }.isInstanceOf(DataIntegrityViolationException::class.java)
+            .hasMessageContaining("series_organization_id_fkey")
     }
 
     @Test
-    @DisplayName("주인 사용자와 주인 조직이 모두 없으면 시리즈를 저장할 수 없다")
-    fun seriesWithoutOwnerIsRejected() {
-        // Given
+    @DisplayName("만든 사용자가 삭제되면 개인 시리즈와 조직 시리즈도 삭제된다")
+    fun deleteCreator_removesPersonalAndOrganizationSeries() {
         val creator = userRepository.saveTestUser()
-
-        // When & Then
-        assertThatThrownBy {
+        val organization = organizationRepository.saveTestOrganization()
+        val personal = seriesRepository.save(Series(creator = creator, organizationId = null, title = "공부 기록", description = null))
+        val shared =
             seriesRepository.save(
-                Series(ownerUser = null, ownerOrganization = null, creator = creator, title = "주인 없음", description = null),
+                Series(creator = creator, organizationId = organization.id!!, title = "분기 회고", description = null),
             )
-        }
-            .isInstanceOf(DataIntegrityViolationException::class.java)
-            .hasMessageContaining("ck_series_single_owner")
+
+        userRepository.delete(creator)
+
+        assertThat(seriesRepository.findById(personal.id!!)).isNull()
+        assertThat(seriesRepository.findById(shared.id!!)).isNull()
     }
 }
