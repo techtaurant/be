@@ -30,6 +30,7 @@ class PostDetailReadService(
     private val attachmentService: AttachmentService,
     private val userProfileImageResolver: UserProfileImageResolver,
     private val postPermissionPolicy: PostPermissionPolicy,
+    private val postOrganizationResolver: PostOrganizationResolver,
 ) {
     /**
      * 게시물 상세 정보를 조회합니다.
@@ -98,6 +99,7 @@ class PostDetailReadService(
         val attachmentPresignedUrls = getAttachmentPresignedUrls(postId)
         val authorProfileImageUrl = userProfileImageResolver.resolve(post.author)
         val permission = postPermissionPolicy.getPostPermission(post, userId)
+        val organization = post.organizationId?.let { postOrganizationResolver.resolve(listOf(post))[it] }
 
         return PostDetailResponse.from(
             post = post,
@@ -106,6 +108,7 @@ class PostDetailReadService(
             canEdit = permission.canEdit,
             canDelete = permission.canDelete,
             authorProfileImageUrl = authorProfileImageUrl,
+            organization = organization,
             attachmentPresignedUrls = attachmentPresignedUrls,
         )
     }
