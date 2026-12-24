@@ -10,5 +10,9 @@ interface SeriesRepository {
 
     fun findByIdForUpdate(seriesId: UUID): Series?
 
+    fun findPersonalByCreatorId(creatorId: UUID): List<Series>
+
+    fun findAllByOrganizationId(organizationId: UUID): List<Series>
+
     fun deleteById(seriesId: UUID)
 }

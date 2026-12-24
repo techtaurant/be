@@ -26,6 +26,31 @@ class SeriesPermissionPolicy(
         return decideSeriesPermission(series, viewerId, viewerRole)
     }
 
+    // 목록은 시리즈마다 멤버십을 조회하지 않도록 보는 사람의 조직 역할을 한 번에 읽는다.
+    fun getSeriesPermissions(
+        seriesList: List<Series>,
+        viewerId: UUID?,
+    ): Map<UUID, SeriesPermission> {
+        if (viewerId == null) {
+            return seriesList.associate { series -> series.id!! to SeriesPermission.NONE }
+        }
+
+        val organizationIds = seriesList.mapNotNull { it.organizationId }.distinct()
+        val viewerRoleByOrganizationId =
+            if (organizationIds.isEmpty()) {
+                emptyMap()
+            } else {
+                organizationMemberRepository
+                    .findAllByUserIdAndOrganizationIdIn(viewerId, organizationIds)
+                    .associate { member -> member.organization.id!! to member.role }
+            }
+
+        return seriesList.associate { series ->
+            val viewerRole = series.organizationId?.let(viewerRoleByOrganizationId::get)
+            series.id!! to decideSeriesPermission(series, viewerId, viewerRole)
+        }
+    }
+
     private fun decideSeriesPermission(
         series: Series,
         viewerId: UUID,
