@@ -1,0 +1,134 @@
+package com.techtaurant.mainserver.series.application
+
+import com.techtaurant.mainserver.common.exception.ApiException
+import com.techtaurant.mainserver.organization.enums.OrganizationStatus
+import com.techtaurant.mainserver.post.entity.Post
+import com.techtaurant.mainserver.post.enums.PostStatus
+import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
+import com.techtaurant.mainserver.series.dto.SeriesCandidatePostResponse
+import com.techtaurant.mainserver.series.dto.SeriesPostRankRequest
+import com.techtaurant.mainserver.series.entity.Series
+import com.techtaurant.mainserver.series.enums.SeriesStatus
+import com.techtaurant.mainserver.series.infrastructure.out.SeriesPostRepository
+import com.techtaurant.mainserver.series.infrastructure.out.SeriesRepository
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
+
+/**
+ * 시리즈에 글을 담고, 빼고, 순서를 바꾼다.
+ * 조직 시리즈는 그 조직 멤버 누구나, 개인 시리즈는 주인만 다룬다.
+ * 담을 수 있는 글은 발행한 글 중 조직 시리즈면 그 조직 글, 개인 시리즈면 주인이 개인으로 쓴 글이다.
+ * 같은 시리즈에 동시에 글을 담아 rank가 겹치지 않도록 바꾸는 작업은 모두 시리즈 행을 잠근 뒤 처리한다.
+ */
+@Service
+class SeriesPostService(
+    private val seriesRepository: SeriesRepository,
+    private val seriesPostRepository: SeriesPostRepository,
+    private val postRepository: PostRepository,
+    private val seriesPermissionPolicy: SeriesPermissionPolicy,
+) {
+    @Transactional
+    fun addPosts(
+        userId: UUID,
+        seriesId: UUID,
+        postIds: List<UUID>,
+    ) {
+        val series = getPostEditableSeriesForUpdate(seriesId, userId)
+        val alreadyInSeriesPostIds = seriesPostRepository.findPostIdsBySeriesId(seriesId).toSet()
+        val newPostIds = postIds.distinct().filterNot { it in alreadyInSeriesPostIds }
+
+        // 하나라도 담을 수 없는 글이 있으면 아무것도 담지 않도록 먼저 모두 확인한다.
+        val postById = postRepository.findAllById(newPostIds).associateBy { it.id!! }
+        newPostIds.forEach { postId ->
+            val post = postById[postId] ?: throw ApiException(PostStatus.POST_NOT_FOUND)
+            if (!canContain(series, post)) {
+                throw ApiException(SeriesStatus.SERIES_POST_NOT_ALLOWED)
+            }
+        }
+        newPostIds.forEach { postId -> seriesPostRepository.appendPost(seriesId, postId) }
+    }
+
+    @Transactional
+    fun removePost(
+        userId: UUID,
+        seriesId: UUID,
+        postId: UUID,
+    ) {
+        getPostEditableSeriesForUpdate(seriesId, userId)
+        if (seriesPostRepository.deletePost(seriesId, postId) == 0) {
+            throw ApiException(SeriesStatus.SERIES_POST_NOT_FOUND)
+        }
+    }
+
+    /**
+     * 순서를 바꾼 글의 rank만 받아 고친다. 받지 않은 글은 rank가 그대로라, 보는 사람에게 보이지 않는 글도 제자리를 지킨다.
+     * 화면을 불러온 뒤 다른 사람이 뺀 글이 섞여 있으면 아무것도 바꾸지 않는다.
+     */
+    @Transactional
+    fun updatePostRanks(
+        userId: UUID,
+        seriesId: UUID,
+        postRanks: List<SeriesPostRankRequest>,
+    ) {
+        getPostEditableSeriesForUpdate(seriesId, userId)
+        val rankByPostId = postRanks.associate { it.postId to it.rank }
+        if (rankByPostId.size != postRanks.size) {
+            throw ApiException(SeriesStatus.SERIES_POST_RANK_DUPLICATED)
+        }
+        val currentPostIds = seriesPostRepository.findPostIdsBySeriesId(seriesId).toSet()
+        if (!currentPostIds.containsAll(rankByPostId.keys)) {
+            throw ApiException(SeriesStatus.SERIES_POST_NOT_FOUND)
+        }
+        seriesPostRepository.updateRanks(seriesId, rankByPostId)
+    }
+
+    @Transactional(readOnly = true)
+    fun getCandidatePosts(
+        userId: UUID,
+        seriesId: UUID,
+        titleKeyword: String?,
+    ): List<SeriesCandidatePostResponse> {
+        val series = seriesRepository.findById(seriesId) ?: throw ApiException(SeriesStatus.SERIES_NOT_FOUND)
+        validatePostEditor(series, userId)
+        return seriesPostRepository.findCandidatePosts(series, titleKeyword?.takeIf { it.isNotBlank() })
+    }
+
+    private fun getPostEditableSeriesForUpdate(
+        seriesId: UUID,
+        userId: UUID,
+    ): Series {
+        val series = seriesRepository.findByIdForUpdate(seriesId) ?: throw ApiException(SeriesStatus.SERIES_NOT_FOUND)
+        validatePostEditor(series, userId)
+        return series
+    }
+
+    private fun validatePostEditor(
+        series: Series,
+        userId: UUID,
+    ) {
+        if (seriesPermissionPolicy.getSeriesPermission(series, userId).canEditPosts) {
+            return
+        }
+        if (series.organizationId != null) {
+            throw ApiException(OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED)
+        }
+        throw ApiException(SeriesStatus.CANNOT_MODIFY_OTHERS_SERIES)
+    }
+
+    // 비공개·임시 글은 조직의 다른 멤버에게 제목이 드러나지 않도록 발행한 글만 담는다.
+    private fun canContain(
+        series: Series,
+        post: Post,
+    ): Boolean {
+        if (post.status != PostStatusEnum.PUBLISHED) {
+            return false
+        }
+        val organizationId = series.organizationId
+        if (organizationId != null) {
+            return post.organizationId == organizationId
+        }
+        return post.organizationId == null && post.author.id == series.creator.id
+    }
+}
