@@ -48,6 +48,20 @@ class SeriesJooqRepository(
             .fetchOne()
             ?.toSeries()
 
+    override fun findByIdForUpdate(seriesId: UUID): Series? =
+        dsl.selectFrom(SERIES)
+            .where(SERIES.ID.eq(seriesId))
+            .forNoKeyUpdate()
+            .fetchOne()
+            ?.toSeries()
+
+    // 담긴 글 연결(series_posts)은 FK ON DELETE CASCADE로 함께 지워지고 글은 남는다.
+    override fun deleteById(seriesId: UUID) {
+        dsl.deleteFrom(SERIES)
+            .where(SERIES.ID.eq(seriesId))
+            .execute()
+    }
+
     private fun SeriesRecord.toSeries(): Series =
         Series(
             creator = userReference(requireNotNull(creatorUserId)),
