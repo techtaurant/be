@@ -22,6 +22,7 @@ import java.util.UUID
  * @property thumbnailAttachmentId 대표 썸네일 첨부 ID (생략 시 유지, 지정된 적 없으면 본문 첫 첨부로 노출, 교체 시 본문에서 참조되지 않는 이전 썸네일은 삭제)
  * @property status 게시물 상태 (선택, DRAFT/PUBLISHED/PRIVATE)
  * @property coauthorIds 공동 저자 사용자 ID 목록 (선택, 생략 시 유지, 보내면 이 목록으로 교체하고 빈 목록이면 모두 해제, 작성자만 바꿀 수 있음)
+ * @property seriesIds 글을 담을 시리즈 ID 목록 (선택, 생략 시 유지, 보내면 새 시리즈 맨 뒤에 담고 빠진 시리즈에서 뺌, 요청한 사람이 다룰 수 없는 시리즈는 유지)
  */
 @Schema(description = "게시물 수정 요청")
 data class UpdatePostRequest(
@@ -63,4 +64,16 @@ data class UpdatePostRequest(
             ),
     )
     val coauthorIds: List<UUID>? = null,
+    @field:Size(max = 100, message = "시리즈는 최대 100개까지 지정할 수 있습니다")
+    @field:ArraySchema(
+        maxItems = 100,
+        schema = Schema(description = "시리즈 ID", example = "01234567-89ab-cdef-0123-456789abcdef"),
+        arraySchema =
+            Schema(
+                description =
+                    "글을 담을 시리즈 ID 목록 (생략 시 유지, 최대 100개. 보내면 새로 고른 시리즈 맨 뒤에 담고 목록에서 빠진 시리즈에서 빼며, 빈 목록이면 모두 뺌. " +
+                        "요청한 사람이 글을 담고 뺄 수 없는 시리즈(공동 저자의 개인 시리즈 등)는 목록에 없어도 그대로 둠. 새로 담는 규칙은 시리즈 글 추가 API와 같음)",
+            ),
+    )
+    val seriesIds: List<UUID>? = null,
 )
