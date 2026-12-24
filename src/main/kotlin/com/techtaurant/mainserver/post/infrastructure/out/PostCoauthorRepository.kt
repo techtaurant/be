@@ -18,6 +18,9 @@ interface PostCoauthorRepository {
     // 글의 공동 저자 ID를 지정된 시각 순으로 돌려주고, 같은 시각에 지정된 사람끼리는 사용자 ID 순이다.
     fun findCoauthorIdsByPostId(postId: UUID): List<UUID>
 
+    // 여러 글의 공동 저자 ID를 한 번에 읽어 글 ID별로 돌려준다. 글마다 순서는 findCoauthorIdsByPostId와 같고, 공동 저자가 없는 글은 빠진다.
+    fun findCoauthorIdsByPostIds(postIds: Collection<UUID>): Map<UUID, List<UUID>>
+
     // 사용자가 공동 저자인 글 ID를 최근에 지정된 순서대로 돌려준다.
     fun findPostIdsByCoauthorId(coauthorId: UUID): List<UUID>
 

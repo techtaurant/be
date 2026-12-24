@@ -19,6 +19,9 @@ interface SeriesPostRepository {
 
     fun findSeriesIdsByPostId(postId: UUID): List<UUID>
 
+    // 여러 글이 각각 몇 개의 시리즈에 담겼는지 한 번에 세어 글 ID별로 돌려준다. 시리즈에 담기지 않은 글은 빠진다.
+    fun countSeriesByPostIds(postIds: Collection<UUID>): Map<UUID, Int>
+
     // 시리즈에 담긴 글 ID를 순서대로 돌려준다.
     fun findPostIdsBySeriesId(seriesId: UUID): List<UUID>
 

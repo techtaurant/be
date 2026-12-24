@@ -11,6 +11,7 @@ import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.PostPeriod
 import com.techtaurant.mainserver.post.entity.PostSortType
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
+import com.techtaurant.mainserver.series.infrastructure.out.SeriesPostRepository
 import com.techtaurant.mainserver.user.application.UserProfileImageResolver
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -32,6 +33,8 @@ class PostListReadService(
     private val expiredDraftCleanupService: ExpiredDraftCleanupService,
     private val postPermissionPolicy: PostPermissionPolicy,
     private val postOrganizationResolver: PostOrganizationResolver,
+    private val postCoauthorResolver: PostCoauthorResolver,
+    private val seriesPostRepository: SeriesPostRepository,
     private val organizationRepository: OrganizationRepository,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -150,6 +153,8 @@ class PostListReadService(
             permissionByPostId = postPermissionPolicy.getPostPermissions(content, currentUserId),
             authorProfileImageUrlByUserId = userProfileImageResolver.resolve(content.map { it.author }.distinctBy { it.id }),
             organizationByOrganizationId = postOrganizationResolver.resolve(content),
+            coauthorsByPostId = postCoauthorResolver.resolve(content),
+            seriesCountByPostId = seriesPostRepository.countSeriesByPostIds(content.map { it.id!! }),
         )
 
     private fun getPostPage(

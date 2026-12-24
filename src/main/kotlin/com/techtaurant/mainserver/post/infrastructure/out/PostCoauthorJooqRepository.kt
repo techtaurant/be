@@ -44,6 +44,18 @@ class PostCoauthorJooqRepository(
             .fetch(POST_COAUTHORS.USER_ID)
             .filterNotNull()
 
+    override fun findCoauthorIdsByPostIds(postIds: Collection<UUID>): Map<UUID, List<UUID>> {
+        if (postIds.isEmpty()) {
+            return emptyMap()
+        }
+        return dsl.select(POST_COAUTHORS.POST_ID, POST_COAUTHORS.USER_ID)
+            .from(POST_COAUTHORS)
+            .where(POST_COAUTHORS.POST_ID.`in`(postIds))
+            .orderBy(POST_COAUTHORS.CREATED_AT_UTC, POST_COAUTHORS.USER_ID)
+            .fetch()
+            .groupBy({ it.value1()!! }, { it.value2()!! })
+    }
+
     override fun findPostIdsByCoauthorId(coauthorId: UUID): List<UUID> =
         dsl.select(POST_COAUTHORS.POST_ID)
             .from(POST_COAUTHORS)
