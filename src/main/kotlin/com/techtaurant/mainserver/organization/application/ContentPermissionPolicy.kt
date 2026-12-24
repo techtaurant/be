@@ -10,15 +10,17 @@ internal object ContentPermissionPolicy {
         organizationId: UUID?,
         viewerId: UUID,
         viewerRole: OrganizationRole?,
+        isCoauthor: Boolean = false,
     ): ContentPermission {
         val isCreator = creatorId == viewerId
+        val isWriter = isCreator || isCoauthor
         if (organizationId == null) {
-            return ContentPermission(canEdit = isCreator, canDelete = isCreator)
+            return ContentPermission(canEdit = isWriter, canDelete = isCreator)
         }
 
         val isMemberCreator = isCreator && viewerRole != null
         return ContentPermission(
-            canEdit = isMemberCreator,
+            canEdit = isWriter && viewerRole != null,
             canDelete = isMemberCreator || viewerRole == OrganizationRole.ADMIN,
         )
     }

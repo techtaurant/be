@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.series.infrastructure.out
 
 import com.techtaurant.mainserver.common.jooq.postgresEnumValue
 import com.techtaurant.mainserver.common.lexorank.LexoRank
+import com.techtaurant.mainserver.jooq.tables.PostCoauthors.Companion.POST_COAUTHORS
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
 import com.techtaurant.mainserver.jooq.tables.SeriesPosts.Companion.SERIES_POSTS
 import com.techtaurant.mainserver.jooq.tables.UserBans.Companion.USER_BANS
@@ -144,13 +145,18 @@ class SeriesPostJooqRepository(
             }
     }
 
-    // 조직 시리즈는 그 조직 글만, 개인 시리즈는 주인이 개인으로 쓴 글만 담을 수 있다.
+    // 조직 시리즈는 그 조직 글만, 개인 시리즈는 주인이 개인으로 쓰거나 공동 저자로 참여한 개인 글만 담을 수 있다.
     private fun ownerPostCondition(series: Series): Condition {
         val organizationId = series.organizationId
         if (organizationId != null) {
             return POSTS.ORGANIZATION_ID.eq(organizationId)
         }
-        return POSTS.AUTHOR_ID.eq(requireNotNull(series.creator.id)).and(POSTS.ORGANIZATION_ID.isNull)
+        val creatorId = requireNotNull(series.creator.id)
+        val isOwnerCoauthor =
+            DSL.exists(
+                DSL.selectOne().from(POST_COAUTHORS).where(POST_COAUTHORS.POST_ID.eq(POSTS.ID)).and(POST_COAUTHORS.USER_ID.eq(creatorId)),
+            )
+        return POSTS.AUTHOR_ID.eq(creatorId).or(isOwnerCoauthor).and(POSTS.ORGANIZATION_ID.isNull)
     }
 
     // 담긴 뒤 비공개로 바뀐 글은 쓴 사람에게만 보이고, 임시 저장 글은 누구에게도 보이지 않는다.

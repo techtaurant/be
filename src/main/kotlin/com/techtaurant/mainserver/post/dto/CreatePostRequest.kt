@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.post.dto
 
+import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.TaggedContent
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import io.swagger.v3.oas.annotations.media.ArraySchema
@@ -18,6 +19,7 @@ import java.util.UUID
  * @property status 게시물 상태 (DRAFT: 임시저장, PUBLISHED: 발행, PRIVATE: 비공개, 기본값: PUBLISHED)
  * @property createdAt 게시물 생성일시 (선택, 입력하지 않으면 서버 시간이 사용됨)
  * @property organizationId 발행 대상 조직 ID (선택, 입력하지 않으면 개인 글, 그 조직 멤버만 지정 가능)
+ * @property coauthorIds 공동 저자 사용자 ID 목록 (선택, 최대 10명, 작성자와 서로 팔로우하는 사용자만, 조직 글이면 그 조직 멤버만)
  */
 @Schema(description = "게시물 생성 요청")
 data class CreatePostRequest(
@@ -47,4 +49,11 @@ data class CreatePostRequest(
         example = "01234567-89ab-cdef-0123-456789abcdef",
     )
     val organizationId: UUID? = null,
+    @field:Size(max = Post.MAX_COAUTHOR_COUNT, message = "공동 저자는 최대 10명까지 지정할 수 있습니다")
+    @field:ArraySchema(
+        maxItems = Post.MAX_COAUTHOR_COUNT,
+        schema = Schema(description = "공동 저자 사용자 ID", example = "01234567-89ab-cdef-0123-456789abcdef"),
+        arraySchema = Schema(description = "공동 저자 사용자 ID 목록 (최대 10명, 작성자 본인 제외, 작성자와 서로 팔로우하는 사용자만, 조직 글이면 그 조직 멤버만)"),
+    )
+    val coauthorIds: List<UUID>? = null,
 )

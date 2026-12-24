@@ -25,7 +25,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse as SwaggerApiResponse
 interface PostControllerDocs {
     @Operation(
         summary = "게시물 작성",
-        description = "새 게시물을 작성합니다. organizationId를 주면 그 조직 글로 작성하며, 그 조직 멤버만 작성할 수 있습니다.",
+        description =
+            "새 게시물을 작성합니다. organizationId를 주면 그 조직 글로 작성하며, 그 조직 멤버만 작성할 수 있습니다. " +
+                "coauthorIds로 공동 저자를 최대 10명 지정하며, 작성자와 서로 팔로우하는 사용자만, 조직 글이면 그 조직 멤버만 지정할 수 있습니다.",
     )
     @SwaggerApiResponse(
         responseCode = "201",
@@ -33,7 +35,13 @@ interface PostControllerDocs {
     )
     @ApiErrorCodeResponses(
         [
-            ApiErrorCodeResponse(PostStatus::class, ["TITLE_REQUIRED", "CONTENT_REQUIRED", "CATEGORY_DEPTH_EXCEEDED"]),
+            ApiErrorCodeResponse(
+                PostStatus::class,
+                [
+                    "TITLE_REQUIRED", "CONTENT_REQUIRED", "CATEGORY_DEPTH_EXCEEDED",
+                    "CANNOT_ADD_SELF_AS_COAUTHOR", "COAUTHOR_NOT_MUTUAL_FOLLOW", "COAUTHOR_NOT_ORGANIZATION_MEMBER",
+                ],
+            ),
             ApiErrorCodeResponse(JwtStatus::class, ["AUTHENTICATION_REQUIRED"]),
             ApiErrorCodeResponse(LockStatus::class, ["LOCK_ACQUISITION_FAILED"]),
             ApiErrorCodeResponse(UserStatus::class, ["ID_NOT_FOUND"]),
@@ -48,7 +56,9 @@ interface PostControllerDocs {
 
     @Operation(
         summary = "게시물 수정",
-        description = "게시물의 내용을 수정하거나 상태를 전환합니다. 작성자만 수정 가능하며, 조직 글은 그 조직 멤버인 작성자만 수정할 수 있습니다.",
+        description =
+            "게시물의 내용을 수정하거나 상태를 전환합니다. 작성자와 공동 저자가 수정할 수 있으며, 조직 글은 그 조직 멤버인 작성자와 공동 저자만 수정할 수 있습니다. " +
+                "coauthorIds를 보내면 공동 저자 목록을 그 목록으로 교체하며(빈 목록은 모두 해제), 목록을 바꾸는 것은 작성자만 할 수 있습니다.",
     )
     @SwaggerApiResponse(
         responseCode = "200",
@@ -58,7 +68,11 @@ interface PostControllerDocs {
         [
             ApiErrorCodeResponse(
                 PostStatus::class,
-                ["TITLE_REQUIRED", "CONTENT_REQUIRED", "CATEGORY_DEPTH_EXCEEDED", "CANNOT_MODIFY_OTHERS_POST", "POST_NOT_FOUND"],
+                [
+                    "TITLE_REQUIRED", "CONTENT_REQUIRED", "CATEGORY_DEPTH_EXCEEDED", "CANNOT_MODIFY_OTHERS_POST", "POST_NOT_FOUND",
+                    "CANNOT_MODIFY_COAUTHORS", "CANNOT_ADD_SELF_AS_COAUTHOR", "COAUTHOR_NOT_MUTUAL_FOLLOW",
+                    "COAUTHOR_NOT_ORGANIZATION_MEMBER",
+                ],
             ),
             ApiErrorCodeResponse(JwtStatus::class, ["AUTHENTICATION_REQUIRED"]),
             ApiErrorCodeResponse(LockStatus::class, ["LOCK_ACQUISITION_FAILED"]),

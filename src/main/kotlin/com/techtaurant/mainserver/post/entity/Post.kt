@@ -50,6 +50,8 @@ class Post(
             .toList()
 
     companion object {
+        const val MAX_COAUTHOR_COUNT = 10
+
         private val ATTACHMENT_ID_PATTERN =
             Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
     }
