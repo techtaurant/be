@@ -136,7 +136,7 @@ jooq {
                     "link_crawl_runs|link_daily_stats|link_like_log|link_read_log|link_tags|link_view_log|links|" +
                     "notification_arguments|notification_recipients|notifications|" +
                     "organization_follows|organization_invites|organization_members|organizations|post_daily_stats|post_like_log|" +
-                    "post_read_log|post_tags|post_view_log|posts|series|tags|user_bans|user_follows|user_links|user_refresh_tokens|user_tokens|users"
+                    "post_read_log|post_tags|post_view_log|posts|series|series_posts|tags|user_bans|user_follows|user_links|user_refresh_tokens|user_tokens|users"
                 forcedTypes =
                     listOf(
                         ForcedType()

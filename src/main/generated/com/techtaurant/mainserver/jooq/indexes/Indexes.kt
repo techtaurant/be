@@ -28,6 +28,7 @@ import com.techtaurant.mainserver.jooq.tables.PostTags
 import com.techtaurant.mainserver.jooq.tables.PostViewLog
 import com.techtaurant.mainserver.jooq.tables.Posts
 import com.techtaurant.mainserver.jooq.tables.Series
+import com.techtaurant.mainserver.jooq.tables.SeriesPosts
 import com.techtaurant.mainserver.jooq.tables.Tags
 import com.techtaurant.mainserver.jooq.tables.UserBans
 import com.techtaurant.mainserver.jooq.tables.UserFollows
@@ -122,6 +123,7 @@ val IDX_POSTS_STATUS: Index = Internal.createIndex(DSL.name("idx_posts_status"),
 val IDX_POSTS_UPDATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_posts_updated_at_utc"), Posts.POSTS, arrayOf(Posts.POSTS.UPDATED_AT_UTC.desc(), Posts.POSTS.ID.desc()), false)
 val IDX_SERIES_CREATOR_USER_ID: Index = Internal.createIndex(DSL.name("idx_series_creator_user_id"), Series.SERIES, arrayOf(Series.SERIES.CREATOR_USER_ID), false)
 val IDX_SERIES_ORGANIZATION_ID: Index = Internal.createIndex(DSL.name("idx_series_organization_id"), Series.SERIES, arrayOf(Series.SERIES.ORGANIZATION_ID), false)
+val IDX_SERIES_POSTS_POST_ID: Index = Internal.createIndex(DSL.name("idx_series_posts_post_id"), SeriesPosts.SERIES_POSTS, arrayOf(SeriesPosts.SERIES_POSTS.POST_ID), false)
 val IDX_TAGS_NAME: Index = Internal.createIndex(DSL.name("idx_tags_name"), Tags.TAGS, arrayOf(Tags.TAGS.NAME), false)
 val IDX_USER_BANS_BANNED_USER_ID: Index = Internal.createIndex(DSL.name("idx_user_bans_banned_user_id"), UserBans.USER_BANS, arrayOf(UserBans.USER_BANS.BANNED_USER_ID), false)
 val IDX_USER_BANS_USER_ID: Index = Internal.createIndex(DSL.name("idx_user_bans_user_id"), UserBans.USER_BANS, arrayOf(UserBans.USER_BANS.USER_ID), false)
