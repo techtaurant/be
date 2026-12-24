@@ -21,6 +21,7 @@ import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
 import com.techtaurant.mainserver.jooq.tables.OrganizationInvites
+import com.techtaurant.mainserver.jooq.tables.OrganizationJoinRequests
 import com.techtaurant.mainserver.jooq.tables.PostCoauthors
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
 import com.techtaurant.mainserver.jooq.tables.PostLikeLog
@@ -97,6 +98,7 @@ val IDX_NOTIFICATION_RECIPIENTS_USER_ID_READ_AT_UTC: Index = Internal.createInde
 val IDX_NOTIFICATIONS_TYPE_CREATED_AT: Index = Internal.createIndex(DSL.name("idx_notifications_type_created_at"), Notifications.NOTIFICATIONS, arrayOf(Notifications.NOTIFICATIONS.TYPE, Notifications.NOTIFICATIONS.CREATED_AT.desc()), false)
 val IDX_NOTIFICATIONS_TYPE_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_notifications_type_created_at_utc"), Notifications.NOTIFICATIONS, arrayOf(Notifications.NOTIFICATIONS.TYPE, Notifications.NOTIFICATIONS.CREATED_AT_UTC.desc()), false)
 val IDX_ORGANIZATION_INVITES_INVITEE_USER_ID: Index = Internal.createIndex(DSL.name("idx_organization_invites_invitee_user_id"), OrganizationInvites.ORGANIZATION_INVITES, arrayOf(OrganizationInvites.ORGANIZATION_INVITES.INVITEE_USER_ID), false)
+val IDX_ORGANIZATION_JOIN_REQUESTS_ORGANIZATION_ID: Index = Internal.createIndex(DSL.name("idx_organization_join_requests_organization_id"), OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS, arrayOf(OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS.ORGANIZATION_ID), false)
 val IDX_POST_COAUTHORS_USER_ID: Index = Internal.createIndex(DSL.name("idx_post_coauthors_user_id"), PostCoauthors.POST_COAUTHORS, arrayOf(PostCoauthors.POST_COAUTHORS.USER_ID), false)
 val IDX_POST_DAILY_STATS_DATE: Index = Internal.createIndex(DSL.name("idx_post_daily_stats_date"), PostDailyStats.POST_DAILY_STATS, arrayOf(PostDailyStats.POST_DAILY_STATS.STAT_DATE), false)
 val IDX_POST_DAILY_STATS_POST_DATE: Index = Internal.createIndex(DSL.name("idx_post_daily_stats_post_date"), PostDailyStats.POST_DAILY_STATS, arrayOf(PostDailyStats.POST_DAILY_STATS.POST_ID, PostDailyStats.POST_DAILY_STATS.STAT_DATE.desc()), false)
@@ -136,3 +138,4 @@ val IDX_USER_REFRESH_TOKENS_USER_ID_TOKEN_HASH: Index = Internal.createIndex(DSL
 val IDX_USERS_NAME_TRGM: Index = Internal.createIndex(DSL.name("idx_users_name_trgm"), Users.USERS, arrayOf(Users.USERS.NAME), false)
 val UK_CATEGORIES_ORGANIZATION_ID_PATH: Index = Internal.createIndex(DSL.name("uk_categories_organization_id_path"), Categories.CATEGORIES, arrayOf(Categories.CATEGORIES.ORGANIZATION_ID, Categories.CATEGORIES.PATH), true)
 val UK_ORGANIZATION_INVITES_PENDING_ORGANIZATION_ID_INVITEE_USER_ID: Index = Internal.createIndex(DSL.name("uk_organization_invites_pending_organization_id_invitee_user_id"), OrganizationInvites.ORGANIZATION_INVITES, arrayOf(OrganizationInvites.ORGANIZATION_INVITES.ORGANIZATION_ID, OrganizationInvites.ORGANIZATION_INVITES.INVITEE_USER_ID), true)
+val UK_ORGANIZATION_JOIN_REQUESTS_ORGANIZATION_ID_REQUESTER_USER_ID: Index = Internal.createIndex(DSL.name("uk_organization_join_requests_organization_id_requester_user_id"), OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS, arrayOf(OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS.ORGANIZATION_ID, OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS.REQUESTER_USER_ID), true)
