@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.organization.application.OrganizationFollowSer
 import com.techtaurant.mainserver.organization.application.OrganizationInviteService
 import com.techtaurant.mainserver.organization.application.OrganizationJoinRequestService
 import com.techtaurant.mainserver.organization.application.OrganizationMemberService
+import com.techtaurant.mainserver.organization.application.OrganizationReadService
 import com.techtaurant.mainserver.organization.application.OrganizationWriteService
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationInviteResponse
 import com.techtaurant.mainserver.organization.dto.CreateOrganizationInvitesRequest
@@ -14,6 +15,7 @@ import com.techtaurant.mainserver.organization.dto.CreateOrganizationResponse
 import com.techtaurant.mainserver.organization.dto.OrganizationInviteCandidateResponse
 import com.techtaurant.mainserver.organization.dto.OrganizationInviteResponse
 import com.techtaurant.mainserver.organization.dto.OrganizationJoinRequestResponse
+import com.techtaurant.mainserver.organization.dto.OrganizationNameAvailabilityResponse
 import com.techtaurant.mainserver.organization.dto.UpdateOrganizationMemberRoleRequest
 import com.techtaurant.mainserver.organization.dto.UpdateOrganizationRequest
 import com.techtaurant.mainserver.security.SecurityConstants
@@ -43,6 +45,7 @@ class OrganizationController(
     private val organizationMemberService: OrganizationMemberService,
     private val organizationInviteService: OrganizationInviteService,
     private val organizationJoinRequestService: OrganizationJoinRequestService,
+    private val organizationReadService: OrganizationReadService,
 ) : OrganizationControllerDocs {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -51,6 +54,14 @@ class OrganizationController(
         @Valid @RequestBody request: CreateOrganizationRequest,
     ): ApiResponse<CreateOrganizationResponse> {
         return ApiResponse.created(organizationWriteService.createOrganization(userId, request))
+    }
+
+    @GetMapping("/name-availability")
+    override fun getNameAvailability(
+        @NotBlank @RequestParam name: String,
+        @RequestParam(required = false) excludeOrganizationId: UUID?,
+    ): ApiResponse<OrganizationNameAvailabilityResponse> {
+        return ApiResponse.ok(organizationReadService.getNameAvailability(name, excludeOrganizationId))
     }
 
     @PatchMapping("/{organizationId}")

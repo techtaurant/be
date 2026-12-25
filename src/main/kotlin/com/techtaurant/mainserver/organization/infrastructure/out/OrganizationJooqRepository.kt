@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.jooq.tables.Organizations.Companion.ORGANIZATI
 import com.techtaurant.mainserver.jooq.tables.records.OrganizationsRecord
 import com.techtaurant.mainserver.organization.entity.Organization
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.ZoneOffset
@@ -49,6 +50,15 @@ class OrganizationJooqRepository(
 
     override fun findAllByIdIn(ids: Collection<UUID>): List<Organization> =
         dsl.selectFrom(ORGANIZATIONS).where(ORGANIZATIONS.ID.`in`(ids)).fetch().map { it.toOrganization() }
+
+    override fun existsByNameIgnoreCase(
+        name: String,
+        excludeOrganizationId: UUID?,
+    ): Boolean {
+        val sameNameCondition = DSL.lower(ORGANIZATIONS.NAME).eq(DSL.lower(DSL.`val`(name)))
+        val condition = excludeOrganizationId?.let { sameNameCondition.and(ORGANIZATIONS.ID.ne(it)) } ?: sameNameCondition
+        return dsl.fetchExists(ORGANIZATIONS, condition)
+    }
 
     private fun OrganizationsRecord.toOrganization(): Organization =
         Organization(
