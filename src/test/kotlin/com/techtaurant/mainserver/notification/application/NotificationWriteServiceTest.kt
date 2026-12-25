@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.annotation.Transactional
-import java.util.Locale
 import java.util.UUID
 import kotlin.reflect.full.memberProperties
 
@@ -73,7 +72,6 @@ class NotificationWriteServiceTest : IntegrationTest() {
                 recipientUserId = recipientUser.id!!,
                 postId = post.id!!,
                 commentId = comment.id!!,
-                locale = Locale.KOREAN,
             )
 
         val savedNotification = notificationRepository.findById(notificationId).orElseThrow()
@@ -103,7 +101,6 @@ class NotificationWriteServiceTest : IntegrationTest() {
                 recipientUserId = recipientUser.id!!,
                 postId = post.id!!,
                 commentId = replyComment.id!!,
-                locale = Locale.ENGLISH,
             )
 
         val savedNotification = notificationRepository.findById(notificationId).orElseThrow()
@@ -127,7 +124,6 @@ class NotificationWriteServiceTest : IntegrationTest() {
                 actorUserId = actorUser.id!!,
                 recipientUserIds = listOf(recipientUser.id!!, secondRecipientUser.id!!, recipientUser.id!!),
                 postId = post.id!!,
-                locale = Locale.ENGLISH,
             )
 
         val savedNotification = notificationRepository.findById(notificationId).orElseThrow()
@@ -152,7 +148,6 @@ class NotificationWriteServiceTest : IntegrationTest() {
             notificationWriteService.createFollowNotification(
                 actorUserId = actorUser.id!!,
                 recipientUserId = recipientUser.id!!,
-                locale = Locale.KOREAN,
             )
 
         val savedNotification = notificationRepository.findById(notificationId).orElseThrow()

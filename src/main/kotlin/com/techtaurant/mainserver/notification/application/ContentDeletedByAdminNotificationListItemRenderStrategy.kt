@@ -1,54 +1,26 @@
 package com.techtaurant.mainserver.notification.application
 
-import com.techtaurant.mainserver.notification.dto.NotificationListItemResponse
 import com.techtaurant.mainserver.notification.entity.NotificationArgument
 import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.notification.enums.NotificationType
 import org.springframework.stereotype.Component
-import java.util.UUID
 
 @Component
-internal class ContentDeletedByAdminNotificationListItemRenderStrategy(
-    private val notificationPayloadService: NotificationPayloadService,
-    private val notificationPayloadResourceResolver: NotificationPayloadResourceResolver,
-) : NotificationListItemRenderStrategy {
+internal class ContentDeletedByAdminNotificationListItemRenderStrategy : NotificationListItemRenderStrategy {
     override val type: NotificationType = NotificationType.CONTENT_DELETED_BY_ADMIN
 
-    override fun render(commands: List<NotificationListItemRenderCommand>): Map<UUID, NotificationListItemResponse> {
-        if (commands.isEmpty()) {
-            return emptyMap()
-        }
+    override val requiredTargets: Set<NotificationTargetKey<*>> =
+        setOf(NotificationTargetKeys.USER, NotificationTargetKeys.ORGANIZATION)
 
-        val actorUserIds = commands.mapNotNull { it.arguments.findTargetId(NotificationTargetType.USER) }
-        val actorsById = notificationPayloadResourceResolver.findUsersById(actorUserIds)
-        val actorProfileImageUrlByUserId =
-            notificationPayloadResourceResolver.resolveActorProfileImageUrlByUserId(actorsById)
+    override fun buildMessage(command: NotificationListItemRenderCommand): NotificationListItemMessage {
+        val actor = command.target(NotificationTargetKeys.USER)
+        val organization = command.target(NotificationTargetKeys.ORGANIZATION)
 
-        val organizationIds = commands.mapNotNull { it.arguments.findTargetId(NotificationTargetType.ORGANIZATION) }
-        val organizationsById = notificationPayloadResourceResolver.findOrganizationsById(organizationIds)
-
-        return commands.associate { command ->
-            val recipient = command.recipient
-            val notificationId = recipient.notification.id!!
-            val actor = command.arguments.findTargetId(NotificationTargetType.USER)?.let(actorsById::get)
-            val organization = command.arguments.findTargetId(NotificationTargetType.ORGANIZATION)?.let(organizationsById::get)
-            val media =
-                NotificationPayloadService.NotificationPayloadMedia(
-                    url = notificationPayloadResourceResolver.resolveActorProfileImageUrl(actor, actorProfileImageUrlByUserId),
-                )
-
-            notificationId to
-                NotificationListItemResponse.from(
-                    recipient = recipient,
-                    payloadHtml =
-                        notificationPayloadService.buildPayload(
-                            messageKey = selectMessageKey(command.arguments),
-                            messageArguments = listOf(actor?.name.orEmpty(), organization?.name.orEmpty()),
-                        ),
-                    thumbnailUrl = notificationPayloadService.resolveThumbnailUrl(media),
-                    arguments = command.arguments,
-                )
-        }
+        return NotificationListItemMessage(
+            messageKey = selectMessageKey(command.arguments),
+            messageArguments = listOf(actor?.name.orEmpty(), organization?.name.orEmpty()),
+            thumbnailSource = NotificationThumbnailSource.ActorProfileImage(actor),
+        )
     }
 
     // 삭제된 글·시리즈는 행이 없어 제목을 읽을 수 없으므로, 문구는 삭제된 콘텐츠의 종류만 알려 준다.

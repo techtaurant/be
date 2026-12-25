@@ -1,36 +1,17 @@
 package com.techtaurant.mainserver.notification.application
 
-import com.techtaurant.mainserver.comment.entity.Comment
-import com.techtaurant.mainserver.comment.enums.CommentStatus
-import com.techtaurant.mainserver.comment.infrastructure.out.CommentRepository
-import com.techtaurant.mainserver.common.exception.ApiException
-import com.techtaurant.mainserver.notification.entity.Notification
-import com.techtaurant.mainserver.notification.entity.NotificationArgument
-import com.techtaurant.mainserver.notification.entity.NotificationRecipient
-import com.techtaurant.mainserver.notification.enums.NotificationStatus
 import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.notification.enums.NotificationType
 import com.techtaurant.mainserver.notification.infrastructure.out.NotificationRepository
-import com.techtaurant.mainserver.organization.application.getOrganization
-import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
-import com.techtaurant.mainserver.post.entity.Post
-import com.techtaurant.mainserver.post.enums.PostStatus
-import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
-import com.techtaurant.mainserver.user.entity.User
-import com.techtaurant.mainserver.user.enums.UserStatus
-import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.util.Locale
 import java.util.UUID
 
+// 도메인 서비스가 부르는 알림 생성·삭제 진입점이다. 생성은 타입별 인자만 정해 NotificationCreator에 맡긴다.
 @Service
 class NotificationWriteService(
     private val notificationRepository: NotificationRepository,
-    private val userRepository: UserRepository,
-    private val postRepository: PostRepository,
-    private val commentRepository: CommentRepository,
-    private val organizationRepository: OrganizationRepository,
+    private val notificationCreator: NotificationCreator,
 ) {
     @Transactional
     fun createPostCommentNotification(
@@ -38,25 +19,15 @@ class NotificationWriteService(
         recipientUserId: UUID,
         postId: UUID,
         commentId: UUID,
-        locale: Locale? = null,
-    ): UUID {
-        val actor = resolveActor(actorUserId)
-        val recipients = resolveRecipients(listOf(recipientUserId))
-        resolvePost(postId)
-
-        resolveComment(commentId)
-
-        return createNotification(
-            type = NotificationType.POST_COMMENT,
-            recipients = recipients,
-            argumentSpecs =
-                listOf(
-                    NotificationArgumentSpec(NotificationTargetType.USER, actor.id!!),
-                    NotificationArgumentSpec(NotificationTargetType.POST, postId),
-                    NotificationArgumentSpec(NotificationTargetType.COMMENT, commentId),
-                ),
+    ): UUID =
+        notificationCreator.create(
+            NotificationCreateCommand(
+                type = NotificationType.POST_COMMENT,
+                actorUserId = actorUserId,
+                recipientUserIds = listOf(recipientUserId),
+                argumentSpecs = postCommentArgumentSpecs(postId, commentId),
+            ),
         )
-    }
 
     @Transactional
     fun createCommentReplyNotification(
@@ -64,88 +35,58 @@ class NotificationWriteService(
         recipientUserId: UUID,
         postId: UUID,
         commentId: UUID,
-        locale: Locale? = null,
-    ): UUID {
-        val actor = resolveActor(actorUserId)
-        val recipients = resolveRecipients(listOf(recipientUserId))
-        resolvePost(postId)
-
-        resolveComment(commentId)
-
-        return createNotification(
-            type = NotificationType.COMMENT_REPLY,
-            recipients = recipients,
-            argumentSpecs =
-                listOf(
-                    NotificationArgumentSpec(NotificationTargetType.USER, actor.id!!),
-                    NotificationArgumentSpec(NotificationTargetType.POST, postId),
-                    NotificationArgumentSpec(NotificationTargetType.COMMENT, commentId),
-                ),
+    ): UUID =
+        notificationCreator.create(
+            NotificationCreateCommand(
+                type = NotificationType.COMMENT_REPLY,
+                actorUserId = actorUserId,
+                recipientUserIds = listOf(recipientUserId),
+                argumentSpecs = postCommentArgumentSpecs(postId, commentId),
+            ),
         )
-    }
 
     @Transactional
     fun createFollowerPostNotification(
         actorUserId: UUID,
         recipientUserIds: List<UUID>,
         postId: UUID,
-        locale: Locale? = null,
-    ): UUID {
-        val actor = resolveActor(actorUserId)
-        val recipients = resolveRecipients(recipientUserIds)
-        resolvePost(postId)
-
-        return createNotification(
-            type = NotificationType.FOLLOWER_POST,
-            recipients = recipients,
-            argumentSpecs =
-                listOf(
-                    NotificationArgumentSpec(NotificationTargetType.USER, actor.id!!),
-                    NotificationArgumentSpec(NotificationTargetType.POST, postId),
-                ),
+    ): UUID =
+        notificationCreator.create(
+            NotificationCreateCommand(
+                type = NotificationType.FOLLOWER_POST,
+                actorUserId = actorUserId,
+                recipientUserIds = recipientUserIds,
+                argumentSpecs = listOf(NotificationArgumentSpec(NotificationTargetType.POST, postId)),
+            ),
         )
-    }
 
     @Transactional
     fun createFollowNotification(
         actorUserId: UUID,
         recipientUserId: UUID,
-        locale: Locale? = null,
-    ): UUID {
-        val actor = resolveActor(actorUserId)
-        val recipients = resolveRecipients(listOf(recipientUserId))
-
-        return createNotification(
-            type = NotificationType.FOLLOW,
-            recipients = recipients,
-            argumentSpecs =
-                listOf(
-                    NotificationArgumentSpec(NotificationTargetType.USER, actor.id!!),
-                ),
+    ): UUID =
+        notificationCreator.create(
+            NotificationCreateCommand(
+                type = NotificationType.FOLLOW,
+                actorUserId = actorUserId,
+                recipientUserIds = listOf(recipientUserId),
+            ),
         )
-    }
 
     @Transactional
     fun createPostLikeNotification(
         actorUserId: UUID,
         recipientUserId: UUID,
         postId: UUID,
-        locale: Locale? = null,
-    ): UUID {
-        val actor = resolveActor(actorUserId)
-        val recipients = resolveRecipients(listOf(recipientUserId))
-        resolvePost(postId)
-
-        return createNotification(
-            type = NotificationType.POST_LIKE,
-            recipients = recipients,
-            argumentSpecs =
-                listOf(
-                    NotificationArgumentSpec(NotificationTargetType.USER, actor.id!!),
-                    NotificationArgumentSpec(NotificationTargetType.POST, postId),
-                ),
+    ): UUID =
+        notificationCreator.create(
+            NotificationCreateCommand(
+                type = NotificationType.POST_LIKE,
+                actorUserId = actorUserId,
+                recipientUserIds = listOf(recipientUserId),
+                argumentSpecs = listOf(NotificationArgumentSpec(NotificationTargetType.POST, postId)),
+            ),
         )
-    }
 
     @Transactional
     fun createCommentLikeNotification(
@@ -153,38 +94,22 @@ class NotificationWriteService(
         recipientUserId: UUID,
         postId: UUID,
         commentId: UUID,
-        locale: Locale? = null,
-    ): UUID {
-        val actor = resolveActor(actorUserId)
-        val recipients = resolveRecipients(listOf(recipientUserId))
-        resolvePost(postId)
-
-        resolveComment(commentId)
-
-        return createNotification(
-            type = NotificationType.COMMENT_LIKE,
-            recipients = recipients,
-            argumentSpecs =
-                listOf(
-                    NotificationArgumentSpec(NotificationTargetType.USER, actor.id!!),
-                    NotificationArgumentSpec(NotificationTargetType.POST, postId),
-                    NotificationArgumentSpec(NotificationTargetType.COMMENT, commentId),
-                ),
+    ): UUID =
+        notificationCreator.create(
+            NotificationCreateCommand(
+                type = NotificationType.COMMENT_LIKE,
+                actorUserId = actorUserId,
+                recipientUserIds = listOf(recipientUserId),
+                argumentSpecs = postCommentArgumentSpecs(postId, commentId),
+            ),
         )
-    }
 
     @Transactional
     fun createOrganizationInviteNotification(
         actorUserId: UUID,
         recipientUserIds: List<UUID>,
         organizationId: UUID,
-    ): UUID =
-        createActorOrganizationNotification(
-            NotificationType.ORGANIZATION_INVITE,
-            actorUserId,
-            recipientUserIds,
-            organizationId,
-        )
+    ): UUID = createActorOrganizationNotification(NotificationType.ORGANIZATION_INVITE, actorUserId, recipientUserIds, organizationId)
 
     @Transactional
     fun createOrganizationJoinRequestedNotification(
@@ -192,12 +117,7 @@ class NotificationWriteService(
         recipientUserIds: List<UUID>,
         organizationId: UUID,
     ): UUID =
-        createActorOrganizationNotification(
-            NotificationType.ORGANIZATION_JOIN_REQUESTED,
-            actorUserId,
-            recipientUserIds,
-            organizationId,
-        )
+        createActorOrganizationNotification(NotificationType.ORGANIZATION_JOIN_REQUESTED, actorUserId, recipientUserIds, organizationId)
 
     @Transactional
     fun createOrganizationJoinApprovedNotification(
@@ -274,116 +194,41 @@ class NotificationWriteService(
         actorUserId: UUID,
         recipientUserIds: List<UUID>,
         organizationId: UUID,
-    ): UUID {
-        val actor = resolveActor(actorUserId)
-        val recipients = resolveRecipients(recipientUserIds)
-        organizationRepository.getOrganization(organizationId)
-
-        return createNotification(
-            type = type,
-            recipients = recipients,
-            argumentSpecs =
-                listOf(
-                    NotificationArgumentSpec(NotificationTargetType.USER, actor.id!!),
-                    NotificationArgumentSpec(NotificationTargetType.ORGANIZATION, organizationId),
-                ),
+    ): UUID =
+        notificationCreator.create(
+            NotificationCreateCommand(
+                type = type,
+                actorUserId = actorUserId,
+                recipientUserIds = recipientUserIds,
+                argumentSpecs = listOf(NotificationArgumentSpec(NotificationTargetType.ORGANIZATION, organizationId)),
+            ),
         )
-    }
 
-    // 글과 시리즈는 삭제되면 행이 사라지므로 존재를 확인하지 않고 ID만 남긴다. 삭제 전후 어느 시점에 불러도 같은 알림이 된다.
     private fun createContentDeletedByAdminNotification(
         actorUserId: UUID,
         recipientUserId: UUID,
         organizationId: UUID,
         contentArgumentSpec: NotificationArgumentSpec,
-    ): UUID {
-        val actor = resolveActor(actorUserId)
-        val recipients = resolveRecipients(listOf(recipientUserId))
-        organizationRepository.getOrganization(organizationId)
-
-        return createNotification(
-            type = NotificationType.CONTENT_DELETED_BY_ADMIN,
-            recipients = recipients,
-            argumentSpecs =
-                listOf(
-                    NotificationArgumentSpec(NotificationTargetType.USER, actor.id!!),
-                    NotificationArgumentSpec(NotificationTargetType.ORGANIZATION, organizationId),
-                    contentArgumentSpec,
-                ),
+    ): UUID =
+        notificationCreator.create(
+            NotificationCreateCommand(
+                type = NotificationType.CONTENT_DELETED_BY_ADMIN,
+                actorUserId = actorUserId,
+                recipientUserIds = listOf(recipientUserId),
+                argumentSpecs =
+                    listOf(
+                        NotificationArgumentSpec(NotificationTargetType.ORGANIZATION, organizationId),
+                        contentArgumentSpec,
+                    ),
+            ),
         )
-    }
 
-    private fun createNotification(
-        type: NotificationType,
-        recipients: List<User>,
-        argumentSpecs: List<NotificationArgumentSpec>,
-    ): UUID {
-        if (argumentSpecs.isEmpty()) {
-            throw ApiException(NotificationStatus.NOTIFICATION_ARGUMENT_REQUIRED)
-        }
-
-        val notification =
-            Notification(
-                type = type,
-            )
-
-        argumentSpecs.distinct().forEach { spec ->
-            notification.addArgument(
-                NotificationArgument(
-                    notification = notification,
-                    targetType = spec.targetType,
-                    targetId = spec.targetId,
-                ),
-            )
-        }
-
-        recipients.distinctBy { it.id }.forEach { recipient ->
-            notification.addRecipient(
-                NotificationRecipient(
-                    notification = notification,
-                    recipientUser = recipient,
-                ),
-            )
-        }
-
-        return notificationRepository.save(notification).id!!
-    }
-
-    private fun resolveActor(actorUserId: UUID): User {
-        return userRepository.findById(actorUserId).orElseThrow {
-            ApiException(UserStatus.ID_NOT_FOUND)
-        }
-    }
-
-    private fun resolveRecipients(recipientUserIds: List<UUID>): List<User> {
-        val distinctRecipientIds = recipientUserIds.distinct()
-        if (distinctRecipientIds.isEmpty()) {
-            throw ApiException(NotificationStatus.NOTIFICATION_RECIPIENT_REQUIRED)
-        }
-
-        val recipients = userRepository.findAllById(distinctRecipientIds)
-        if (recipients.size != distinctRecipientIds.size) {
-            throw ApiException(UserStatus.USER_NOT_FOUND)
-        }
-
-        val recipientsById = recipients.associateBy { it.id!! }
-        return distinctRecipientIds.map { recipientId -> recipientsById.getValue(recipientId) }
-    }
-
-    private fun resolvePost(postId: UUID): Post {
-        return postRepository.findById(postId).orElseThrow {
-            ApiException(PostStatus.POST_NOT_FOUND)
-        }
-    }
-
-    private fun resolveComment(commentId: UUID): Comment {
-        return commentRepository.findById(commentId).orElseThrow {
-            ApiException(CommentStatus.COMMENT_NOT_FOUND)
-        }
-    }
-
-    private data class NotificationArgumentSpec(
-        val targetType: NotificationTargetType,
-        val targetId: UUID,
-    )
+    private fun postCommentArgumentSpecs(
+        postId: UUID,
+        commentId: UUID,
+    ): List<NotificationArgumentSpec> =
+        listOf(
+            NotificationArgumentSpec(NotificationTargetType.POST, postId),
+            NotificationArgumentSpec(NotificationTargetType.COMMENT, commentId),
+        )
 }
