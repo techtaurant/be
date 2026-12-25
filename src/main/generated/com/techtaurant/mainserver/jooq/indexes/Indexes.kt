@@ -21,6 +21,7 @@ import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
 import com.techtaurant.mainserver.jooq.tables.OrganizationInvites
+import com.techtaurant.mainserver.jooq.tables.PostCoauthors
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
 import com.techtaurant.mainserver.jooq.tables.PostLikeLog
 import com.techtaurant.mainserver.jooq.tables.PostReadLog
@@ -96,6 +97,7 @@ val IDX_NOTIFICATION_RECIPIENTS_USER_ID_READ_AT_UTC: Index = Internal.createInde
 val IDX_NOTIFICATIONS_TYPE_CREATED_AT: Index = Internal.createIndex(DSL.name("idx_notifications_type_created_at"), Notifications.NOTIFICATIONS, arrayOf(Notifications.NOTIFICATIONS.TYPE, Notifications.NOTIFICATIONS.CREATED_AT.desc()), false)
 val IDX_NOTIFICATIONS_TYPE_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_notifications_type_created_at_utc"), Notifications.NOTIFICATIONS, arrayOf(Notifications.NOTIFICATIONS.TYPE, Notifications.NOTIFICATIONS.CREATED_AT_UTC.desc()), false)
 val IDX_ORGANIZATION_INVITES_INVITEE_USER_ID: Index = Internal.createIndex(DSL.name("idx_organization_invites_invitee_user_id"), OrganizationInvites.ORGANIZATION_INVITES, arrayOf(OrganizationInvites.ORGANIZATION_INVITES.INVITEE_USER_ID), false)
+val IDX_POST_COAUTHORS_USER_ID: Index = Internal.createIndex(DSL.name("idx_post_coauthors_user_id"), PostCoauthors.POST_COAUTHORS, arrayOf(PostCoauthors.POST_COAUTHORS.USER_ID), false)
 val IDX_POST_DAILY_STATS_DATE: Index = Internal.createIndex(DSL.name("idx_post_daily_stats_date"), PostDailyStats.POST_DAILY_STATS, arrayOf(PostDailyStats.POST_DAILY_STATS.STAT_DATE), false)
 val IDX_POST_DAILY_STATS_POST_DATE: Index = Internal.createIndex(DSL.name("idx_post_daily_stats_post_date"), PostDailyStats.POST_DAILY_STATS, arrayOf(PostDailyStats.POST_DAILY_STATS.POST_ID, PostDailyStats.POST_DAILY_STATS.STAT_DATE.desc()), false)
 val IDX_POST_LIKE_LOG_CREATED: Index = Internal.createIndex(DSL.name("idx_post_like_log_created"), PostLikeLog.POST_LIKE_LOG, arrayOf(PostLikeLog.POST_LIKE_LOG.CREATED_AT.desc()), false)

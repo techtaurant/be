@@ -24,6 +24,7 @@ import com.techtaurant.mainserver.jooq.tables.OrganizationFollows
 import com.techtaurant.mainserver.jooq.tables.OrganizationInvites
 import com.techtaurant.mainserver.jooq.tables.OrganizationMembers
 import com.techtaurant.mainserver.jooq.tables.Organizations
+import com.techtaurant.mainserver.jooq.tables.PostCoauthors
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
 import com.techtaurant.mainserver.jooq.tables.PostLikeLog
 import com.techtaurant.mainserver.jooq.tables.PostReadLog
@@ -161,6 +162,11 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
     val ORGANIZATIONS: Organizations get() = Organizations.ORGANIZATIONS
 
     /**
+     * 글의 공동 저자
+     */
+    val POST_COAUTHORS: PostCoauthors get() = PostCoauthors.POST_COAUTHORS
+
+    /**
      * The table <code>public.post_daily_stats</code>.
      */
     val POST_DAILY_STATS: PostDailyStats get() = PostDailyStats.POST_DAILY_STATS
@@ -258,6 +264,7 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
         OrganizationInvites.ORGANIZATION_INVITES,
         OrganizationMembers.ORGANIZATION_MEMBERS,
         Organizations.ORGANIZATIONS,
+        PostCoauthors.POST_COAUTHORS,
         PostDailyStats.POST_DAILY_STATS,
         PostLikeLog.POST_LIKE_LOG,
         PostReadLog.POST_READ_LOG,

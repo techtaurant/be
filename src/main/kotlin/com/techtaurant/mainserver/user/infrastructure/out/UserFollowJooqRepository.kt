@@ -81,6 +81,34 @@ class UserFollowJooqRepository(
             .fetch(USER_FOLLOWS.FOLLOWER_ID)
             .filterNotNull()
 
+    // 팔로우 쌍은 유니크하므로 두 방향 팔로우가 모두 있을 때만 두 행이 나온다.
+    override fun existsMutualFollow(
+        firstUserId: UUID,
+        secondUserId: UUID,
+    ): Boolean {
+        val followCountBetweenUsers =
+            dsl.fetchCount(
+                USER_FOLLOWS,
+                USER_FOLLOWS.FOLLOWER_ID.eq(firstUserId).and(USER_FOLLOWS.FOLLOWING_ID.eq(secondUserId))
+                    .or(USER_FOLLOWS.FOLLOWER_ID.eq(secondUserId).and(USER_FOLLOWS.FOLLOWING_ID.eq(firstUserId))),
+            )
+        return followCountBetweenUsers == 2
+    }
+
+    // 사용자가 팔로우하는 사람 중 사용자를 되돌려 팔로우하는 사람만 남긴다.
+    override fun findMutualFollowUserIds(userId: UUID): List<UUID> {
+        val followBack = USER_FOLLOWS.`as`("follow_back")
+        return dsl.select(USER_FOLLOWS.FOLLOWING_ID)
+            .from(USER_FOLLOWS)
+            .join(followBack)
+            .on(followBack.FOLLOWER_ID.eq(USER_FOLLOWS.FOLLOWING_ID))
+            .and(followBack.FOLLOWING_ID.eq(USER_FOLLOWS.FOLLOWER_ID))
+            .where(USER_FOLLOWS.FOLLOWER_ID.eq(userId))
+            .orderBy(USER_FOLLOWS.CREATED_AT_UTC.desc(), USER_FOLLOWS.FOLLOWING_ID.desc())
+            .fetch(USER_FOLLOWS.FOLLOWING_ID)
+            .filterNotNull()
+    }
+
     private fun fetchUserFollows(
         condition: Condition,
         vararg orderBy: org.jooq.SortField<*>,
