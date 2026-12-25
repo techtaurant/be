@@ -1,27 +1,41 @@
 package com.techtaurant.mainserver.user.infrastructure.out
 
 import com.techtaurant.mainserver.user.entity.UserFollow
-import org.springframework.data.repository.Repository
 import java.util.UUID
 
-interface UserFollowRepository : Repository<UserFollow, UUID>, UserFollowRepositoryCustom {
-    override fun findByFollowerIdAndFollowingId(
+interface UserFollowRepository {
+    fun save(userFollow: UserFollow): UserFollow
+
+    fun delete(userFollow: UserFollow)
+
+    fun deleteAllInBatch()
+
+    fun deleteMutualFollows(
+        firstUserId: UUID,
+        secondUserId: UUID,
+    ): Int
+
+    fun findByFollowerIdAndFollowingId(
         followerId: UUID,
         followingId: UUID,
     ): UserFollow?
 
-    override fun countByFollowerId(followerId: UUID): Long
+    fun countByFollowerId(followerId: UUID): Long
 
-    override fun countByFollowingId(followingId: UUID): Long
+    fun countByFollowingId(followingId: UUID): Long
 
-    override fun findAllByFollowerIdOrderByCreatedAtDesc(followerId: UUID): List<UserFollow>
+    fun findAllByFollowerIdOrderByCreatedAtDesc(followerId: UUID): List<UserFollow>
 
-    override fun findAllByFollowingIdOrderByCreatedAtDesc(followingId: UUID): List<UserFollow>
+    fun findAllByFollowingIdOrderByCreatedAtDesc(followingId: UUID): List<UserFollow>
 
-    override fun findFollowerIdsByFollowingId(followingId: UUID): List<UUID>
+    fun findFollowerIdsByFollowingId(followingId: UUID): List<UUID>
 
-    override fun deleteMutualFollows(
+    // 두 사용자가 서로를 팔로우하고 있을 때만 true다. 한쪽만 팔로우하면 false다.
+    fun existsMutualFollow(
         firstUserId: UUID,
         secondUserId: UUID,
-    ): Int
+    ): Boolean
+
+    // 사용자와 서로 팔로우하는 사용자 ID를 그 사용자가 최근에 팔로우한 순서대로 돌려준다.
+    fun findMutualFollowUserIds(userId: UUID): List<UUID>
 }

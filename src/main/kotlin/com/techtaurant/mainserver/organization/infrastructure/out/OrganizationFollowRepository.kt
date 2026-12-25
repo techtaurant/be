@@ -1,0 +1,22 @@
+package com.techtaurant.mainserver.organization.infrastructure.out
+
+import com.techtaurant.mainserver.organization.entity.OrganizationFollow
+import java.util.UUID
+
+interface OrganizationFollowRepository {
+    fun saveIfAbsent(follow: OrganizationFollow)
+
+    fun deleteByOrganizationIdAndUserId(
+        organizationId: UUID,
+        userId: UUID,
+    )
+
+    fun countByOrganizationId(organizationId: UUID): Long
+
+    fun findFollowerIdsByOrganizationId(organizationId: UUID): List<UUID>
+
+    fun existsByOrganizationIdAndUserId(
+        organizationId: UUID,
+        userId: UUID,
+    ): Boolean
+}

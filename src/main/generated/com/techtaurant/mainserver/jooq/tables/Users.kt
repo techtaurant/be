@@ -5,12 +5,15 @@ package com.techtaurant.mainserver.jooq.tables
 
 
 import com.techtaurant.mainserver.jooq.Public
+import com.techtaurant.mainserver.jooq.enums.UserProvider
+import com.techtaurant.mainserver.jooq.enums.UserRole
 import com.techtaurant.mainserver.jooq.indexes.IDX_USERS_NAME_TRGM
 import com.techtaurant.mainserver.jooq.keys.UK_USERS_NAME
 import com.techtaurant.mainserver.jooq.keys.USERS_IDENTIFIER_PROVIDER_KEY
 import com.techtaurant.mainserver.jooq.keys.USERS_PKEY
 import com.techtaurant.mainserver.jooq.keys.USERS__FK_USERS_SERVICE_PROFILE_IMAGE_ATTACHMENT
 import com.techtaurant.mainserver.jooq.tables.records.UsersRecord
+import com.techtaurant.mainserver.security.enums.OAuthProvider
 
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -37,6 +40,7 @@ import org.jooq.TableField
 import org.jooq.TableOptions
 import org.jooq.UniqueKey
 import org.jooq.impl.DSL
+import org.jooq.impl.EnumConverter
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 
@@ -96,7 +100,7 @@ open class Users(
     /**
      * The column <code>public.users.provider</code>.
      */
-    val PROVIDER: TableField<UsersRecord, String?> = createField(DSL.name("provider"), SQLDataType.VARCHAR.nullable(false), this, "")
+    val PROVIDER: TableField<UsersRecord, OAuthProvider?> = createField(DSL.name("provider"), SQLDataType.VARCHAR.nullable(false).asEnumDataType(UserProvider::class.java), this, "", EnumConverter<UserProvider, OAuthProvider>(UserProvider::class.java, OAuthProvider::class.java))
 
     /**
      * The column <code>public.users.identifier</code>.
@@ -106,7 +110,7 @@ open class Users(
     /**
      * The column <code>public.users.role</code>.
      */
-    val ROLE: TableField<UsersRecord, String?> = createField(DSL.name("role"), SQLDataType.VARCHAR.nullable(false), this, "")
+    val ROLE: TableField<UsersRecord, com.techtaurant.mainserver.user.enums.UserRole?> = createField(DSL.name("role"), SQLDataType.VARCHAR.nullable(false).asEnumDataType(UserRole::class.java), this, "", EnumConverter<UserRole, com.techtaurant.mainserver.user.enums.UserRole>(UserRole::class.java, com.techtaurant.mainserver.user.enums.UserRole::class.java))
 
     /**
      * The column <code>public.users.profile_image_url</code>.

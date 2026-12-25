@@ -15,6 +15,8 @@ import java.util.UUID
  * @property title 게시물 제목
  * @property content 게시물 본문
  * @property author 작성자 정보
+ * @property organization 게시물이 발행된 조직 정보 (개인 글이면 null)
+ * @property coauthors 공동 저자 목록 (지정된 순서, 없으면 빈 배열)
  * @property category 카테고리 정보
  * @property tags 태그 목록
  * @property viewCount 조회수
@@ -23,6 +25,8 @@ import java.util.UUID
  * @property likeStatus 현재 사용자의 좋아요 상태
  * @property status 게시물 상태 (DRAFT: 임시저장, PUBLISHED: 발행, PRIVATE: 비공개)
  * @property isRead 현재 사용자가 읽음 표시한 게시물인지 여부 (비회원은 항상 false)
+ * @property canEdit 현재 사용자가 수정할 수 있는 게시물인지 여부 (비회원은 항상 false)
+ * @property canDelete 현재 사용자가 삭제할 수 있는 게시물인지 여부 (비회원은 항상 false)
  * @property thumbnailAttachmentId 대표 썸네일로 지정된 첨부 ID
  * @property attachmentPresignedUrls attachmentId와 presigned URL 매핑 목록
  * @property createdAt 작성일
@@ -38,6 +42,10 @@ data class PostDetailResponse(
     val content: String,
     @field:Schema(description = "작성자 정보")
     val author: AuthorResponse,
+    @field:Schema(description = "게시물이 발행된 조직 정보 (개인 글이면 null)", nullable = true)
+    val organization: PostOrganizationResponse?,
+    @field:Schema(description = "공동 저자 목록 (지정된 순서, 없으면 빈 배열)")
+    val coauthors: List<PostCoauthorResponse>,
     @field:Schema(description = "카테고리 정보")
     val category: CategoryResponse?,
     @field:Schema(description = "태그 목록")
@@ -54,6 +62,10 @@ data class PostDetailResponse(
     val status: PostStatusEnum,
     @field:Schema(description = "현재 사용자가 읽음 표시한 게시물인지 여부")
     val isRead: Boolean,
+    @field:Schema(description = "현재 사용자가 이 게시물을 수정할 수 있는지 여부 (비회원은 항상 false)")
+    val canEdit: Boolean,
+    @field:Schema(description = "현재 사용자가 이 게시물을 삭제할 수 있는지 여부 (조직 관리자는 다른 멤버의 조직 글도 true, 비회원은 항상 false)")
+    val canDelete: Boolean,
     @field:Schema(
         description =
             "대표 썸네일로 지정된 첨부 ID (지정하지 않았으면 null). " +
@@ -76,6 +88,10 @@ data class PostDetailResponse(
          * @param post 게시물 엔티티
          * @param likeStatus 현재 사용자의 좋아요 상태
          * @param isRead 현재 사용자가 읽음 표시한 게시물인지 여부
+         * @param canEdit 현재 사용자가 수정할 수 있는 게시물인지 여부
+         * @param canDelete 현재 사용자가 삭제할 수 있는 게시물인지 여부
+         * @param organization 게시물이 발행된 조직 정보 (개인 글이면 null)
+         * @param coauthors 공동 저자 목록 (지정된 순서)
          * @param attachmentPresignedUrls attachmentId와 presigned URL 매핑 목록
          * @return 게시물 상세 응답 DTO
          */
@@ -83,7 +99,11 @@ data class PostDetailResponse(
             post: Post,
             likeStatus: LikeStatus,
             isRead: Boolean,
+            canEdit: Boolean,
+            canDelete: Boolean,
             authorProfileImageUrl: String,
+            organization: PostOrganizationResponse?,
+            coauthors: List<PostCoauthorResponse>,
             content: String = post.content,
             attachmentPresignedUrls: List<PostDetailAttachmentPresignedUrlResponse> = emptyList(),
         ): PostDetailResponse =
@@ -92,6 +112,8 @@ data class PostDetailResponse(
                 title = post.title,
                 content = content,
                 author = AuthorResponse.from(post.author, authorProfileImageUrl),
+                organization = organization,
+                coauthors = coauthors,
                 category = post.category?.let { CategoryResponse.from(it) },
                 tags = post.tags.map { PostListTagResponse.from(it) },
                 viewCount = post.viewCount,
@@ -100,6 +122,8 @@ data class PostDetailResponse(
                 likeStatus = likeStatus,
                 status = post.status,
                 isRead = isRead,
+                canEdit = canEdit,
+                canDelete = canDelete,
                 thumbnailAttachmentId = post.thumbnailImage,
                 attachmentPresignedUrls = attachmentPresignedUrls,
                 createdAt = post.createdAt,

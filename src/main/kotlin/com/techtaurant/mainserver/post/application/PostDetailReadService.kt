@@ -9,6 +9,7 @@ import com.techtaurant.mainserver.post.dto.PostDetailResponse
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.post.infrastructure.out.PostCoauthorRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostLikeLogRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostReadLogRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
@@ -29,11 +30,15 @@ class PostDetailReadService(
     private val postReadLogRepository: PostReadLogRepository,
     private val attachmentService: AttachmentService,
     private val userProfileImageResolver: UserProfileImageResolver,
+    private val postPermissionPolicy: PostPermissionPolicy,
+    private val postOrganizationResolver: PostOrganizationResolver,
+    private val postCoauthorResolver: PostCoauthorResolver,
+    private val postCoauthorRepository: PostCoauthorRepository,
 ) {
     /**
      * 게시물 상세 정보를 조회합니다.
      * 조회 로그 기록은 POST /open-api/posts/{postId}/view-logs API가 담당하므로 여기서는 기록하지 않습니다.
-     * DRAFT/PRIVATE 상태의 게시물은 작성자만 조회할 수 있습니다.
+     * DRAFT/PRIVATE 상태의 게시물은 작성자와 공동 저자만 조회할 수 있습니다.
      *
      * @param postId 게시물 ID
      * @param userId 조회한 사용자 ID (비회원인 경우 null)
@@ -51,7 +56,7 @@ class PostDetailReadService(
     }
 
     /**
-     * 현재 로그인 사용자가 작성한 게시물 상세 정보를 조회합니다.
+     * 현재 로그인 사용자가 작성했거나 공동 저자로 참여한 게시물 상세 정보를 조회합니다.
      *
      * 공개 캐시 경로와 분리된 인증 전용 조회이며, 작성자 미리보기 성격이므로 조회 로그를 기록하지 않습니다.
      */
@@ -62,7 +67,7 @@ class PostDetailReadService(
     ): PostDetailResponse {
         val post = getAccessiblePostDetailById(postId, userId)
 
-        if (post.author.id != userId) {
+        if (!isWriter(post, userId)) {
             throw ApiException(PostStatus.POST_NOT_FOUND)
         }
 
@@ -79,13 +84,19 @@ class PostDetailReadService(
                 ?: throw ApiException(PostStatus.POST_NOT_FOUND)
 
         if (post.status != PostStatusEnum.PUBLISHED) {
-            if (userId == null || post.author.id != userId) {
+            if (userId == null || !isWriter(post, userId)) {
                 throw ApiException(PostStatus.POST_NOT_FOUND)
             }
         }
 
         return post
     }
+
+    // 공동 저자는 글을 고칠 수 있으므로 비공개·임시 저장 글도 작성자처럼 읽을 수 있어야 한다.
+    private fun isWriter(
+        post: Post,
+        userId: UUID,
+    ): Boolean = post.author.id == userId || userId in postCoauthorRepository.findCoauthorIdsByPostId(post.id!!)
 
     private fun toPostDetailResponse(
         post: Post,
@@ -96,12 +107,19 @@ class PostDetailReadService(
         val isRead = resolveReadStatus(postId, userId)
         val attachmentPresignedUrls = getAttachmentPresignedUrls(postId)
         val authorProfileImageUrl = userProfileImageResolver.resolve(post.author)
+        val permission = postPermissionPolicy.getPostPermission(post, userId)
+        val organization = post.organizationId?.let { postOrganizationResolver.resolve(listOf(post))[it] }
+        val coauthors = postCoauthorResolver.resolve(listOf(post))[postId].orEmpty()
 
         return PostDetailResponse.from(
             post = post,
             likeStatus = likeStatus,
             isRead = isRead,
+            canEdit = permission.canEdit,
+            canDelete = permission.canDelete,
             authorProfileImageUrl = authorProfileImageUrl,
+            organization = organization,
+            coauthors = coauthors,
             attachmentPresignedUrls = attachmentPresignedUrls,
         )
     }

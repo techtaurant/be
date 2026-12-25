@@ -3,22 +3,26 @@ package com.techtaurant.mainserver.attachment.infrastructure.out
 import com.techtaurant.mainserver.attachment.entity.Attachment
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
-import org.springframework.data.repository.Repository
 import java.time.Instant
 import java.util.UUID
 
-interface AttachmentRepository : Repository<Attachment, UUID>, AttachmentRepositoryCustom {
-    override fun save(attachment: Attachment): Attachment
+interface AttachmentRepository {
+    fun save(attachment: Attachment): Attachment
 
-    override fun saveAll(attachments: Iterable<Attachment>): List<Attachment>
+    fun saveAll(attachments: Iterable<Attachment>): List<Attachment>
 
-    override fun deleteAll(attachments: Iterable<Attachment>)
+    fun deleteAll(attachments: Iterable<Attachment>)
 
-    override fun deleteAllInBatch()
+    fun deleteAllInBatch()
 
-    override fun existsById(id: UUID): Boolean
+    fun existsById(id: UUID): Boolean
 
-    override fun findAllById(ids: Iterable<UUID>): List<Attachment>
+    fun deleteAllByReferenceIdAndReferenceType(
+        referenceId: UUID,
+        referenceType: AttachmentReferenceType,
+    )
+
+    fun findAllById(ids: Iterable<UUID>): List<Attachment>
 
     /**
      * 첨부 확정 트랜잭션 동안 요청된 첨부 행을 ID 순서로 잠급니다.
@@ -26,7 +30,7 @@ interface AttachmentRepository : Repository<Attachment, UUID>, AttachmentReposit
      * @param ids 잠글 첨부 ID 목록
      * @return 존재하는 첨부 목록
      */
-    override fun findAllByIdForUpdate(ids: Iterable<UUID>): List<Attachment>
+    fun findAllByIdForUpdate(ids: Iterable<UUID>): List<Attachment>
 
     /**
      * 요청된 첨부의 소유 대상만 한 번의 UPDATE로 기록합니다.
@@ -34,7 +38,7 @@ interface AttachmentRepository : Repository<Attachment, UUID>, AttachmentReposit
      * @param referenceId 기록할 연관 도메인 PK
      * @param attachmentIds 갱신할 첨부 ID 목록
      */
-    override fun updateReferenceIdByIds(
+    fun updateReferenceIdByIds(
         referenceId: UUID,
         attachmentIds: List<UUID>,
     )
@@ -52,35 +56,30 @@ interface AttachmentRepository : Repository<Attachment, UUID>, AttachmentReposit
      * @param limit 최대 반환 건수
      * @return 조건에 맞는 첨부 목록
      */
-    override fun findAllUnclaimedByStatusAndCreatedAtBefore(
+    fun findAllUnclaimedByStatusAndCreatedAtBefore(
         status: AttachmentStatus,
         createdAtBefore: Instant,
         limit: Int,
     ): List<Attachment>
 
-    override fun findAllByObjectKeyInAndStatus(
+    fun findAllByObjectKeyInAndStatus(
         objectKeys: List<String>,
         status: AttachmentStatus,
     ): List<Attachment>
 
-    override fun findAllByReferenceIdAndReferenceType(
+    fun findAllByReferenceIdAndReferenceType(
         referenceId: UUID,
         referenceType: AttachmentReferenceType,
     ): List<Attachment>
 
-    override fun findAllByReferenceIdAndReferenceTypeAndIdNotIn(
+    fun findAllByReferenceIdAndReferenceTypeAndIdNotIn(
         referenceId: UUID,
         referenceType: AttachmentReferenceType,
         attachmentIds: List<UUID>,
     ): List<Attachment>
 
-    override fun findAllByReferenceIdInAndReferenceType(
+    fun findAllByReferenceIdInAndReferenceType(
         referenceIds: List<UUID>,
         referenceType: AttachmentReferenceType,
     ): List<Attachment>
-
-    override fun deleteAllByReferenceIdAndReferenceType(
-        referenceId: UUID,
-        referenceType: AttachmentReferenceType,
-    )
 }

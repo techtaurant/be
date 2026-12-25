@@ -65,6 +65,11 @@ class PostListReadServiceTest {
             postViewerStateReadService = postViewerStateReadService,
             userProfileImageResolver = userProfileImageResolver,
             expiredDraftCleanupService = expiredDraftCleanupService,
+            postPermissionPolicy = PostPermissionPolicy(mockk(), emptyPostCoauthorRepository()),
+            postOrganizationResolver = PostOrganizationResolver(mockk(), attachmentService),
+            postCoauthorResolver = PostCoauthorResolver(emptyPostCoauthorRepository(), mockk(), userProfileImageResolver),
+            seriesPostRepository = mockk { every { countSeriesByPostIds(any()) } returns emptyMap() },
+            organizationRepository = mockk(),
         )
 
     private lateinit var testUser: User
@@ -601,6 +606,7 @@ class PostListReadServiceTest {
         fun getPosts_hasMorePosts_returnsHasNextTrue() {
             // given
             val posts = (1..3).map { createPost(testUser) }
+            posts.first().content = "가".repeat(2000) + "끝"
             every {
                 postRepository.findPostsWithConditions(
                     cursor = null,
@@ -630,7 +636,10 @@ class PostListReadServiceTest {
             // then
             assertThat(result.hasNext).isTrue()
             assertThat(result.nextCursor).isNotNull()
-            assertThat(result.content).hasSize(2)
+            assertThat(result.size).isEqualTo(2)
+            assertThat(result.content.map { it.id }).containsExactly(posts[0].id, posts[1].id)
+            assertThat(result.content.first().content).isEqualTo("가".repeat(2000))
+            assertThat(result.content.last().content).isEqualTo(posts[1].content)
         }
 
         @Test

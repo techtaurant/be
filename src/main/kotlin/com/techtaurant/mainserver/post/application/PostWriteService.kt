@@ -4,7 +4,14 @@ import com.techtaurant.mainserver.attachment.application.AttachmentService
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.lock.DistributedLock
+import com.techtaurant.mainserver.common.status.StatusIfs
 import com.techtaurant.mainserver.notification.application.NotificationWriteService
+import com.techtaurant.mainserver.organization.application.getOrganization
+import com.techtaurant.mainserver.organization.application.validateMember
+import com.techtaurant.mainserver.organization.enums.OrganizationStatus
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationFollowRepository
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.post.dto.CreatePostRequest
 import com.techtaurant.mainserver.post.dto.PostResponse
 import com.techtaurant.mainserver.post.dto.UpdatePostRequest
@@ -14,7 +21,9 @@ import com.techtaurant.mainserver.post.entity.Tag
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.post.infrastructure.out.CategoryRepository
+import com.techtaurant.mainserver.post.infrastructure.out.PostCoauthorRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
+import com.techtaurant.mainserver.series.application.SeriesPostService
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserStatus
 import com.techtaurant.mainserver.user.infrastructure.out.UserFollowRepository
@@ -33,6 +42,12 @@ class PostWriteService(
     private val distributedLock: DistributedLock,
     private val attachmentService: AttachmentService,
     private val notificationWriteService: NotificationWriteService,
+    private val organizationRepository: OrganizationRepository,
+    private val organizationMemberRepository: OrganizationMemberRepository,
+    private val organizationFollowRepository: OrganizationFollowRepository,
+    private val postPermissionPolicy: PostPermissionPolicy,
+    private val postCoauthorRepository: PostCoauthorRepository,
+    private val seriesPostService: SeriesPostService,
 ) {
     companion object {
         private const val MAX_CATEGORY_DEPTH = 5
@@ -43,11 +58,17 @@ class PostWriteService(
      * 카테고리/태그 생성 시 락과 트랜잭션이 함께 관리되며, 게시물 저장은 별도 트랜잭션에서 수행됩니다.
      * DRAFT 상태일 경우 빈 제목/본문에 기본값을 설정하고, PUBLISHED/PRIVATE 상태일 경우 제목/본문이 필수입니다.
      * 썸네일은 상태와 무관하게 저장하며, DRAFT는 첨부를 확정하지 않으므로 tmp 경로의 미확정 첨부를 그대로 가리킵니다.
+     * 발행 대상 조직을 지정하면 그 조직 멤버만 작성할 수 있고, 카테고리는 조직 카테고리에서 찾거나 만듭니다.
+     * 공동 저자는 작성자와 서로 팔로우하는 사용자만, 조직 글이면 그 조직 멤버만 지정할 수 있습니다.
+     * 고른 시리즈마다 맨 뒤에 글을 담으며, 시리즈 글 추가 API와 같은 규칙이라 발행한 글만 담을 수 있습니다.
      *
      * @param userId 작성자 ID
      * @param request 게시물 생성 요청
      * @return 생성된 게시물 응답
-     * @throws ApiException 카테고리 depth 초과 시 CATEGORY_DEPTH_EXCEEDED, 필수 필드 누락 시 TITLE_REQUIRED/CONTENT_REQUIRED
+     * @throws ApiException 카테고리 depth 초과 시 CATEGORY_DEPTH_EXCEEDED, 필수 필드 누락 시 TITLE_REQUIRED/CONTENT_REQUIRED,
+     * 없는 조직이면 ORGANIZATION_NOT_FOUND, 조직 멤버가 아니면 ORGANIZATION_MEMBER_REQUIRED,
+     * 공동 저자가 작성자 본인이면 CANNOT_ADD_SELF_AS_COAUTHOR, 맞팔로우가 아니면 COAUTHOR_NOT_MUTUAL_FOLLOW, 조직 비멤버면 COAUTHOR_NOT_ORGANIZATION_MEMBER,
+     * 시리즈를 다룰 수 없거나 담을 수 없는 글이면 SERIES_NOT_FOUND/ORGANIZATION_MEMBER_REQUIRED/CANNOT_MODIFY_OTHERS_SERIES/SERIES_POST_NOT_ALLOWED
      */
     @Transactional
     fun createPost(
@@ -55,6 +76,9 @@ class PostWriteService(
         request: CreatePostRequest,
     ): PostResponse {
         val author = findUserById(userId)
+        request.organizationId?.let { organizationId -> validateOrganizationWriter(organizationId, userId) }
+        val coauthorIds = request.coauthorIds.orEmpty().distinct()
+        validateNewCoauthors(userId, request.organizationId, coauthorIds)
         val status = request.status ?: PostStatusEnum.PUBLISHED
 
         val title =
@@ -79,7 +103,7 @@ class PostWriteService(
                 else -> request.content
             }
 
-        val category = resolveCategory(request.categoryPath, author)
+        val category = resolveCategory(request.categoryPath, author, request.organizationId)
         val tags = resolvePostTags(request.tags)
 
         val post =
@@ -89,6 +113,7 @@ class PostWriteService(
                 author = author,
                 category = category,
                 status = status,
+                organizationId = request.organizationId,
             ).apply { replaceTags(tags) }
 
         request.createdAt?.let { post.createdAt = it }
@@ -100,6 +125,8 @@ class PostWriteService(
                 request.thumbnailAttachmentId,
             )
         val savedPost = postRepository.save(post)
+        postCoauthorRepository.saveCoauthors(savedPost.id!!, coauthorIds)
+        request.seriesIds?.let { seriesIds -> seriesPostService.replacePostSeries(userId, savedPost, seriesIds) }
 
         // thumbnail_image는 attachments를 참조하는 FK라, 존재하지 않는 첨부 ID가 오면
         // 존재 검증보다 먼저 쓰일 경우 NOT_FOUND 대신 FK 위반으로 실패한다.
@@ -132,7 +159,9 @@ class PostWriteService(
 
     /**
      * 게시물을 수정합니다.
-     * 요청에 포함된 필드만 업데이트하며, 작성자 권한을 검증합니다.
+     * 요청에 포함된 필드만 업데이트하며, 작성자 또는 공동 저자인지 검증합니다. 조직 글은 그 조직 멤버인 작성자와 공동 저자만 고칠 수 있습니다.
+     * 공동 저자 목록은 작성자만 바꿀 수 있고, 새로 더하는 사용자만 맞팔로우와 조직 멤버 여부를 확인합니다.
+     * 시리즈 목록을 보내면 새로 고른 시리즈 맨 뒤에 담고 빠진 시리즈에서 빼며, 요청한 사람이 다룰 수 없는 시리즈는 그대로 둡니다.
      * 상태 전환 시 DRAFT를 제외한 상태는 제목과 본문이 필수입니다.
      * DRAFT 상태에서는 생성 경로와 동일하게 첨부 확정과 orphan 정리 없이 첨부 소유와 썸네일만 기록합니다.
      * 본문, 첨부 목록, 썸네일 중 하나라도 전달되면 본문 참조와 현재 썸네일을 기준으로 orphan 첨부를 정리합니다.
@@ -141,7 +170,10 @@ class PostWriteService(
      * @param request 게시물 수정 요청
      * @param userId 요청 사용자 ID
      * @return 수정된 게시물 응답
-     * @throws ApiException 게시물 없음(POST_NOT_FOUND), 권한 없음(CANNOT_MODIFY_OTHERS_POST), 필수 필드 누락(TITLE_REQUIRED/CONTENT_REQUIRED)
+     * @throws ApiException 게시물 없음(POST_NOT_FOUND), 권한 없음(CANNOT_MODIFY_OTHERS_POST), 조직을 떠난 작성자(ORGANIZATION_MEMBER_REQUIRED),
+     * 필수 필드 누락(TITLE_REQUIRED/CONTENT_REQUIRED), 공동 저자 목록을 바꾸려는 공동 저자(CANNOT_MODIFY_COAUTHORS),
+     * 공동 저자 검증 실패(CANNOT_ADD_SELF_AS_COAUTHOR/COAUTHOR_NOT_MUTUAL_FOLLOW/COAUTHOR_NOT_ORGANIZATION_MEMBER),
+     * 시리즈 담기 실패(SERIES_NOT_FOUND/CANNOT_MODIFY_OTHERS_SERIES/SERIES_POST_NOT_ALLOWED)
      */
     @Transactional
     fun updatePost(
@@ -153,13 +185,14 @@ class PostWriteService(
             postRepository.findPostByIdWithAuthorForUpdate(postId)
                 ?: throw ApiException(PostStatus.POST_NOT_FOUND)
 
-        if (post.author.id != userId) {
-            throw ApiException(PostStatus.CANNOT_MODIFY_OTHERS_POST)
+        if (!postPermissionPolicy.getPostPermission(post, userId).canEdit) {
+            throw ApiException(resolvePermissionDeniedStatus(post, userId))
         }
 
+        request.coauthorIds?.let { coauthorIds -> replaceCoauthors(post, coauthorIds.distinct(), userId) }
         request.title?.let { post.title = it }
         request.content?.let { post.content = it }
-        request.categoryPath?.let { post.category = resolveCategory(it, post.author) }
+        request.categoryPath?.let { post.category = resolveCategory(it, post.author, post.organizationId) }
         request.tags?.let { post.replaceTags(resolvePostTags(it)) }
 
         request.status?.let { newStatus ->
@@ -225,16 +258,19 @@ class PostWriteService(
         }
 
         val savedPost = postRepository.save(post)
+        // 담기 규칙이 글 상태와 공동 저자를 보므로 둘을 반영한 뒤에 시리즈를 맞춘다.
+        request.seriesIds?.let { seriesIds -> seriesPostService.replacePostSeries(userId, savedPost, seriesIds) }
         return PostResponse.from(savedPost)
     }
 
     /**
      * 게시물을 삭제합니다.
      * 연관된 S3 첨부파일과 DB 레코드를 함께 삭제합니다.
+     * 조직 관리자는 다른 멤버의 조직 글도 지울 수 있고, 그때는 작성자에게 관리자 삭제 알림을 보냅니다.
      *
      * @param postId 게시물 ID
      * @param userId 요청 사용자 ID
-     * @throws ApiException 게시물 없음(POST_NOT_FOUND), 권한 없음(CANNOT_MODIFY_OTHERS_POST)
+     * @throws ApiException 게시물 없음(POST_NOT_FOUND), 권한 없음(CANNOT_MODIFY_OTHERS_POST), 조직을 떠난 작성자(ORGANIZATION_MEMBER_REQUIRED)
      */
     @Transactional
     fun deletePost(
@@ -245,13 +281,79 @@ class PostWriteService(
             postRepository.findPostByIdWithAuthorForUpdate(postId)
                 ?: throw ApiException(PostStatus.POST_NOT_FOUND)
 
-        if (post.author.id != userId) {
-            throw ApiException(PostStatus.CANNOT_MODIFY_OTHERS_POST)
+        if (!postPermissionPolicy.getPostPermission(post, userId).canDelete) {
+            throw ApiException(resolvePermissionDeniedStatus(post, userId))
         }
 
         post.thumbnailImage = null
         attachmentService.deleteAttachmentsByReference(postId, AttachmentReferenceType.POST)
         postRepository.delete(post)
+
+        val authorId = post.author.id!!
+        if (authorId != userId) {
+            notificationWriteService.createPostDeletedByAdminNotification(
+                actorUserId = userId,
+                recipientUserId = authorId,
+                organizationId = requireNotNull(post.organizationId),
+                postId = postId,
+            )
+        }
+    }
+
+    // 자기 글인데 거절됐다면 조직을 떠난 작성자이므로 남의 글 수정과 구분해 알려 준다.
+    private fun resolvePermissionDeniedStatus(
+        post: Post,
+        userId: UUID,
+    ): StatusIfs = if (post.author.id == userId) OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED else PostStatus.CANNOT_MODIFY_OTHERS_POST
+
+    // 공동 저자는 작성자가 맞팔로우하는 사람 중에서 고르므로 목록은 작성자만 바꾼다.
+    // 이미 지정된 공동 저자는 그 뒤 팔로우를 끊거나 조직을 떠나도 목록을 다시 보낼 때 막지 않도록 새로 더하는 사용자만 검증한다.
+    private fun replaceCoauthors(
+        post: Post,
+        requestedCoauthorIds: List<UUID>,
+        editorId: UUID,
+    ) {
+        val postId = post.id!!
+        val currentCoauthorIds = postCoauthorRepository.findCoauthorIdsByPostId(postId).toSet()
+        if (requestedCoauthorIds.toSet() == currentCoauthorIds) {
+            return
+        }
+        if (post.author.id != editorId) {
+            throw ApiException(PostStatus.CANNOT_MODIFY_COAUTHORS)
+        }
+
+        val addedCoauthorIds = requestedCoauthorIds.filterNot { it in currentCoauthorIds }
+        validateNewCoauthors(editorId, post.organizationId, addedCoauthorIds)
+        postCoauthorRepository.deleteCoauthorsExcept(postId, requestedCoauthorIds)
+        postCoauthorRepository.saveCoauthors(postId, addedCoauthorIds)
+    }
+
+    private fun validateNewCoauthors(
+        authorId: UUID,
+        organizationId: UUID?,
+        coauthorIds: List<UUID>,
+    ) {
+        if (coauthorIds.isEmpty()) {
+            return
+        }
+        if (authorId in coauthorIds) {
+            throw ApiException(PostStatus.CANNOT_ADD_SELF_AS_COAUTHOR)
+        }
+
+        val mutualFollowUserIds = userFollowRepository.findMutualFollowUserIds(authorId).toSet()
+        if (!mutualFollowUserIds.containsAll(coauthorIds)) {
+            throw ApiException(PostStatus.COAUTHOR_NOT_MUTUAL_FOLLOW)
+        }
+
+        val isEveryCoauthorOrganizationMember =
+            organizationId == null ||
+                coauthorIds.all {
+                        coauthorId ->
+                    organizationMemberRepository.findByOrganizationIdAndUserId(organizationId, coauthorId) != null
+                }
+        if (!isEveryCoauthorOrganizationMember) {
+            throw ApiException(PostStatus.COAUTHOR_NOT_ORGANIZATION_MEMBER)
+        }
     }
 
     private fun findUserById(userId: UUID): User {
@@ -260,9 +362,26 @@ class PostWriteService(
         }
     }
 
+    private fun validateOrganizationWriter(
+        organizationId: UUID,
+        userId: UUID,
+    ) {
+        organizationRepository.getOrganization(organizationId)
+        organizationMemberRepository.validateMember(organizationId, userId)
+    }
+
+    // 조직 글은 작성자 팔로워와 조직 팔로워 모두에게 알린다. 두 목록에 다 있는 사람은 한 번만 받고,
+    // 조직을 팔로우한 작성자 본인은 받는 사람에서 뺀다.
     private fun createFollowerPostNotification(post: Post) {
         val authorId = post.author.id ?: return
-        val followerIds = userFollowRepository.findFollowerIdsByFollowingId(authorId)
+        val authorFollowerIds = userFollowRepository.findFollowerIdsByFollowingId(authorId)
+        val followerIds =
+            if (post.organizationId == null) {
+                authorFollowerIds
+            } else {
+                val organizationFollowerIds = organizationFollowRepository.findFollowerIdsByOrganizationId(post.organizationId)
+                (authorFollowerIds + organizationFollowerIds).distinct() - authorId
+            }
         if (followerIds.isEmpty()) {
             return
         }
@@ -295,12 +414,14 @@ class PostWriteService(
      * 존재하지 않는 카테고리는 자동으로 생성되며, 동시성 제어를 위해 락을 사용합니다.
      *
      * @param categoryPath 카테고리 경로 (예: "java/spring")
-     * @param user 카테고리 소유자
+     * @param author 글 작성자 (개인 글이면 카테고리 소유자)
+     * @param organizationId 발행 대상 조직 ID (조직 글이면 카테고리 소유자, 개인 글이면 null)
      * @return 카테고리 엔티티 (경로가 없으면 null)
      */
     private fun resolveCategory(
         categoryPath: String?,
-        user: User,
+        author: User,
+        organizationId: UUID?,
     ): Category? {
         if (categoryPath.isNullOrBlank()) {
             return null
@@ -322,17 +443,20 @@ class PostWriteService(
         for ((index, curPathSegment) in pathSegments.withIndex()) {
             totalPath = if (totalPath.isEmpty()) curPathSegment else "$totalPath/$curPathSegment"
 
-            val lockKey = "category:${user.id}:$totalPath"
+            // 카테고리 소유자가 사용자 또는 조직이므로 락 키에 소유자 유형을 넣어 category:{소유자 유형}:{소유자 ID}:{경로} 형식으로 맞춘다.
+            val lockKey =
+                if (organizationId == null) "category:USER:${author.id}:$totalPath" else "category:ORGANIZATION:$organizationId:$totalPath"
             parentCategory =
                 distributedLock.withLockAndTransaction(lockKey) {
-                    categoryRepository.findByUserAndPath(user, totalPath)
+                    findCategory(totalPath, author, organizationId)
                         ?: categoryRepository.save(
                             Category(
-                                user = user,
+                                user = author.takeIf { organizationId == null },
                                 name = curPathSegment,
                                 path = totalPath,
                                 depth = index + 1,
                                 parent = parentCategory,
+                                organizationId = organizationId,
                             ),
                         )
                 }
@@ -340,6 +464,17 @@ class PostWriteService(
 
         return parentCategory
     }
+
+    private fun findCategory(
+        path: String,
+        author: User,
+        organizationId: UUID?,
+    ): Category? =
+        if (organizationId == null) {
+            categoryRepository.findByUserAndPath(author, path)
+        } else {
+            categoryRepository.findByOrganizationIdAndPath(organizationId, path)
+        }
 
     private fun resolvePostTags(tagNames: List<String>?): Set<Tag> = tagWriteService.resolveTags(tagNames.orEmpty().map(String::lowercase))
 }

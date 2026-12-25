@@ -20,12 +20,20 @@ import com.techtaurant.mainserver.jooq.tables.Links
 import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
+import com.techtaurant.mainserver.jooq.tables.OrganizationFollows
+import com.techtaurant.mainserver.jooq.tables.OrganizationInvites
+import com.techtaurant.mainserver.jooq.tables.OrganizationJoinRequests
+import com.techtaurant.mainserver.jooq.tables.OrganizationMembers
+import com.techtaurant.mainserver.jooq.tables.Organizations
+import com.techtaurant.mainserver.jooq.tables.PostCoauthors
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
 import com.techtaurant.mainserver.jooq.tables.PostLikeLog
 import com.techtaurant.mainserver.jooq.tables.PostReadLog
 import com.techtaurant.mainserver.jooq.tables.PostTags
 import com.techtaurant.mainserver.jooq.tables.PostViewLog
 import com.techtaurant.mainserver.jooq.tables.Posts
+import com.techtaurant.mainserver.jooq.tables.Series
+import com.techtaurant.mainserver.jooq.tables.SeriesPosts
 import com.techtaurant.mainserver.jooq.tables.Tags
 import com.techtaurant.mainserver.jooq.tables.UserBans
 import com.techtaurant.mainserver.jooq.tables.UserFollows
@@ -117,6 +125,36 @@ val NOTIFICATION_RECIPIENTS: NotificationRecipients = NotificationRecipients.NOT
 val NOTIFICATIONS: Notifications = Notifications.NOTIFICATIONS
 
 /**
+ * 조직 팔로우
+ */
+val ORGANIZATION_FOLLOWS: OrganizationFollows = OrganizationFollows.ORGANIZATION_FOLLOWS
+
+/**
+ * 조직 초대
+ */
+val ORGANIZATION_INVITES: OrganizationInvites = OrganizationInvites.ORGANIZATION_INVITES
+
+/**
+ * 조직 가입 요청
+ */
+val ORGANIZATION_JOIN_REQUESTS: OrganizationJoinRequests = OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS
+
+/**
+ * 조직 멤버
+ */
+val ORGANIZATION_MEMBERS: OrganizationMembers = OrganizationMembers.ORGANIZATION_MEMBERS
+
+/**
+ * 조직
+ */
+val ORGANIZATIONS: Organizations = Organizations.ORGANIZATIONS
+
+/**
+ * 글의 공동 저자
+ */
+val POST_COAUTHORS: PostCoauthors = PostCoauthors.POST_COAUTHORS
+
+/**
  * The table <code>public.post_daily_stats</code>.
  */
 val POST_DAILY_STATS: PostDailyStats = PostDailyStats.POST_DAILY_STATS
@@ -145,6 +183,16 @@ val POST_VIEW_LOG: PostViewLog = PostViewLog.POST_VIEW_LOG
  * The table <code>public.posts</code>.
  */
 val POSTS: Posts = Posts.POSTS
+
+/**
+ * 시리즈(글의 순서 있는 묶음)
+ */
+val SERIES: Series = Series.SERIES
+
+/**
+ * 시리즈에 담긴 글과 순서
+ */
+val SERIES_POSTS: SeriesPosts = SeriesPosts.SERIES_POSTS
 
 /**
  * The table <code>public.tags</code>.

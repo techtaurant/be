@@ -5,6 +5,7 @@ package com.techtaurant.mainserver.jooq.tables
 
 
 import com.techtaurant.mainserver.jooq.Public
+import com.techtaurant.mainserver.jooq.enums.PostStatus
 import com.techtaurant.mainserver.jooq.indexes.IDX_POSTS_AUTHOR_ID
 import com.techtaurant.mainserver.jooq.indexes.IDX_POSTS_AUTHOR_STATUS
 import com.techtaurant.mainserver.jooq.indexes.IDX_POSTS_CATEGORY_ID
@@ -12,15 +13,18 @@ import com.techtaurant.mainserver.jooq.indexes.IDX_POSTS_CREATED_AT
 import com.techtaurant.mainserver.jooq.indexes.IDX_POSTS_CREATED_AT_UTC
 import com.techtaurant.mainserver.jooq.indexes.IDX_POSTS_CURSOR
 import com.techtaurant.mainserver.jooq.indexes.IDX_POSTS_CURSOR_UTC
+import com.techtaurant.mainserver.jooq.indexes.IDX_POSTS_ORGANIZATION_ID
 import com.techtaurant.mainserver.jooq.indexes.IDX_POSTS_STATS_SYNC
 import com.techtaurant.mainserver.jooq.indexes.IDX_POSTS_STATS_SYNC_UTC
 import com.techtaurant.mainserver.jooq.indexes.IDX_POSTS_STATUS
 import com.techtaurant.mainserver.jooq.indexes.IDX_POSTS_UPDATED_AT_UTC
 import com.techtaurant.mainserver.jooq.keys.POSTS_PKEY
+import com.techtaurant.mainserver.jooq.keys.POSTS__FK_POSTS_ORGANIZATION_ID
 import com.techtaurant.mainserver.jooq.keys.POSTS__FK_POSTS_THUMBNAIL_IMAGE
 import com.techtaurant.mainserver.jooq.keys.POSTS__POSTS_AUTHOR_ID_FKEY
 import com.techtaurant.mainserver.jooq.keys.POSTS__POSTS_CATEGORY_ID_FKEY
 import com.techtaurant.mainserver.jooq.tables.records.PostsRecord
+import com.techtaurant.mainserver.post.enums.PostStatusEnum
 
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -47,6 +51,7 @@ import org.jooq.TableField
 import org.jooq.TableOptions
 import org.jooq.UniqueKey
 import org.jooq.impl.DSL
+import org.jooq.impl.EnumConverter
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 
@@ -146,7 +151,7 @@ open class Posts(
     /**
      * The column <code>public.posts.status</code>.
      */
-    val STATUS: TableField<PostsRecord, String?> = createField(DSL.name("status"), SQLDataType.VARCHAR.nullable(false).defaultValue(DSL.field(DSL.raw("'PUBLISHED'::post_status"), SQLDataType.VARCHAR)), this, "")
+    val STATUS: TableField<PostsRecord, PostStatusEnum?> = createField(DSL.name("status"), SQLDataType.VARCHAR.nullable(false).defaultValue(DSL.field(DSL.raw("'PUBLISHED'::post_status"), SQLDataType.VARCHAR)).asEnumDataType(PostStatus::class.java), this, "", EnumConverter<PostStatus, PostStatusEnum>(PostStatus::class.java, PostStatusEnum::class.java))
 
     /**
      * The column <code>public.posts.thumbnail_image</code>.
@@ -168,6 +173,12 @@ open class Posts(
      */
     val STATS_UPDATED_AT_UTC: TableField<PostsRecord, OffsetDateTime?> = createField(DSL.name("stats_updated_at_utc"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "")
 
+    /**
+     * The column <code>public.posts.organization_id</code>. 글을 발행한 조직(개인 글이면
+     * NULL)
+     */
+    val ORGANIZATION_ID: TableField<PostsRecord, UUID?> = createField(DSL.name("organization_id"), SQLDataType.UUID, this, "글을 발행한 조직(개인 글이면 NULL)")
+
     private constructor(alias: Name, aliased: Table<PostsRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<PostsRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<PostsRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)
@@ -187,9 +198,9 @@ open class Posts(
      */
     constructor(): this(DSL.name("posts"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
-    override fun getIndexes(): List<Index> = listOf(IDX_POSTS_AUTHOR_ID, IDX_POSTS_AUTHOR_STATUS, IDX_POSTS_CATEGORY_ID, IDX_POSTS_CREATED_AT, IDX_POSTS_CREATED_AT_UTC, IDX_POSTS_CURSOR, IDX_POSTS_CURSOR_UTC, IDX_POSTS_STATS_SYNC, IDX_POSTS_STATS_SYNC_UTC, IDX_POSTS_STATUS, IDX_POSTS_UPDATED_AT_UTC)
+    override fun getIndexes(): List<Index> = listOf(IDX_POSTS_AUTHOR_ID, IDX_POSTS_AUTHOR_STATUS, IDX_POSTS_CATEGORY_ID, IDX_POSTS_CREATED_AT, IDX_POSTS_CREATED_AT_UTC, IDX_POSTS_CURSOR, IDX_POSTS_CURSOR_UTC, IDX_POSTS_ORGANIZATION_ID, IDX_POSTS_STATS_SYNC, IDX_POSTS_STATS_SYNC_UTC, IDX_POSTS_STATUS, IDX_POSTS_UPDATED_AT_UTC)
     override fun getPrimaryKey(): UniqueKey<PostsRecord> = POSTS_PKEY
-    override fun getReferences(): List<ForeignKey<PostsRecord, *>> = listOf(POSTS__FK_POSTS_THUMBNAIL_IMAGE, POSTS__POSTS_AUTHOR_ID_FKEY, POSTS__POSTS_CATEGORY_ID_FKEY)
+    override fun getReferences(): List<ForeignKey<PostsRecord, *>> = listOf(POSTS__FK_POSTS_ORGANIZATION_ID, POSTS__FK_POSTS_THUMBNAIL_IMAGE, POSTS__POSTS_AUTHOR_ID_FKEY, POSTS__POSTS_CATEGORY_ID_FKEY)
     override fun `as`(alias: String): Posts = Posts(DSL.name(alias), this)
     override fun `as`(alias: Name): Posts = Posts(alias, this)
     override fun `as`(alias: Table<*>): Posts = Posts(alias.qualifiedName, this)

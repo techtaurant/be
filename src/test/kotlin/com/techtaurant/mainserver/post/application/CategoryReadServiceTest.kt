@@ -19,6 +19,7 @@ class CategoryReadServiceTest {
     private val categoryReadService =
         CategoryReadService(
             categoryRepository = categoryRepository,
+            organizationRepository = mockk(),
         )
 
     private val user =
