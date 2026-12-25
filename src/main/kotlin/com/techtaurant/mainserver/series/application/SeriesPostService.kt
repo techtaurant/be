@@ -43,15 +43,7 @@ class SeriesPostService(
 
         // 하나라도 담을 수 없는 글이 있으면 아무것도 담지 않도록 먼저 모두 확인한다.
         val postById = postRepository.findAllById(newPostIds).associateBy { it.id!! }
-        val ownerCoauthoredPostIds =
-            if (series.organizationId != null) {
-                emptySet()
-            } else {
-                postCoauthorRepository.findPostIdsByCoauthorIdAndPostIdIn(
-                    requireNotNull(series.creator.id),
-                    newPostIds,
-                ).toSet()
-            }
+        val ownerCoauthoredPostIds = findOwnerCoauthoredPostIds(series, newPostIds)
         newPostIds.forEach { postId ->
             val post = postById[postId] ?: throw ApiException(PostStatus.POST_NOT_FOUND)
             if (!canContain(series, post, postId in ownerCoauthoredPostIds)) {
@@ -59,6 +51,31 @@ class SeriesPostService(
             }
         }
         newPostIds.forEach { postId -> seriesPostRepository.appendPost(seriesId, postId) }
+    }
+
+    /**
+     * 글쓰기·글 수정에서 고른 시리즈 목록에 맞춰 글을 담거나 뺀다. 새로 고른 시리즈에는 맨 뒤에 담고, 담기 규칙은 글 추가 API와 같다.
+     * 목록에서 빠진 시리즈 중 요청한 사람이 글을 담고 뺄 수 없는 시리즈(공동 저자의 개인 시리즈 등)는 글쓰기 화면에 나오지 않으므로 그대로 둔다.
+     */
+    @Transactional
+    fun replacePostSeries(
+        userId: UUID,
+        post: Post,
+        requestedSeriesIds: List<UUID>,
+    ) {
+        val postId = post.id!!
+        val currentSeriesIds = seriesPostRepository.findSeriesIdsByPostId(postId).toSet()
+        val addedSeriesIds = requestedSeriesIds.toSet() - currentSeriesIds
+        val removedSeriesIds = currentSeriesIds - requestedSeriesIds.toSet()
+
+        // 여러 시리즈 행을 잠그므로 같은 시리즈들을 함께 바꾸는 요청끼리 서로 기다리며 멈추지 않도록 ID 순으로 잠근다.
+        (addedSeriesIds + removedSeriesIds).sorted().forEach { seriesId ->
+            if (seriesId in addedSeriesIds) {
+                appendPostToSeries(userId, seriesId, post)
+            } else {
+                removePostFromEditableSeries(userId, seriesId, postId)
+            }
+        }
     }
 
     @Transactional
@@ -104,6 +121,43 @@ class SeriesPostService(
         val series = seriesRepository.findById(seriesId) ?: throw ApiException(SeriesStatus.SERIES_NOT_FOUND)
         validatePostEditor(series, userId)
         return seriesPostRepository.findCandidatePosts(series, titleKeyword?.takeIf { it.isNotBlank() })
+    }
+
+    private fun appendPostToSeries(
+        userId: UUID,
+        seriesId: UUID,
+        post: Post,
+    ) {
+        val series = getPostEditableSeriesForUpdate(seriesId, userId)
+        val isOwnerCoauthor = post.id!! in findOwnerCoauthoredPostIds(series, listOf(post.id!!))
+        if (!canContain(series, post, isOwnerCoauthor)) {
+            throw ApiException(SeriesStatus.SERIES_POST_NOT_ALLOWED)
+        }
+        seriesPostRepository.appendPost(seriesId, post.id!!)
+    }
+
+    private fun removePostFromEditableSeries(
+        userId: UUID,
+        seriesId: UUID,
+        postId: UUID,
+    ) {
+        // 그사이 시리즈가 지워졌다면 연결도 함께 지워졌으므로 할 일이 없다.
+        val series = seriesRepository.findByIdForUpdate(seriesId) ?: return
+        if (seriesPermissionPolicy.getSeriesPermission(series, userId).canEditPosts) {
+            seriesPostRepository.deletePost(seriesId, postId)
+        }
+    }
+
+    // 개인 시리즈는 주인이 공동 저자로 참여한 글도 담을 수 있으므로, 주어진 글 중 그런 글을 한 번에 찾는다.
+    private fun findOwnerCoauthoredPostIds(
+        series: Series,
+        postIds: List<UUID>,
+    ): Set<UUID> {
+        if (series.organizationId != null) {
+            return emptySet()
+        }
+        val creatorId = requireNotNull(series.creator.id)
+        return postCoauthorRepository.findPostIdsByCoauthorIdAndPostIdIn(creatorId, postIds).toSet()
     }
 
     private fun getPostEditableSeriesForUpdate(
