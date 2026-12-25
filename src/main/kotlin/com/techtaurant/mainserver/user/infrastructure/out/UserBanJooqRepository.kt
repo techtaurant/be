@@ -89,9 +89,9 @@ class UserBanJooqRepository(
         User(
             name = requireNotNull(name),
             email = requireNotNull(email),
-            provider = OAuthProvider.valueOf(requireNotNull(provider)),
+            provider = requireNotNull(provider),
             identifier = requireNotNull(identifier),
-            role = UserRole.valueOf(requireNotNull(role)),
+            role = requireNotNull(role),
             profileImageUrl = profileImageUrl.orEmpty(),
             serviceProfileImageAttachmentId = serviceProfileImageAttachmentId,
         ).apply {

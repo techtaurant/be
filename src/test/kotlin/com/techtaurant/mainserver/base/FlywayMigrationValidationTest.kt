@@ -1,6 +1,8 @@
 package com.techtaurant.mainserver.base
 
+import com.techtaurant.mainserver.jooq.Public
 import org.assertj.core.api.Assertions.assertThat
+import org.jooq.EnumType
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -162,6 +164,36 @@ class FlywayMigrationValidationTest : IntegrationTest() {
                 ),
             )
         assertThat(postStatusDefault).isEqualTo("'PUBLISHED'::post_status")
+    }
+
+    @Test
+    @DisplayName("PostgreSQL ENUM 컬럼의 값 집합은 jOOQ 리터럴 및 도메인 enum 이름과 일치한다")
+    fun postgresEnumLabelsMatchGeneratedAndDomainEnums() {
+        val labelsByColumn =
+            jdbcTemplate.query(
+                """
+                SELECT c.table_name, c.column_name, e.enumlabel
+                FROM information_schema.columns c
+                JOIN pg_type t ON t.typname = c.udt_name AND t.typnamespace = c.udt_schema::regnamespace
+                JOIN pg_enum e ON e.enumtypid = t.oid
+                WHERE c.table_schema = 'public'
+                """.trimIndent(),
+                { rs, _ -> "${rs.getString("table_name")}.${rs.getString("column_name")}" to rs.getString("enumlabel") },
+            ).groupBy({ it.first }, { it.second })
+        val enumFields =
+            Public.PUBLIC.tables.flatMap { table ->
+                table.fields().filter { it.type.isEnum }.map { field -> "${table.name}.${field.name}" to field }
+            }.toMap()
+
+        assertThat(enumFields.keys).containsExactlyInAnyOrderElementsOf(labelsByColumn.keys)
+        enumFields.forEach { (column, field) ->
+            val labels = labelsByColumn.getValue(column)
+            val generatedLabels = field.converter.fromType().enumConstants.map { (it as EnumType).literal }
+            val domainNames = field.type.enumConstants.map { (it as Enum<*>).name }
+
+            assertThat(generatedLabels).describedAs("jOOQ %s", column).containsExactlyInAnyOrderElementsOf(labels)
+            assertThat(domainNames).describedAs("도메인 %s", column).containsExactlyInAnyOrderElementsOf(labels)
+        }
     }
 
     @Test

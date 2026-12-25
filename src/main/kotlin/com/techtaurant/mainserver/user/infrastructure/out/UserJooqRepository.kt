@@ -1,7 +1,6 @@
 package com.techtaurant.mainserver.user.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
-import com.techtaurant.mainserver.common.jooq.postgresEnumValue
 import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
 import com.techtaurant.mainserver.jooq.tables.records.UsersRecord
 import com.techtaurant.mainserver.security.enums.OAuthProvider
@@ -50,9 +49,9 @@ class UserJooqRepository(
                 .set(USERS.ID, userId)
                 .set(USERS.NAME, user.name)
                 .set(USERS.EMAIL, user.email)
-                .set(USERS.PROVIDER, postgresEnumValue("user_provider", user.provider))
+                .set(USERS.PROVIDER, user.provider)
                 .set(USERS.IDENTIFIER, user.identifier)
-                .set(USERS.ROLE, postgresEnumValue("user_role", user.role))
+                .set(USERS.ROLE, user.role)
                 .set(USERS.PROFILE_IMAGE_URL, user.profileImageUrl)
                 .set(USERS.SERVICE_PROFILE_IMAGE_ATTACHMENT_ID, user.serviceProfileImageAttachmentId)
                 .set(USERS.CREATED_AT_UTC, now.toUtcOffsetDateTime())
@@ -77,7 +76,7 @@ class UserJooqRepository(
         provider: OAuthProvider,
     ): User? =
         dsl.selectFrom(USERS)
-            .where(USERS.IDENTIFIER.eq(identifier).and(USERS.PROVIDER.eq(postgresEnumValue("user_provider", provider))))
+            .where(USERS.IDENTIFIER.eq(identifier).and(USERS.PROVIDER.eq(provider)))
             .fetchOne()
             ?.toUser()
 
@@ -94,7 +93,7 @@ class UserJooqRepository(
 
     override fun findAllByRoleOrderByNameAsc(role: UserRole): List<User> =
         dsl.selectFrom(USERS)
-            .where(USERS.ROLE.eq(postgresEnumValue("user_role", role)))
+            .where(USERS.ROLE.eq(role))
             .orderBy(USERS.NAME.asc())
             .fetch()
             .map { record -> record.toUser() }
@@ -103,9 +102,9 @@ class UserJooqRepository(
         User(
             name = requireNotNull(name),
             email = requireNotNull(email),
-            provider = OAuthProvider.valueOf(requireNotNull(provider)),
+            provider = requireNotNull(provider),
             identifier = requireNotNull(identifier),
-            role = UserRole.valueOf(requireNotNull(role)),
+            role = requireNotNull(role),
             profileImageUrl = profileImageUrl.orEmpty(),
             serviceProfileImageAttachmentId = serviceProfileImageAttachmentId,
         ).apply {
@@ -122,9 +121,9 @@ class UserJooqRepository(
         dsl.update(USERS)
             .set(USERS.NAME, user.name)
             .set(USERS.EMAIL, user.email)
-            .set(USERS.PROVIDER, postgresEnumValue("user_provider", user.provider))
+            .set(USERS.PROVIDER, user.provider)
             .set(USERS.IDENTIFIER, user.identifier)
-            .set(USERS.ROLE, postgresEnumValue("user_role", user.role))
+            .set(USERS.ROLE, user.role)
             .set(USERS.PROFILE_IMAGE_URL, user.profileImageUrl)
             .set(USERS.SERVICE_PROFILE_IMAGE_ATTACHMENT_ID, user.serviceProfileImageAttachmentId)
             .set(USERS.UPDATED_AT_UTC, now.toUtcOffsetDateTime())

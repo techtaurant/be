@@ -1,7 +1,6 @@
 package com.techtaurant.mainserver.notification.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
-import com.techtaurant.mainserver.common.jooq.postgresEnumValue
 import com.techtaurant.mainserver.jooq.tables.NotificationArguments.Companion.NOTIFICATION_ARGUMENTS
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients.Companion.NOTIFICATION_RECIPIENTS
 import com.techtaurant.mainserver.jooq.tables.Notifications.Companion.NOTIFICATIONS
@@ -24,13 +23,13 @@ class NotificationJooqRepository(
         val id = notification.id ?: UuidCreator.getTimeOrderedEpoch().also { notification.id = it }
         val now = Instant.now().atOffset(ZoneOffset.UTC)
         dsl.insertInto(NOTIFICATIONS)
-            .set(NOTIFICATIONS.ID, id).set(NOTIFICATIONS.TYPE, postgresEnumValue("notification_type", notification.type))
+            .set(NOTIFICATIONS.ID, id).set(NOTIFICATIONS.TYPE, notification.type)
             .set(NOTIFICATIONS.CREATED_AT_UTC, notification.createdAt.atOffset(ZoneOffset.UTC)).set(NOTIFICATIONS.UPDATED_AT_UTC, now)
             .onConflict(
                 NOTIFICATIONS.ID,
             ).doUpdate().set(
                 NOTIFICATIONS.TYPE,
-                postgresEnumValue("notification_type", notification.type),
+                notification.type,
             ).set(NOTIFICATIONS.UPDATED_AT_UTC, now).execute()
         notification.arguments.forEach { argument ->
             val argumentId = argument.id ?: UuidCreator.getTimeOrderedEpoch().also { argument.id = it }
@@ -38,7 +37,7 @@ class NotificationJooqRepository(
                 .set(NOTIFICATION_ARGUMENTS.ID, argumentId).set(NOTIFICATION_ARGUMENTS.NOTIFICATION_ID, id)
                 .set(
                     NOTIFICATION_ARGUMENTS.TARGET_TYPE,
-                    postgresEnumValue("notification_target_type", argument.targetType),
+                    argument.targetType,
                 ).set(NOTIFICATION_ARGUMENTS.TARGET_ID, argument.targetId)
                 .set(
                     NOTIFICATION_ARGUMENTS.CREATED_AT_UTC,
@@ -46,7 +45,7 @@ class NotificationJooqRepository(
                 ).set(NOTIFICATION_ARGUMENTS.UPDATED_AT_UTC, now)
                 .onConflict(NOTIFICATION_ARGUMENTS.ID)
                 .doUpdate()
-                .set(NOTIFICATION_ARGUMENTS.TARGET_TYPE, postgresEnumValue("notification_target_type", argument.targetType))
+                .set(NOTIFICATION_ARGUMENTS.TARGET_TYPE, argument.targetType)
                 .set(NOTIFICATION_ARGUMENTS.TARGET_ID, argument.targetId)
                 .set(NOTIFICATION_ARGUMENTS.UPDATED_AT_UTC, now)
                 .execute()
@@ -100,17 +99,17 @@ class NotificationJooqRepository(
             .join(actor).on(actor.NOTIFICATION_ID.eq(NOTIFICATIONS.ID))
             .join(target).on(target.NOTIFICATION_ID.eq(NOTIFICATIONS.ID))
             .where(
-                NOTIFICATIONS.TYPE.cast(String::class.java).eq(type.name)
-                    .and(actor.TARGET_TYPE.cast(String::class.java).eq(actorTargetType.name))
+                NOTIFICATIONS.TYPE.eq(type)
+                    .and(actor.TARGET_TYPE.eq(actorTargetType))
                     .and(actor.TARGET_ID.eq(actorUserId))
-                    .and(target.TARGET_TYPE.cast(String::class.java).eq(targetType.name))
+                    .and(target.TARGET_TYPE.eq(targetType))
                     .and(target.TARGET_ID.eq(targetId)),
             ).fetch()
             .map { it.into(NOTIFICATIONS).toNotification() }
     }
 
     private fun NotificationsRecord.toNotification(): Notification =
-        Notification(NotificationType.valueOf(requireNotNull(type).toString())).apply {
+        Notification(requireNotNull(type)).apply {
             id = requireNotNull(this@toNotification.id)
             createdAt = requireNotNull(createdAtUtc).toInstant()
             updatedAt = requireNotNull(updatedAtUtc).toInstant()

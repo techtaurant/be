@@ -2,7 +2,6 @@ package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.common.exception.ApiException
-import com.techtaurant.mainserver.common.jooq.postgresEnumValue
 import com.techtaurant.mainserver.jooq.tables.Categories.Companion.CATEGORIES
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats.Companion.POST_DAILY_STATS
 import com.techtaurant.mainserver.jooq.tables.PostTags.Companion.POST_TAGS
@@ -24,9 +23,7 @@ import com.techtaurant.mainserver.post.entity.PostSortType
 import com.techtaurant.mainserver.post.entity.Tag
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
-import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.user.entity.User
-import com.techtaurant.mainserver.user.enums.UserRole
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
@@ -63,7 +60,7 @@ class PostJooqRepository(
                 .set(POSTS.AUTHOR_ID, requireNotNull(post.author.id))
                 .set(POSTS.CATEGORY_ID, post.category?.id)
                 .set(POSTS.THUMBNAIL_IMAGE, post.thumbnailImage)
-                .set(POSTS.STATUS, postgresEnumValue("post_status", post.status))
+                .set(POSTS.STATUS, post.status)
                 .set(POSTS.CREATED_AT_UTC, post.createdAt.atOffset(ZoneOffset.UTC))
                 .set(POSTS.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC))
                 .where(POSTS.ID.eq(postId))
@@ -80,7 +77,7 @@ class PostJooqRepository(
                 .set(POSTS.LIKE_COUNT, post.likeCount)
                 .set(POSTS.COMMENT_COUNT, post.commentCount)
                 .set(POSTS.THUMBNAIL_IMAGE, post.thumbnailImage)
-                .set(POSTS.STATUS, postgresEnumValue("post_status", post.status))
+                .set(POSTS.STATUS, post.status)
                 .set(POSTS.ORGANIZATION_ID, post.organizationId)
                 .set(POSTS.CREATED_AT_UTC, post.createdAt.atOffset(ZoneOffset.UTC))
                 .set(POSTS.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC))
@@ -285,7 +282,7 @@ class PostJooqRepository(
                 .from(POSTS)
                 .where(
                     POSTS.AUTHOR_ID.eq(authorId)
-                        .and(POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.DRAFT)))
+                        .and(POSTS.STATUS.eq(PostStatusEnum.DRAFT))
                         .and(afterCursor),
                 )
                 .orderBy(POSTS.UPDATED_AT_UTC.desc(), POSTS.ID.desc())
@@ -301,7 +298,7 @@ class PostJooqRepository(
         fetchPostsInOrder(
             dsl.select(POSTS.ID)
                 .from(POSTS)
-                .where(POSTS.AUTHOR_ID.eq(authorId).and(POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.DRAFT))))
+                .where(POSTS.AUTHOR_ID.eq(authorId).and(POSTS.STATUS.eq(PostStatusEnum.DRAFT)))
                 .orderBy(POSTS.UPDATED_AT_UTC.desc(), POSTS.ID.desc())
                 .limit(limit)
                 .fetch(POSTS.ID),
@@ -327,14 +324,14 @@ class PostJooqRepository(
     ): List<PostForSitemap> =
         dsl.select(POSTS.ID, POSTS.UPDATED_AT_UTC)
             .from(POSTS)
-            .where(POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PUBLISHED)))
+            .where(POSTS.STATUS.eq(PostStatusEnum.PUBLISHED))
             .and(afterId?.let { POSTS.ID.gt(it) } ?: DSL.noCondition())
             .orderBy(POSTS.ID)
             .limit(limit)
             .fetch { PostForSitemap(requireNotNull(it.value1()), requireNotNull(it.value2()).toInstant()) }
 
     override fun findPublishedPostsByIdIn(postIds: List<UUID>): List<Post> =
-        fetchPosts(fetchPostIds(POSTS.ID.`in`(postIds).and(POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PUBLISHED)))))
+        fetchPosts(fetchPostIds(POSTS.ID.`in`(postIds).and(POSTS.STATUS.eq(PostStatusEnum.PUBLISHED))))
 
     override fun findStaleDrafts(
         before: Instant,
@@ -342,7 +339,7 @@ class PostJooqRepository(
         authorId: UUID?,
     ): List<Post> {
         val conditions = mutableListOf<Condition>()
-        conditions += POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.DRAFT))
+        conditions += POSTS.STATUS.eq(PostStatusEnum.DRAFT)
         conditions += POSTS.UPDATED_AT_UTC.lt(before.atOffset(ZoneOffset.UTC))
         authorId?.let { conditions += POSTS.AUTHOR_ID.eq(it) }
 
@@ -475,12 +472,12 @@ class PostJooqRepository(
         visibleToUserId: UUID?,
     ): Condition =
         if (visibleToUserId != null) {
-            POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PUBLISHED))
-                .or(POSTS.AUTHOR_ID.eq(visibleToUserId).and(POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PRIVATE))))
+            POSTS.STATUS.eq(PostStatusEnum.PUBLISHED)
+                .or(POSTS.AUTHOR_ID.eq(visibleToUserId).and(POSTS.STATUS.eq(PostStatusEnum.PRIVATE)))
         } else if (statuses != null) {
-            POSTS.STATUS.`in`(statuses.map { status -> postgresEnumValue("post_status", status) })
+            POSTS.STATUS.`in`(statuses)
         } else {
-            POSTS.STATUS.eq(postgresEnumValue("post_status", PostStatusEnum.PUBLISHED))
+            POSTS.STATUS.eq(PostStatusEnum.PUBLISHED)
         }
 
     /**
@@ -601,7 +598,7 @@ class PostJooqRepository(
             likeCount = requireNotNull(postRecord.likeCount),
             commentCount = requireNotNull(postRecord.commentCount),
             thumbnailImage = postRecord.thumbnailImage,
-            status = PostStatusEnum.valueOf(requireNotNull(postRecord.status)),
+            status = requireNotNull(postRecord.status),
             organizationId = postRecord.organizationId,
         ).apply {
             id = requireNotNull(postRecord.id)
@@ -614,9 +611,9 @@ class PostJooqRepository(
         User(
             name = requireNotNull(name),
             email = requireNotNull(email),
-            provider = OAuthProvider.valueOf(requireNotNull(provider)),
+            provider = requireNotNull(provider),
             identifier = requireNotNull(identifier),
-            role = UserRole.valueOf(requireNotNull(role)),
+            role = requireNotNull(role),
             profileImageUrl = profileImageUrl.orEmpty(),
             serviceProfileImageAttachmentId = serviceProfileImageAttachmentId,
         ).apply {

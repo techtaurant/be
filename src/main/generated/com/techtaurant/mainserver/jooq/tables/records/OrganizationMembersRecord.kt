@@ -5,6 +5,7 @@ package com.techtaurant.mainserver.jooq.tables.records
 
 
 import com.techtaurant.mainserver.jooq.tables.OrganizationMembers
+import com.techtaurant.mainserver.organization.enums.OrganizationRole
 
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -31,9 +32,9 @@ open class OrganizationMembersRecord() : UpdatableRecordImpl<OrganizationMembers
         set(value): Unit = set(2, value)
         get(): UUID? = get(2) as UUID?
 
-    open var role: String?
+    open var role: OrganizationRole?
         set(value): Unit = set(3, value)
-        get(): String? = get(3) as String?
+        get(): OrganizationRole? = get(3) as OrganizationRole?
 
     open var createdAtUtc: OffsetDateTime?
         set(value): Unit = set(4, value)
@@ -52,7 +53,7 @@ open class OrganizationMembersRecord() : UpdatableRecordImpl<OrganizationMembers
     /**
      * Create a detached, initialised OrganizationMembersRecord
      */
-    constructor(id: UUID? = null, organizationId: UUID? = null, userId: UUID? = null, role: String? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
+    constructor(id: UUID? = null, organizationId: UUID? = null, userId: UUID? = null, role: OrganizationRole? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
         this.id = id
         this.organizationId = organizationId
         this.userId = userId
