@@ -3,8 +3,10 @@ package com.techtaurant.mainserver.series.infrastructure.`in`
 import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.organization.enums.OrganizationStatus
+import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.series.dto.SeriesDetailResponse
 import com.techtaurant.mainserver.series.dto.SeriesListItemResponse
+import com.techtaurant.mainserver.series.dto.SeriesNavigationResponse
 import com.techtaurant.mainserver.series.enums.SeriesStatus
 import com.techtaurant.mainserver.user.enums.UserStatus
 import io.swagger.v3.oas.annotations.Operation
@@ -53,4 +55,18 @@ interface SeriesReadOpenApiControllerDocs {
         @Parameter(description = "시리즈 ID") seriesId: UUID,
         @Parameter(hidden = true) viewerId: UUID?,
     ): ApiResponse<SeriesDetailResponse>
+
+    @Operation(
+        summary = "글이 담긴 시리즈 내비게이션",
+        description =
+            "글 하단 캐러셀용으로, 글이 담긴 시리즈마다 지금 글의 위치·전체 글 수와 앞뒤 글을 최대 2개씩 시리즈 순서대로 돌려줍니다. " +
+                "위치와 글 수는 보는 사람에게 보이는 글(공개 글과 본인의 비공개 글, 차단한 작성자 제외)로 세며, 지금 글이 보이는 글에서 빠진 시리즈는 넣지 않습니다. " +
+                "시리즈는 만든 순서로 정렬합니다. 글 상세를 볼 수 없으면 글 상세와 같은 404입니다",
+    )
+    @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
+    @ApiErrorResponses(posts = [PostStatus.POST_NOT_FOUND])
+    fun getPostSeriesNavigations(
+        @Parameter(description = "게시물 ID") postId: UUID,
+        @Parameter(hidden = true) viewerId: UUID?,
+    ): ApiResponse<List<SeriesNavigationResponse>>
 }
