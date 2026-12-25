@@ -24,6 +24,8 @@ data class PostListItemResponse(
     val authorProfileImageUrl: String,
     @field:Schema(description = "게시물이 발행된 조직 (개인 글이면 null)", nullable = true)
     val organization: PostOrganizationResponse?,
+    @field:Schema(description = "공동 저자 목록 (지정된 순서, 없으면 빈 배열)")
+    val coauthors: List<PostCoauthorResponse>,
     @field:Schema(description = "게시물 썸네일 이미지 URL")
     val thumbnailUrl: String,
     @field:Schema(description = "게시물 카테고리")
@@ -38,6 +40,8 @@ data class PostListItemResponse(
     val likeCount: Long,
     @field:Schema(description = "댓글수")
     val commentCount: Long,
+    @field:Schema(description = "이 게시물이 담긴 시리즈 수")
+    val seriesCount: Int,
     @field:Schema(description = "게시물 상태 (DRAFT: 임시저장, PUBLISHED: 발행, PRIVATE: 비공개)")
     val status: PostStatusEnum,
     @field:Schema(description = "로그인한 사용자가 이 게시물을 수정할 수 있는지 여부 (비회원은 항상 false)")
@@ -85,6 +89,7 @@ data class PostListItemResponse(
                 authorName = post.author.name,
                 authorProfileImageUrl = data.authorProfileImageUrlByUserId[authorId] ?: post.author.getFallbackProfileImageUrl(),
                 organization = post.organizationId?.let { data.organizationByOrganizationId[it] },
+                coauthors = data.coauthorsByPostId[postId].orEmpty(),
                 thumbnailUrl = metadata.thumbnailUrl,
                 category = post.category?.let(CategoryResponse::from),
                 isRead = data.viewerStateByPostId[postId]?.isRead ?: false,
@@ -92,6 +97,7 @@ data class PostListItemResponse(
                 viewCount = metadata.viewCount,
                 likeCount = metadata.likeCount,
                 commentCount = metadata.commentCount,
+                seriesCount = data.seriesCountByPostId[postId] ?: 0,
                 status = metadata.status,
                 canEdit = permission.canEdit,
                 canDelete = permission.canDelete,
@@ -109,4 +115,6 @@ internal class PostListData(
     val permissionByPostId: Map<UUID, ContentPermission>,
     val authorProfileImageUrlByUserId: Map<UUID, String>,
     val organizationByOrganizationId: Map<UUID, PostOrganizationResponse>,
+    val coauthorsByPostId: Map<UUID, List<PostCoauthorResponse>>,
+    val seriesCountByPostId: Map<UUID, Int>,
 )

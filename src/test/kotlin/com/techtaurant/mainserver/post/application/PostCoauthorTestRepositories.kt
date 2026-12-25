@@ -9,5 +9,6 @@ fun emptyPostCoauthorRepository(): PostCoauthorRepository =
     mockk {
         every { saveCoauthors(any(), any()) } returns 0
         every { findCoauthorIdsByPostId(any()) } returns emptyList()
+        every { findCoauthorIdsByPostIds(any()) } returns emptyMap()
         every { findPostIdsByCoauthorIdAndPostIdIn(any(), any()) } returns emptyList()
     }
