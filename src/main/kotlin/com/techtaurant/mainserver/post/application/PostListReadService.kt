@@ -122,6 +122,20 @@ class PostListReadService(
         return PostListItemResponse.fromPage(postPage, loadPostListData(postPage.content, currentUserId))
     }
 
+    /**
+     * 이미 골라 온 게시물을 받은 순서 그대로 목록 아이템으로 바꿉니다.
+     * 시리즈 상세처럼 글 목록을 다른 기준으로 고른 화면도 글 목록과 같은 응답을 쓰도록 공개합니다.
+     *
+     * @param content 응답 순서대로 정렬된 게시물
+     * @param currentUserId 현재 로그인 사용자 ID (비회원이면 null)
+     */
+    fun getPostListItems(
+        content: List<Post>,
+        currentUserId: UUID?,
+    ): List<PostListItemResponse> {
+        return PostListItemResponse.fromPosts(content, loadPostListData(content, currentUserId))
+    }
+
     private fun loadPostListData(
         content: List<Post>,
         currentUserId: UUID?,
