@@ -135,7 +135,7 @@ jooq {
                     "attachments|categories|comment_like_log|comments|link_crawl_batches|link_crawl_failed_jobs|" +
                     "link_crawl_runs|link_daily_stats|link_like_log|link_read_log|link_tags|link_view_log|links|" +
                     "notification_arguments|notification_recipients|notifications|" +
-                    "organization_follows|organization_invites|organization_members|organizations|" +
+                    "organization_follows|organization_invites|organization_join_requests|organization_members|organizations|" +
                     "post_coauthors|post_daily_stats|post_like_log|" +
                     "post_read_log|post_tags|post_view_log|posts|series|series_posts|tags|user_bans|user_follows|user_links|user_refresh_tokens|user_tokens|users"
                 forcedTypes =
@@ -144,7 +144,7 @@ jooq {
                             .withName("VARCHAR")
                             .withIncludeTypes(
                                 "attachment_reference_type|attachment_status|notification_target_type|notification_type|" +
-                                    "organization_invite_status|organization_role|" +
+                                    "organization_invite_status|organization_join_request_status|organization_role|" +
                                     "user_role|user_provider|post_status|link_crawl_run_trigger_type|link_crawl_run_status",
                             ),
                     )
