@@ -38,6 +38,13 @@ data class UpdateOrganizationRequest(
         nullable = true,
     )
     val logoAttachmentId: String? = null,
+    @field:Schema(
+        description = "비멤버의 가입 요청을 받을지 여부. 생략하면 변경하지 않습니다",
+        example = "false",
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+        nullable = true,
+    )
+    val isAcceptingJoinRequests: Boolean? = null,
 ) {
     fun shouldChangeLogo(): Boolean = logoAttachmentId != null
 

@@ -21,6 +21,10 @@ class OrganizationJoinRequest(
     var resolver: User? = null,
     var resolvedAt: Instant? = null,
 ) : EntityBase() {
+    // 만료는 배치 없이 읽는 시점에 판정하므로, 상태가 PENDING이어도 처리 기한이 지났으면 대기 중이 아니다.
+    fun isPendingAt(now: Instant): Boolean =
+        status == OrganizationJoinRequestStatus.PENDING && createdAt.plus(PENDING_VALID_DURATION).isAfter(now)
+
     companion object {
         // 만료는 배치 없이 읽는 시점에 판정하므로, 이 기간이 지난 PENDING 요청은 조회에서 대기 요청으로 보지 않는다.
         val PENDING_VALID_DURATION: Duration = Duration.ofDays(30)

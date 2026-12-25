@@ -6,14 +6,17 @@ import com.techtaurant.mainserver.organization.dto.OrganizationMemberResponse
 import com.techtaurant.mainserver.organization.dto.OrganizationResponse
 import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.organization.entity.OrganizationMember
+import com.techtaurant.mainserver.organization.enums.OrganizationJoinRequestStatus
 import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationFollowRepository
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationJoinRequestRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.user.application.UserProfileImageReadService
 import com.techtaurant.mainserver.user.dto.UserProfileImageResponse
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
 import java.util.UUID
 
 @Service
@@ -21,6 +24,7 @@ class OrganizationReadService(
     private val organizationRepository: OrganizationRepository,
     private val organizationMemberRepository: OrganizationMemberRepository,
     private val organizationFollowRepository: OrganizationFollowRepository,
+    private val organizationJoinRequestRepository: OrganizationJoinRequestRepository,
     private val attachmentService: AttachmentService,
     private val userProfileImageReadService: UserProfileImageReadService,
 ) {
@@ -35,6 +39,7 @@ class OrganizationReadService(
         val logoUrl = findLogoUrl(organization)
         val followerCount = organizationFollowRepository.countByOrganizationId(organizationId)
         val isFollowing = isViewerFollowing(organizationId, viewerId)
+        val viewerJoinRequestStatus = findViewerJoinRequestStatus(organizationId, viewerId)
 
         return OrganizationResponse.from(
             organization = organization,
@@ -43,6 +48,7 @@ class OrganizationReadService(
             viewerRole = viewerRole,
             followerCount = followerCount,
             isFollowing = isFollowing,
+            viewerJoinRequestStatus = viewerJoinRequestStatus,
         )
     }
 
@@ -88,6 +94,19 @@ class OrganizationReadService(
         }
 
         return organizationFollowRepository.existsByOrganizationIdAndUserId(organizationId, viewerId)
+    }
+
+    // 처리 기한이 지난 PENDING 요청은 다시 요청할 수 있으므로 대기 중으로 알리지 않는다.
+    private fun findViewerJoinRequestStatus(
+        organizationId: UUID,
+        viewerId: UUID?,
+    ): OrganizationJoinRequestStatus? {
+        if (viewerId == null) {
+            return null
+        }
+
+        val joinRequest = organizationJoinRequestRepository.findPendingByOrganizationIdAndRequesterUserId(organizationId, viewerId)
+        return joinRequest?.takeIf { it.isPendingAt(Instant.now()) }?.status
     }
 
     private fun findLogoUrl(organization: Organization): String? {

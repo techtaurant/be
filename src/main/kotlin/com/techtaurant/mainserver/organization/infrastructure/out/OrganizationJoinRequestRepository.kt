@@ -13,4 +13,9 @@ interface OrganizationJoinRequestRepository {
         organizationId: UUID,
         now: Instant,
     ): List<OrganizationJoinRequest>
+
+    fun findPendingByOrganizationIdAndRequesterUserId(
+        organizationId: UUID,
+        requesterUserId: UUID,
+    ): OrganizationJoinRequest?
 }

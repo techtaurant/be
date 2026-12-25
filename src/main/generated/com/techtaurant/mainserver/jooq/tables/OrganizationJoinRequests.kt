@@ -6,6 +6,7 @@ package com.techtaurant.mainserver.jooq.tables
 
 import com.techtaurant.mainserver.jooq.Public
 import com.techtaurant.mainserver.jooq.indexes.IDX_ORGANIZATION_JOIN_REQUESTS_ORGANIZATION_ID
+import com.techtaurant.mainserver.jooq.indexes.IDX_ORGANIZATION_JOIN_REQUESTS_REQUESTER_USER_ID
 import com.techtaurant.mainserver.jooq.indexes.UK_ORGANIZATION_JOIN_REQUESTS_ORGANIZATION_ID_REQUESTER_USER_ID
 import com.techtaurant.mainserver.jooq.keys.ORGANIZATION_JOIN_REQUESTS_PKEY
 import com.techtaurant.mainserver.jooq.keys.ORGANIZATION_JOIN_REQUESTS__ORGANIZATION_JOIN_REQUESTS_ORGANIZATION_ID_FKEY
@@ -154,7 +155,7 @@ open class OrganizationJoinRequests(
      */
     constructor(): this(DSL.name("organization_join_requests"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
-    override fun getIndexes(): List<Index> = listOf(IDX_ORGANIZATION_JOIN_REQUESTS_ORGANIZATION_ID, UK_ORGANIZATION_JOIN_REQUESTS_ORGANIZATION_ID_REQUESTER_USER_ID)
+    override fun getIndexes(): List<Index> = listOf(IDX_ORGANIZATION_JOIN_REQUESTS_ORGANIZATION_ID, IDX_ORGANIZATION_JOIN_REQUESTS_REQUESTER_USER_ID, UK_ORGANIZATION_JOIN_REQUESTS_ORGANIZATION_ID_REQUESTER_USER_ID)
     override fun getPrimaryKey(): UniqueKey<OrganizationJoinRequestsRecord> = ORGANIZATION_JOIN_REQUESTS_PKEY
     override fun getReferences(): List<ForeignKey<OrganizationJoinRequestsRecord, *>> = listOf(ORGANIZATION_JOIN_REQUESTS__ORGANIZATION_JOIN_REQUESTS_ORGANIZATION_ID_FKEY, ORGANIZATION_JOIN_REQUESTS__ORGANIZATION_JOIN_REQUESTS_REQUESTER_USER_ID_FKEY, ORGANIZATION_JOIN_REQUESTS__ORGANIZATION_JOIN_REQUESTS_RESOLVER_USER_ID_FKEY)
     override fun `as`(alias: String): OrganizationJoinRequests = OrganizationJoinRequests(DSL.name(alias), this)
