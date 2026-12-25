@@ -27,6 +27,15 @@ class PostCoauthorJooqRepository(
             .execute()
     }
 
+    override fun deleteCoauthorsExcept(
+        postId: UUID,
+        keptCoauthorIds: Collection<UUID>,
+    ): Int =
+        dsl.deleteFrom(POST_COAUTHORS)
+            .where(POST_COAUTHORS.POST_ID.eq(postId))
+            .and(POST_COAUTHORS.USER_ID.notIn(keptCoauthorIds))
+            .execute()
+
     override fun findCoauthorIdsByPostId(postId: UUID): List<UUID> =
         dsl.select(POST_COAUTHORS.USER_ID)
             .from(POST_COAUTHORS)
@@ -42,4 +51,19 @@ class PostCoauthorJooqRepository(
             .orderBy(POST_COAUTHORS.CREATED_AT_UTC.desc(), POST_COAUTHORS.POST_ID.desc())
             .fetch(POST_COAUTHORS.POST_ID)
             .filterNotNull()
+
+    override fun findPostIdsByCoauthorIdAndPostIdIn(
+        coauthorId: UUID,
+        postIds: Collection<UUID>,
+    ): List<UUID> {
+        if (postIds.isEmpty()) {
+            return emptyList()
+        }
+        return dsl.select(POST_COAUTHORS.POST_ID)
+            .from(POST_COAUTHORS)
+            .where(POST_COAUTHORS.USER_ID.eq(coauthorId))
+            .and(POST_COAUTHORS.POST_ID.`in`(postIds))
+            .fetch(POST_COAUTHORS.POST_ID)
+            .filterNotNull()
+    }
 }

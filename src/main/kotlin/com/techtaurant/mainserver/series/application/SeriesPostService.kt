@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.organization.enums.OrganizationStatus
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.post.infrastructure.out.PostCoauthorRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.series.dto.SeriesCandidatePostResponse
 import com.techtaurant.mainserver.series.dto.SeriesPostRankRequest
@@ -19,7 +20,7 @@ import java.util.UUID
 /**
  * 시리즈에 글을 담고, 빼고, 순서를 바꾼다.
  * 조직 시리즈는 그 조직 멤버 누구나, 개인 시리즈는 주인만 다룬다.
- * 담을 수 있는 글은 발행한 글 중 조직 시리즈면 그 조직 글, 개인 시리즈면 주인이 개인으로 쓴 글이다.
+ * 담을 수 있는 글은 발행한 글 중 조직 시리즈면 그 조직 글, 개인 시리즈면 주인이 개인으로 쓰거나 공동 저자로 참여한 글이다.
  * 같은 시리즈에 동시에 글을 담아 rank가 겹치지 않도록 바꾸는 작업은 모두 시리즈 행을 잠근 뒤 처리한다.
  */
 @Service
@@ -28,6 +29,7 @@ class SeriesPostService(
     private val seriesPostRepository: SeriesPostRepository,
     private val postRepository: PostRepository,
     private val seriesPermissionPolicy: SeriesPermissionPolicy,
+    private val postCoauthorRepository: PostCoauthorRepository,
 ) {
     @Transactional
     fun addPosts(
@@ -41,9 +43,18 @@ class SeriesPostService(
 
         // 하나라도 담을 수 없는 글이 있으면 아무것도 담지 않도록 먼저 모두 확인한다.
         val postById = postRepository.findAllById(newPostIds).associateBy { it.id!! }
+        val ownerCoauthoredPostIds =
+            if (series.organizationId != null) {
+                emptySet()
+            } else {
+                postCoauthorRepository.findPostIdsByCoauthorIdAndPostIdIn(
+                    requireNotNull(series.creator.id),
+                    newPostIds,
+                ).toSet()
+            }
         newPostIds.forEach { postId ->
             val post = postById[postId] ?: throw ApiException(PostStatus.POST_NOT_FOUND)
-            if (!canContain(series, post)) {
+            if (!canContain(series, post, postId in ownerCoauthoredPostIds)) {
                 throw ApiException(SeriesStatus.SERIES_POST_NOT_ALLOWED)
             }
         }
@@ -121,6 +132,7 @@ class SeriesPostService(
     private fun canContain(
         series: Series,
         post: Post,
+        isOwnerCoauthor: Boolean,
     ): Boolean {
         if (post.status != PostStatusEnum.PUBLISHED) {
             return false
@@ -129,6 +141,7 @@ class SeriesPostService(
         if (organizationId != null) {
             return post.organizationId == organizationId
         }
-        return post.organizationId == null && post.author.id == series.creator.id
+        val isOwnerWriter = post.author.id == series.creator.id || isOwnerCoauthor
+        return post.organizationId == null && isOwnerWriter
     }
 }
