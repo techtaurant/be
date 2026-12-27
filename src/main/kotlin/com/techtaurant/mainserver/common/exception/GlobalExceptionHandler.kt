@@ -18,6 +18,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.servlet.HandlerMapping
 import org.springframework.web.servlet.resource.NoResourceFoundException
@@ -147,6 +148,14 @@ class GlobalExceptionHandler(
             .status(exception.status.getHttpStatusCode())
             .contentType(MediaType.APPLICATION_JSON)
             .body(ApiResponse.error(exception.status, errorMessage))
+    }
+
+    /**
+     * 상대가 이미 끊은 연결에 쓰려 할 때 발생하는 예외를 처리한다. 받을 상대가 없으므로 본문을 쓰지 않는다.
+     */
+    @ExceptionHandler(AsyncRequestNotUsableException::class)
+    fun handleAsyncRequestNotUsableException(exception: AsyncRequestNotUsableException) {
+        log.debug("Client disconnected: {}", exception.message)
     }
 
     /**

@@ -2,6 +2,8 @@ package com.techtaurant.mainserver.realtime.application
 
 import com.techtaurant.mainserver.config.RealtimeProperties
 import com.techtaurant.mainserver.realtime.dto.EmptyEventResponse
+import org.springframework.context.event.ContextClosedEvent
+import org.springframework.context.event.EventListener
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
@@ -32,6 +34,13 @@ class RealtimeConnectionRegistry(
 
     fun countOpenConnections(): Int = connections.size
 
+    fun sendHeartbeats() =
+        connections.values.forEach { connection ->
+            send(connection, SseEmitter.event().name("heartbeat").data(EmptyEventResponse(), MediaType.APPLICATION_JSON))
+        }
+
+    // 톰캣은 열린 요청이 끝나기를 기다렸다 종료하므로, 그 대기보다 먼저 오는 이벤트에서 닫는다.
+    @EventListener(ContextClosedEvent::class)
     fun closeAllConnections() = connections.values.forEach { it.close() }
 
     private fun sendConnected(connection: RealtimeConnection) {
