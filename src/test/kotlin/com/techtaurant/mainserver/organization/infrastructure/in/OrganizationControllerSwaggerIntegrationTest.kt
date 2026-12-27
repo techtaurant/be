@@ -202,6 +202,21 @@ class OrganizationControllerSwaggerIntegrationTest : IntegrationTest() {
         assertThat(missingErrors).describedAs("응답 예시에 빠진 오류").isEmpty()
     }
 
+    @Test
+    @DisplayName("글 목록과 카테고리 조회 API의 operationId는 서로 겹치지 않아 번호가 붙지 않는다")
+    fun postListAndCategoryApis_haveUniqueOperationIds() {
+        // Given
+        val expectedOperationIds = listOf("getPosts", "searchCategories", "getOrganizationPosts", "searchOrganizationCategories")
+        val expectedOrNumberedOperationId = Regex("(${expectedOperationIds.joinToString("|")})(_?\\d+)?")
+
+        // When
+        val operationIds = getOpenApiDocs().path("paths").findValuesAsText("operationId")
+
+        // Then
+        assertThat(operationIds.filter(expectedOrNumberedOperationId::matches))
+            .containsExactlyInAnyOrderElementsOf(expectedOperationIds)
+    }
+
     private fun documents(
         paths: JsonNode,
         error: DocumentedError,

@@ -9,12 +9,16 @@ import com.techtaurant.mainserver.organization.saveTestOrganizationCategory
 import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.post.entity.Category
 import com.techtaurant.mainserver.post.entity.Post
+import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.post.infrastructure.out.CategoryRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.entity.User
+import com.techtaurant.mainserver.user.entity.UserBan
+import com.techtaurant.mainserver.user.infrastructure.out.UserBanRepository
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import io.restassured.response.ValidatableResponse
+import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.equalTo
@@ -40,6 +44,9 @@ class OrganizationCategoryIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var userRepository: UserRepository
+
+    @Autowired
+    private lateinit var userBanRepository: UserBanRepository
 
     @Autowired
     private lateinit var jwtTokenProvider: JwtTokenProvider
@@ -138,24 +145,150 @@ class OrganizationCategoryIntegrationTest : IntegrationTest() {
             .body("status", equalTo(OrganizationStatus.ORGANIZATION_NOT_FOUND.getCustomStatusCode()))
     }
 
+    @Test
+    @DisplayName("로그인하지 않은 사람이 받는 카테고리 게시물 수는 공개 글만 센다")
+    fun searchCategories_anonymous_countsPublishedPostsOnly() {
+        // Given
+        val organizationId = requireNotNull(organizationRepository.saveTestOrganization().id)
+        savePostOfEachStatusIn(dsl.saveTestOrganizationCategory(organizationId, "java"))
+
+        // When & Then
+        searchCategories(organizationId, pathPrefix = null, viewer = null)
+            .statusCode(HttpStatus.OK.value())
+            .body("data.postCount", contains(1))
+    }
+
+    @Test
+    @DisplayName("글쓴이가 받는 카테고리 게시물 수는 공개 글과 본인의 비공개 글을 세고 임시 글은 세지 않는다")
+    fun searchCategories_author_countsOwnPrivatePostsWithoutDrafts() {
+        // Given
+        val organizationId = requireNotNull(organizationRepository.saveTestOrganization().id)
+        savePostOfEachStatusIn(dsl.saveTestOrganizationCategory(organizationId, "java"))
+
+        // When & Then
+        searchCategories(organizationId, pathPrefix = null, viewer = author)
+            .statusCode(HttpStatus.OK.value())
+            .body("data.postCount", contains(2))
+    }
+
+    @Test
+    @DisplayName("글쓴이를 차단한 사람이 받는 카테고리 게시물 수는 0이고 카테고리는 목록에 남는다")
+    fun searchCategories_viewerBannedAuthor_countsZero() {
+        // Given
+        val organizationId = requireNotNull(organizationRepository.saveTestOrganization().id)
+        savePostOfEachStatusIn(dsl.saveTestOrganizationCategory(organizationId, "java"))
+        val viewer = saveViewerWhoBannedAuthor()
+
+        // When & Then
+        searchCategories(organizationId, pathPrefix = null, viewer = viewer)
+            .statusCode(HttpStatus.OK.value())
+            .body("data.path", contains("java"))
+            .body("data.postCount", contains(0))
+    }
+
+    @Test
+    @DisplayName("사용자 카테고리의 게시물 수도 로그인하지 않은 사람에게는 임시 글을 빼고 센다")
+    fun searchUserCategories_anonymous_excludesDrafts() {
+        // Given
+        val categoryId = saveAuthorCategory()
+        savePostIn(categoryId, PostStatusEnum.PUBLISHED)
+        savePostIn(categoryId, PostStatusEnum.DRAFT)
+
+        // When & Then
+        searchUserCategories(requireNotNull(author.id), viewer = null)
+            .statusCode(HttpStatus.OK.value())
+            .body("data.postCount", contains(1))
+    }
+
+    @Test
+    @DisplayName("카테고리의 게시물 수는 보는 사람이 그 카테고리로 부른 글 목록의 개수와 같다")
+    fun searchUserCategories_postCount_matchesPostListOfSameViewer() {
+        // Given
+        val categoryId = saveAuthorCategory()
+        savePostOfEachStatusIn(categoryId)
+        val viewers = mapOf("비로그인" to null, "글쓴이" to author, "글쓴이를 차단한 사람" to saveViewerWhoBannedAuthor())
+
+        // When
+        val postCounts = viewers.mapValues { (_, viewer) -> getUserCategoryPostCount(viewer) }
+        val listedPostCounts = viewers.mapValues { (_, viewer) -> countListedPosts(categoryId, viewer) }
+
+        // Then
+        assertThat(postCounts).isEqualTo(listedPostCounts)
+    }
+
+    @Test
+    @DisplayName("이름에 밑줄이 있는 카테고리의 게시물 수에 이름이 비슷한 다른 카테고리의 글이 섞이지 않는다")
+    fun searchCategories_underscoreInPath_doesNotCountSimilarCategoryPosts() {
+        // Given
+        val organizationId = requireNotNull(organizationRepository.saveTestOrganization().id)
+        val similarCategoryId = dsl.saveTestOrganizationCategory(organizationId, "axb")
+        savePostIn(dsl.saveTestOrganizationCategory(organizationId, "a_b"))
+        savePostIn(dsl.saveTestOrganizationCategory(organizationId, "axb/c", parentId = similarCategoryId))
+
+        // When & Then
+        searchCategories(organizationId, pathPrefix = null)
+            .statusCode(HttpStatus.OK.value())
+            .body("data.find { it.path == 'a_b' }.postCount", equalTo(1))
+    }
+
+    private fun savePostOfEachStatusIn(categoryId: UUID) {
+        listOf(PostStatusEnum.PUBLISHED, PostStatusEnum.DRAFT, PostStatusEnum.PRIVATE).forEach { savePostIn(categoryId, it) }
+    }
+
+    private fun saveAuthorCategory(): UUID =
+        requireNotNull(categoryRepository.save(Category(user = author, name = "java", path = "java", depth = 1)).id)
+
+    private fun saveViewerWhoBannedAuthor(): User {
+        val viewer = userRepository.saveTestUser()
+        userBanRepository.save(UserBan(user = viewer, bannedUser = author))
+        return viewer
+    }
+
+    private fun getUserCategoryPostCount(viewer: User?): Int =
+        searchUserCategories(requireNotNull(author.id), viewer)
+            .statusCode(HttpStatus.OK.value())
+            .extract()
+            .path("data[0].postCount")
+
+    private fun countListedPosts(
+        categoryId: UUID,
+        viewer: User?,
+    ): Int =
+        jwtTokenProvider.requestAs(viewer)
+            .queryParam("categoryId", categoryId)
+            .`when`()
+            .get("/open-api/posts")
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .body("data.hasNext", equalTo(false))
+            .extract()
+            .path("data.content.size()")
+
     // 게시물 저장은 카테고리 ID만 쓰므로 소유자와 상관없이 ID만 채운 카테고리로 연결한다.
-    private fun savePostIn(categoryId: UUID) {
+    private fun savePostIn(
+        categoryId: UUID,
+        status: PostStatusEnum = PostStatusEnum.PUBLISHED,
+    ) {
         val categoryReference = Category(user = author, name = "", path = "", depth = 1).apply { id = categoryId }
-        postRepository.save(Post(title = "제목", content = "본문", author = author, category = categoryReference))
+        postRepository.save(Post(title = "제목", content = "본문", author = author, category = categoryReference, status = status))
     }
 
     private fun searchCategories(
         organizationId: UUID,
         pathPrefix: String?,
+        viewer: User? = null,
     ): ValidatableResponse =
-        jwtTokenProvider.requestAs(null)
+        jwtTokenProvider.requestAs(viewer)
             .apply { pathPrefix?.let { queryParam("path", it) } }
             .`when`()
             .get("/open-api/organizations/{organizationId}/categories", organizationId)
             .then()
 
-    private fun searchUserCategories(userId: UUID): ValidatableResponse =
-        jwtTokenProvider.requestAs(null)
+    private fun searchUserCategories(
+        userId: UUID,
+        viewer: User? = null,
+    ): ValidatableResponse =
+        jwtTokenProvider.requestAs(viewer)
             .`when`()
             .get("/open-api/users/{userId}/categories", userId)
             .then()
