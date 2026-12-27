@@ -19,6 +19,13 @@ jobs:
             - name: Checkout Code
               uses: actions/checkout@v4
 
+            - name: 별표 조회 검사
+              run: |
+                  if grep -rn --include='*.kt' 'asterisk()' src/main/kotlin; then
+                      echo "asterisk() 대신 fields()를 쓰세요. 컬럼을 더하는 배포에서 이전 서버의 조회가 깨집니다."
+                      exit 1
+                  fi
+
             - name: Set Up JDK 17
               uses: actions/setup-java@v4
               with:

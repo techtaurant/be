@@ -70,7 +70,7 @@ class SeriesJooqRepository(
             .map { it.toSeries() }
 
     override fun findAllByPostId(postId: UUID): List<Series> =
-        dsl.select(SERIES.asterisk())
+        dsl.select(*SERIES.fields())
             .from(SERIES)
             .join(SERIES_POSTS).on(SERIES_POSTS.SERIES_ID.eq(SERIES.ID))
             .where(SERIES_POSTS.POST_ID.eq(postId))

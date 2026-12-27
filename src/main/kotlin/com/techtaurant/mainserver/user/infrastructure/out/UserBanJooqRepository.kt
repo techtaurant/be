@@ -62,7 +62,7 @@ class UserBanJooqRepository(
         condition: Condition,
         vararg orderBy: org.jooq.SortField<*>,
     ): List<UserBan> =
-        dsl.select(USER_BANS.asterisk(), bannedUser.asterisk())
+        dsl.select(*USER_BANS.fields(), *bannedUser.fields())
             .from(USER_BANS)
             .join(bannedUser)
             .on(USER_BANS.BANNED_USER_ID.eq(bannedUser.ID))

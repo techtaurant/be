@@ -98,7 +98,7 @@ class NotificationRecipientJooqRepository(
         vararg orderBy: org.jooq.SortField<*>,
     ): List<NotificationRecipient> {
         val query =
-            dsl.select(NOTIFICATION_RECIPIENTS.asterisk(), NOTIFICATIONS.asterisk())
+            dsl.select(*NOTIFICATION_RECIPIENTS.fields(), *NOTIFICATIONS.fields())
                 .from(NOTIFICATION_RECIPIENTS)
                 .join(NOTIFICATIONS)
                 .on(NOTIFICATION_RECIPIENTS.NOTIFICATION_ID.eq(NOTIFICATIONS.ID))

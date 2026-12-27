@@ -22,7 +22,7 @@ class NotificationArgumentJooqRepository(
         if (notificationIds.isEmpty()) emptyList() else fetchArguments(NOTIFICATION_ARGUMENTS.NOTIFICATION_ID.`in`(notificationIds))
 
     private fun fetchArguments(condition: Condition): List<NotificationArgument> =
-        dsl.select(NOTIFICATION_ARGUMENTS.asterisk(), NOTIFICATIONS.asterisk())
+        dsl.select(*NOTIFICATION_ARGUMENTS.fields(), *NOTIFICATIONS.fields())
             .from(NOTIFICATION_ARGUMENTS)
             .join(NOTIFICATIONS)
             .on(NOTIFICATION_ARGUMENTS.NOTIFICATION_ID.eq(NOTIFICATIONS.ID))
