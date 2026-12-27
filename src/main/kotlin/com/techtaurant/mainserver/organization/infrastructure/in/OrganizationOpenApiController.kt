@@ -47,15 +47,16 @@ class OrganizationOpenApiController(
     }
 
     @GetMapping("/{organizationId}/categories")
-    override fun searchCategories(
+    override fun searchOrganizationCategories(
         @PathVariable organizationId: UUID,
         @RequestParam(required = false) path: String?,
+        @AuthenticationPrincipal currentUserId: UUID?,
     ): ApiResponse<List<CategoryResponse>> {
-        return ApiResponse.ok(categoryReadService.searchByOrganizationPath(organizationId, path))
+        return ApiResponse.ok(categoryReadService.searchByOrganizationPath(organizationId, path, viewerId = currentUserId))
     }
 
     @GetMapping("/{organizationId}/posts")
-    override fun getPosts(
+    override fun getOrganizationPosts(
         @PathVariable organizationId: UUID,
         @RequestParam(required = false) cursor: String?,
         @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,

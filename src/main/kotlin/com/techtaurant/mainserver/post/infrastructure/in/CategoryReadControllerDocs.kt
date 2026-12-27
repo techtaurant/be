@@ -33,5 +33,6 @@ interface CategoryReadControllerDocs {
     fun searchCategories(
         @Parameter(description = "유저 ID") userId: UUID,
         @Parameter(description = "카테고리 path prefix (해당 경로로 시작하는 카테고리 검색)", example = "java/spring") path: String?,
+        @Parameter(hidden = true) currentUserId: UUID?,
     ): ApiResponse<List<CategoryResponse>>
 }

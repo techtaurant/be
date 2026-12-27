@@ -27,12 +27,13 @@ class CategoryReadService(
     fun searchByPath(
         userId: UUID,
         pathPrefix: String?,
+        viewerId: UUID?,
     ): List<CategoryResponse> {
         val categories =
             if (pathPrefix.isNullOrBlank()) {
-                categoryRepository.findByUserIdWithPostCount(userId)
+                categoryRepository.findByUserIdWithPostCount(userId, viewerId)
             } else {
-                categoryRepository.findByUserIdAndPathPrefixWithPostCount(userId, pathPrefix)
+                categoryRepository.findByUserIdAndPathPrefixWithPostCount(userId, pathPrefix, viewerId)
             }
         return categories.map { CategoryResponse.from(it) }
     }
@@ -48,14 +49,15 @@ class CategoryReadService(
     fun searchByOrganizationPath(
         organizationId: UUID,
         pathPrefix: String?,
+        viewerId: UUID?,
     ): List<CategoryResponse> {
         organizationRepository.getOrganization(organizationId)
 
         val categories =
             if (pathPrefix.isNullOrBlank()) {
-                categoryRepository.findByOrganizationIdWithPostCount(organizationId)
+                categoryRepository.findByOrganizationIdWithPostCount(organizationId, viewerId)
             } else {
-                categoryRepository.findByOrganizationIdAndPathPrefixWithPostCount(organizationId, pathPrefix)
+                categoryRepository.findByOrganizationIdAndPathPrefixWithPostCount(organizationId, pathPrefix, viewerId)
             }
         return categories.map { CategoryResponse.from(it) }
     }
