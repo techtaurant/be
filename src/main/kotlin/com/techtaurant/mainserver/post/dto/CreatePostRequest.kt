@@ -3,6 +3,7 @@ package com.techtaurant.mainserver.post.dto
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.TaggedContent
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.series.dto.SeriesTitleLength
 import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Size
@@ -21,6 +22,7 @@ import java.util.UUID
  * @property organizationId 발행 대상 조직 ID (선택, 입력하지 않으면 개인 글, 그 조직 멤버만 지정 가능)
  * @property coauthorIds 공동 저자 사용자 ID 목록 (선택, 최대 10명, 작성자와 서로 팔로우하는 사용자만, 조직 글이면 그 조직 멤버만)
  * @property seriesIds 글을 담을 시리즈 ID 목록 (선택, 각 시리즈 맨 뒤에 담음, 발행한 글만 담을 수 있음)
+ * @property newSeriesTitle 새로 만들어 글을 담을 시리즈 이름 (선택, 앞뒤 공백을 뺀 1~40자, 발행한 글만 담을 수 있음)
  */
 @Schema(description = "게시물 생성 요청")
 data class CreatePostRequest(
@@ -69,4 +71,14 @@ data class CreatePostRequest(
             ),
     )
     val seriesIds: List<UUID>? = null,
+    @field:SeriesTitleLength
+    @field:Schema(
+        description =
+            "새로 만들어 글을 첫 회차로 담을 시리즈 이름 (앞뒤 공백을 뺀 1~40자. 조직 글이면 그 조직의 시리즈, 개인 글이면 요청한 사람의 시리즈가 되고, " +
+                "seriesIds와 함께 보내면 둘 다 담음. 발행(PUBLISHED)하지 않는 글에 보내면 거절함)",
+        example = "인덱스 깊이 읽기",
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+        nullable = true,
+    )
+    val newSeriesTitle: String? = null,
 )

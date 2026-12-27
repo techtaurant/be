@@ -12,4 +12,8 @@ class Series(
     val organizationId: UUID?,
     var title: String,
     var description: String?,
-) : EntityBase()
+) : EntityBase() {
+    companion object {
+        const val MAX_TITLE_LENGTH = 40
+    }
+}
