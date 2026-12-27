@@ -467,7 +467,7 @@ class PostJooqRepository(
         val conditions = mutableListOf<Condition>()
         conditions += visibilityCondition(statuses, visibleToUserId)
         authorId?.let { conditions += POSTS.AUTHOR_ID.eq(it) }
-        categoryId?.let { conditions += POSTS.CATEGORY_ID.eq(it) }
+        categoryId?.let { conditions += categoryCondition(it) }
         organizationId?.let { conditions += POSTS.ORGANIZATION_ID.eq(it) }
         keyword?.let { conditions += containsIgnoreCase(POSTS.TITLE, it).or(containsIgnoreCase(POSTS.CONTENT, it)) }
         tagIds?.takeIf { it.isNotEmpty() }?.let { ids ->
@@ -480,6 +480,21 @@ class PostJooqRepository(
                 )
         }
         return conditions
+    }
+
+    private fun categoryCondition(categoryId: UUID): Condition {
+        val selected = CATEGORIES.`as`("selected")
+        val descendant = CATEGORIES.`as`("descendant")
+        val sameOwner = descendant.ORGANIZATION_ID.eq(selected.ORGANIZATION_ID).or(descendant.USER_ID.eq(selected.USER_ID))
+        val selectedOrDescendantPath = descendant.PATH.eq(selected.PATH).or(descendant.PATH.startsWith(selected.PATH.concat("/")))
+
+        return POSTS.CATEGORY_ID.`in`(
+            dsl.select(descendant.ID)
+                .from(selected)
+                .join(descendant)
+                .on(sameOwner.and(selectedOrDescendantPath))
+                .where(selected.ID.eq(categoryId)),
+        )
     }
 
     private fun visibilityCondition(
