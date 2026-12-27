@@ -100,7 +100,7 @@ dependencies {
     implementation("io.opentelemetry.instrumentation:opentelemetry-spring-boot-starter")
 
     // AWS SDK v2
-    implementation(platform("software.amazon.awssdk:bom:2.25.0"))
+    implementation(platform("software.amazon.awssdk:bom:2.29.52"))
     implementation("software.amazon.awssdk:s3")
 }
 
