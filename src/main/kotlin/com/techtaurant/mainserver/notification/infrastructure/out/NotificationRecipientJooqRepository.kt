@@ -1,11 +1,14 @@
 package com.techtaurant.mainserver.notification.infrastructure.out
 
+import com.techtaurant.mainserver.jooq.tables.NotificationArguments.Companion.NOTIFICATION_ARGUMENTS
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients.Companion.NOTIFICATION_RECIPIENTS
 import com.techtaurant.mainserver.jooq.tables.Notifications.Companion.NOTIFICATIONS
+import com.techtaurant.mainserver.jooq.tables.UserBans.Companion.USER_BANS
 import com.techtaurant.mainserver.jooq.tables.records.NotificationsRecord
 import com.techtaurant.mainserver.notification.dto.NotificationCursor
 import com.techtaurant.mainserver.notification.entity.Notification
 import com.techtaurant.mainserver.notification.entity.NotificationRecipient
+import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.notification.enums.NotificationType
 import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.user.entity.User
@@ -56,9 +59,12 @@ class NotificationRecipientJooqRepository(
         cursor: NotificationCursor?,
         pageable: Pageable,
     ): List<NotificationRecipient> {
-        val userNotificationsOfTypes = NOTIFICATION_RECIPIENTS.USER_ID.eq(userId).and(NOTIFICATIONS.TYPE.`in`(types))
+        val visibleNotificationsOfTypes =
+            NOTIFICATION_RECIPIENTS.USER_ID.eq(userId)
+                .and(NOTIFICATIONS.TYPE.`in`(types))
+                .and(actorNotBannedByRecipient())
         return fetchRecipients(
-            cursor?.let { userNotificationsOfTypes.and(afterCursor(it)) } ?: userNotificationsOfTypes,
+            cursor?.let { visibleNotificationsOfTypes.and(afterCursor(it)) } ?: visibleNotificationsOfTypes,
             pageable.pageSize,
             NOTIFICATION_RECIPIENTS.CREATED_AT_UTC.desc(),
             NOTIFICATION_RECIPIENTS.ID.desc(),
@@ -82,7 +88,9 @@ class NotificationRecipientJooqRepository(
     override fun countByRecipientUserIdAndReadAtIsNull(userId: UUID): Long =
         dsl.fetchCount(
             NOTIFICATION_RECIPIENTS,
-            NOTIFICATION_RECIPIENTS.USER_ID.eq(userId).and(NOTIFICATION_RECIPIENTS.READ_AT_UTC.isNull()),
+            NOTIFICATION_RECIPIENTS.USER_ID.eq(userId)
+                .and(NOTIFICATION_RECIPIENTS.READ_AT_UTC.isNull())
+                .and(actorNotBannedByRecipient()),
         ).toLong()
 
     override fun markAllAsReadByUserId(
@@ -95,6 +103,20 @@ class NotificationRecipientJooqRepository(
             .set(NOTIFICATION_RECIPIENTS.UPDATED_AT_UTC, readAtUtc)
             .where(NOTIFICATION_RECIPIENTS.USER_ID.eq(userId).and(NOTIFICATION_RECIPIENTS.READ_AT_UTC.isNull()))
             .execute()
+    }
+
+    private fun actorNotBannedByRecipient(): Condition {
+        val actor = NOTIFICATION_ARGUMENTS.`as`("actor")
+        val ban = USER_BANS.`as`("ban")
+        // 받는 사람 조건을 WHERE로 옮기면 PostgreSQL이 anti join으로 풀어, 재사용하는 실행 계획에서 목록 조회가 수십 초까지 느려진다.
+        return DSL.notExists(
+            DSL.selectOne()
+                .from(actor)
+                .join(ban)
+                .on(ban.BANNED_USER_ID.eq(actor.TARGET_ID).and(ban.USER_ID.eq(NOTIFICATION_RECIPIENTS.USER_ID)))
+                .where(actor.NOTIFICATION_ID.eq(NOTIFICATION_RECIPIENTS.NOTIFICATION_ID))
+                .and(actor.TARGET_TYPE.eq(NotificationTargetType.USER)),
+        )
     }
 
     private fun afterCursor(cursor: NotificationCursor): Condition {
