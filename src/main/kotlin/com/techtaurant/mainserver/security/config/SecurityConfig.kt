@@ -9,6 +9,7 @@ import com.techtaurant.mainserver.security.oauth.handler.OAuth2SuccessHandler
 import com.techtaurant.mainserver.security.oauth.repository.HttpCookieOAuth2AuthorizationRequestRepository
 import com.techtaurant.mainserver.security.oauth.service.CustomOAuth2UserService
 import com.techtaurant.mainserver.user.enums.UserRole
+import jakarta.servlet.DispatcherType
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -48,6 +49,8 @@ class SecurityConfig(
             }
             .authorizeHttpRequests { authorize ->
                 authorize
+                    // 비동기 응답이 끝날 때의 재처리에는 인증 필터가 돌지 않는다. 처음 요청의 권한 검사는 그대로다.
+                    .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                     .requestMatchers(
                         "/",
                         "/swagger-ui/**",
