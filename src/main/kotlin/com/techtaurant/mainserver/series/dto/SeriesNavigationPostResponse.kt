@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
 import java.util.UUID
 
-@Schema(description = "시리즈 내비게이션에서 지금 글 앞뒤에 있는 글")
+@Schema(description = "시리즈 내비게이션에 담긴 글")
 data class SeriesNavigationPostResponse(
     @field:Schema(description = "게시물 ID", requiredMode = Schema.RequiredMode.REQUIRED)
     val postId: UUID,
@@ -14,4 +14,6 @@ data class SeriesNavigationPostResponse(
     val position: Int,
     @field:Schema(description = "작성 시각(UTC)", example = "2026-12-13T00:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED)
     val createdAt: Instant,
+    @field:Schema(description = "읽는 데 걸리는 시간(분). 본문 500자마다 1분으로 올림하며, 빈 본문은 0", example = "7", requiredMode = Schema.RequiredMode.REQUIRED)
+    val readingMinutes: Int,
 )
