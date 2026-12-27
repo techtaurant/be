@@ -3,8 +3,10 @@ package com.techtaurant.mainserver.notification.infrastructure.out
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients.Companion.NOTIFICATION_RECIPIENTS
 import com.techtaurant.mainserver.jooq.tables.Notifications.Companion.NOTIFICATIONS
 import com.techtaurant.mainserver.jooq.tables.records.NotificationsRecord
+import com.techtaurant.mainserver.notification.dto.NotificationCursor
 import com.techtaurant.mainserver.notification.entity.Notification
 import com.techtaurant.mainserver.notification.entity.NotificationRecipient
+import com.techtaurant.mainserver.notification.enums.NotificationType
 import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserRole
@@ -43,29 +45,15 @@ class NotificationRecipientJooqRepository(
     override fun findAllByNotificationIdOrderByCreatedAtAsc(notificationId: UUID): List<NotificationRecipient> =
         fetchRecipients(NOTIFICATION_RECIPIENTS.NOTIFICATION_ID.eq(notificationId), null, NOTIFICATION_RECIPIENTS.CREATED_AT_UTC.asc())
 
-    override fun findAllByRecipientUserIdOrderByCreatedAtDescIdDesc(
+    override fun findPageByUserIdAndTypesAndCursor(
         userId: UUID,
-        pageable: Pageable,
-    ): List<NotificationRecipient> =
-        fetchRecipients(
-            NOTIFICATION_RECIPIENTS.USER_ID.eq(userId),
-            pageable.pageSize,
-            NOTIFICATION_RECIPIENTS.CREATED_AT_UTC.desc(),
-            NOTIFICATION_RECIPIENTS.ID.desc(),
-        )
-
-    override fun findPageByUserIdAndCursor(
-        userId: UUID,
-        cursorCreatedAt: Instant,
-        cursorId: UUID,
+        types: Collection<NotificationType>,
+        cursor: NotificationCursor?,
         pageable: Pageable,
     ): List<NotificationRecipient> {
-        val cursor = cursorCreatedAt.atOffset(ZoneOffset.UTC)
-        val afterCursor =
-            NOTIFICATION_RECIPIENTS.CREATED_AT_UTC.lt(cursor)
-                .or(NOTIFICATION_RECIPIENTS.CREATED_AT_UTC.eq(cursor).and(NOTIFICATION_RECIPIENTS.ID.lt(cursorId)))
+        val userNotificationsOfTypes = NOTIFICATION_RECIPIENTS.USER_ID.eq(userId).and(NOTIFICATIONS.TYPE.`in`(types))
         return fetchRecipients(
-            NOTIFICATION_RECIPIENTS.USER_ID.eq(userId).and(afterCursor),
+            cursor?.let { userNotificationsOfTypes.and(afterCursor(it)) } ?: userNotificationsOfTypes,
             pageable.pageSize,
             NOTIFICATION_RECIPIENTS.CREATED_AT_UTC.desc(),
             NOTIFICATION_RECIPIENTS.ID.desc(),
@@ -91,6 +79,24 @@ class NotificationRecipientJooqRepository(
             NOTIFICATION_RECIPIENTS,
             NOTIFICATION_RECIPIENTS.USER_ID.eq(userId).and(NOTIFICATION_RECIPIENTS.READ_AT_UTC.isNull()),
         ).toLong()
+
+    override fun markAllAsReadByUserId(
+        userId: UUID,
+        readAt: Instant,
+    ) {
+        val readAtUtc = readAt.atOffset(ZoneOffset.UTC)
+        dsl.update(NOTIFICATION_RECIPIENTS)
+            .set(NOTIFICATION_RECIPIENTS.READ_AT_UTC, readAtUtc)
+            .set(NOTIFICATION_RECIPIENTS.UPDATED_AT_UTC, readAtUtc)
+            .where(NOTIFICATION_RECIPIENTS.USER_ID.eq(userId).and(NOTIFICATION_RECIPIENTS.READ_AT_UTC.isNull()))
+            .execute()
+    }
+
+    private fun afterCursor(cursor: NotificationCursor): Condition {
+        val cursorCreatedAt = cursor.createdAt.atOffset(ZoneOffset.UTC)
+        return NOTIFICATION_RECIPIENTS.CREATED_AT_UTC.lt(cursorCreatedAt)
+            .or(NOTIFICATION_RECIPIENTS.CREATED_AT_UTC.eq(cursorCreatedAt).and(NOTIFICATION_RECIPIENTS.ID.lt(cursor.id)))
+    }
 
     private fun fetchRecipients(
         condition: Condition,
