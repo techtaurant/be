@@ -6,4 +6,6 @@ import java.time.Duration
 @ConfigurationProperties(prefix = "realtime")
 data class RealtimeProperties(
     val connectionLifetime: Duration = Duration.ofMinutes(30),
+    val maxConnections: Int = 500,
+    val maxConnectionsPerUser: Int = 10,
 )
