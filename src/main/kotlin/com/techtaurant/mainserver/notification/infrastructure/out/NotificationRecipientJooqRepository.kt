@@ -13,6 +13,7 @@ import com.techtaurant.mainserver.user.enums.UserRole
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record
+import org.jooq.impl.DSL
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Repository
 import java.time.Instant
@@ -28,11 +29,15 @@ class NotificationRecipientJooqRepository(
     override fun save(recipient: NotificationRecipient): NotificationRecipient {
         val id = requireNotNull(recipient.id)
         val now = Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC)
+        // 조회한 뒤 다른 요청이 먼저 읽음 처리했을 수 있어, DB에 이미 있는 읽은 시각을 덮어쓰지 않고 그 값을 돌려받는다.
+        val readAtUtc = DSL.coalesce(NOTIFICATION_RECIPIENTS.READ_AT_UTC, recipient.readAt?.atOffset(ZoneOffset.UTC))
         dsl.update(NOTIFICATION_RECIPIENTS)
-            .set(NOTIFICATION_RECIPIENTS.READ_AT_UTC, recipient.readAt?.atOffset(ZoneOffset.UTC))
+            .set(NOTIFICATION_RECIPIENTS.READ_AT_UTC, readAtUtc)
             .set(NOTIFICATION_RECIPIENTS.UPDATED_AT_UTC, now)
             .where(NOTIFICATION_RECIPIENTS.ID.eq(id))
-            .execute()
+            .returning(NOTIFICATION_RECIPIENTS.READ_AT_UTC)
+            .fetchOne()
+            ?.let { recipient.readAt = it.readAtUtc?.toInstant() }
         recipient.updatedAt = now.toInstant()
         return recipient
     }
