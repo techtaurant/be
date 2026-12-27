@@ -1,0 +1,236 @@
+package com.techtaurant.mainserver.post.application
+
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.Arguments.arguments
+import org.junit.jupiter.params.provider.MethodSource
+
+@DisplayName("글 원문 줄 추출 단위 테스트")
+class PostLineExtractorTest {
+    private val postLineExtractor = PostLineExtractor()
+
+    @Test
+    @DisplayName("문단과 목록의 줄만 나오고 빈 줄, 제목, 표의 줄은 나오지 않는다")
+    fun extract_paragraphHeadingListAndTable_returnsParagraphAndListLines() {
+        // Given
+        val content =
+            """
+            비동기 I/O를 켜면 읽기가 빨라진다.
+            #성능 태그로 모은 글이다.
+
+            ## 제목
+            - 첫째 항목
+            - 둘째 항목
+
+            | 항목 | 값 |
+            |---|---|
+            | 워커 | 4 |
+            """.trimIndent()
+
+        // When
+        val lines = postLineExtractor.extract(content)
+
+        // Then
+        assertThat(lines.map { it.lineNumber to it.isCode })
+            .containsExactly(1 to false, 2 to false, 5 to false, 6 to false)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("fencedContents")
+    @DisplayName("울타리 안의 줄만 코드 줄로 나오고 울타리 줄은 나오지 않는다")
+    fun extract_fencedCode_marksOnlyInnerLinesAsCode(
+        situation: String,
+        content: String,
+        expectedLines: List<Pair<Int, Boolean>>,
+    ) {
+        // When
+        val lines = postLineExtractor.extract(content)
+
+        // Then
+        assertThat(lines.map { it.lineNumber to it.isCode }).isEqualTo(expectedLines)
+    }
+
+    @Test
+    @DisplayName("같은 글자의 줄은 위에서부터 순번이 붙은 id를 받는다")
+    fun extract_repeatedLine_numbersIdsFromTop() {
+        // Given
+        val content =
+            """
+            ~~~js
+            function open() {
+            }
+            function close() {
+            }
+            ~~~
+            """.trimIndent()
+
+        // When
+        val lines = postLineExtractor.extract(content)
+
+        // Then
+        assertThat(lines.filter { it.lineNumber in listOf(3, 5) }.map { it.id })
+            .containsExactly("d10b36aa-1", "d10b36aa-2")
+    }
+
+    @Test
+    @DisplayName("줄바꿈이 CRLF나 CR이어도 LF와 같은 id와 줄 번호를 받는다")
+    fun extract_crlfCrAndLf_returnsSameIdsAndLineNumbers() {
+        // Given
+        val lfContent =
+            """
+            ## 측정
+
+            비동기 I/O를 켜면 읽기가 빨라진다.
+
+            - 워커 수는 코어 수와 같게 둔다.
+
+            ~~~ini
+            io_method = io_uring
+            ~~~
+            """.trimIndent()
+        val crlfContent = lfContent.replace("\n", "\r\n")
+        val crContent = lfContent.replace("\n", "\r")
+
+        // When
+        val lfLines = postLineExtractor.extract(lfContent)
+        val crlfLines = postLineExtractor.extract(crlfContent)
+        val crLines = postLineExtractor.extract(crContent)
+
+        // Then
+        val expectedIdsAndLineNumbers = arrayOf("a8ea50b2-1" to 3, "3d46bae5-1" to 5, "6345fb7a-1" to 8)
+        assertThat(lfLines.map { it.id to it.lineNumber }).containsExactly(*expectedIdsAndLineNumbers)
+        assertThat(crlfLines.map { it.id to it.lineNumber }).containsExactly(*expectedIdsAndLineNumbers)
+        assertThat(crLines.map { it.id to it.lineNumber }).containsExactly(*expectedIdsAndLineNumbers)
+    }
+
+    @Test
+    @DisplayName("mermaid 울타리 안의 줄과 이미지만 있는 줄은 나오지 않는다")
+    fun extract_mermaidAndImageOnlyLine_areExcluded() {
+        // Given
+        val content =
+            """
+            앞의 문단이다.
+
+            ~~~mermaid
+            graph TD
+            ~~~
+
+            ![구조](https://example.com/architecture.png)
+
+            뒤의 문단이다.
+            """.trimIndent()
+
+        // When
+        val lines = postLineExtractor.extract(content)
+
+        // Then
+        assertThat(lines.map { it.lineNumber to it.isCode }).containsExactly(1 to false, 9 to false)
+    }
+
+    @Test
+    @DisplayName("한 줄만 고치면 고치지 않은 줄의 id는 그대로다")
+    fun extract_oneLineEdited_keepsOtherLineIds() {
+        // Given
+        val originalContent = "첫째 줄\n둘째 줄\n셋째 줄\n넷째 줄"
+        val editedContent = "첫째 줄\n고친 둘째 줄\n셋째 줄\n넷째 줄"
+
+        // When
+        val originalIds = postLineExtractor.extract(originalContent).map { it.id }
+        val editedIds = postLineExtractor.extract(editedContent).map { it.id }
+
+        // Then
+        assertThat(originalIds).hasSize(4)
+        assertThat(editedIds).hasSize(4)
+        assertThat(editedIds[1]).isNotEqualTo(originalIds[1])
+        assertThat(editedIds - editedIds[1]).isEqualTo(originalIds - originalIds[1])
+    }
+
+    @Test
+    @DisplayName("줄의 글자는 앞의 공백과 Markdown 기호를 그대로 두고 끝의 공백만 뗀다")
+    fun extract_markdownAndSurroundingSpaces_trimsOnlyLineEnd() {
+        // Given
+        val content = "- **워커** 수  \n  - `코어` 수와 같다\t"
+
+        // When
+        val lines = postLineExtractor.extract(content)
+
+        // Then
+        assertThat(lines.map { it.content }).containsExactly("- **워커** 수", "  - `코어` 수와 같다")
+    }
+
+    @Test
+    @DisplayName("줄 끝에 공백이 있어도 공백이 없는 줄과 같은 id를 받는다")
+    fun extract_trailingSpaces_returnsSameId() {
+        // Given
+        val content = "- 워커 수는 코어 수와 같게 둔다. \t "
+
+        // When
+        val lines = postLineExtractor.extract(content)
+
+        // Then
+        assertThat(lines.map { it.id }).containsExactly("3d46bae5-1")
+    }
+
+    @Test
+    @DisplayName("본문이 비었으면 줄이 나오지 않는다")
+    fun extract_emptyContent_returnsNoLines() {
+        // Given
+        val content = ""
+
+        // When
+        val lines = postLineExtractor.extract(content)
+
+        // Then
+        assertThat(lines).isEmpty()
+    }
+
+    companion object {
+        @JvmStatic
+        fun fencedContents(): List<Arguments> =
+            listOf(
+                arguments(
+                    "가운데가 빈 코드 세 줄",
+                    "```kotlin\nval first = 1\n\nval second = 2\n```",
+                    listOf(2 to true, 4 to true),
+                ),
+                arguments(
+                    "인용 안의 울타리",
+                    "> ~~~js\n> const count = 1\n> ~~~\n\n뒤의 문단이다.",
+                    listOf(2 to true, 5 to false),
+                ),
+                arguments(
+                    "목록 안에 들여쓴 울타리",
+                    "- 항목\n  ~~~js\n  const count = 1\n  ~~~\n\n뒤의 문단이다.",
+                    listOf(1 to false, 3 to true, 6 to false),
+                ),
+                arguments(
+                    "목록 표시와 같은 줄에서 연 울타리",
+                    "- ~~~js\n  const count = 1\n  ~~~\n\n뒤의 문단이다.",
+                    listOf(2 to true, 5 to false),
+                ),
+                arguments(
+                    "한 줄에서 열고 닫은 백틱 세 개는 울타리가 아니다",
+                    "```npm test``` 명령으로 돌린다.\n\n뒤의 문단이다.",
+                    listOf(1 to false, 3 to false),
+                ),
+                arguments(
+                    "언어 이름이 붙은 울타리 줄은 코드를 닫지 않는다",
+                    "~~~md\n~~~js\nconst count = 1\n~~~",
+                    listOf(2 to true, 3 to true),
+                ),
+                arguments(
+                    "인용 밖의 코드에서 꺾쇠만 있는 줄",
+                    "~~~jsx\n<Button\n>\n~~~",
+                    listOf(2 to true, 3 to true),
+                ),
+                arguments(
+                    "인용 안에서 닫지 않은 울타리는 인용과 함께 끝난다",
+                    "> ~~~js\n> const count = 1\n뒤의 문단이다.",
+                    listOf(2 to true, 3 to false),
+                ),
+            )
+    }
+}
