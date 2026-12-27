@@ -7,11 +7,19 @@ import com.techtaurant.mainserver.common.status.StatusMessageResolver
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.validation.ConstraintViolationException
 import org.slf4j.LoggerFactory
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.HttpMediaTypeNotSupportedException
+import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import org.springframework.web.servlet.HandlerMapping
+import org.springframework.web.servlet.resource.NoResourceFoundException
 
 /**
  * 애플리케이션 전역 예외를 중앙에서 처리하는 핸들러
@@ -71,6 +79,56 @@ class GlobalExceptionHandler(
             .body(ApiResponse.error(DefaultStatus.BAD_REQUEST, errorMessage, validationErrorResponse))
     }
 
+    @ExceptionHandler(MethodArgumentTypeMismatchException::class)
+    fun handleMethodArgumentTypeMismatchException(
+        exception: MethodArgumentTypeMismatchException,
+        request: HttpServletRequest,
+    ): ResponseEntity<ApiResponse<ValidationErrorResponse>> =
+        createBadRequestValueResponse(exception, request, exception.name, "Invalid value")
+
+    @ExceptionHandler(MissingServletRequestParameterException::class)
+    fun handleMissingServletRequestParameterException(
+        exception: MissingServletRequestParameterException,
+        request: HttpServletRequest,
+    ): ResponseEntity<ApiResponse<ValidationErrorResponse>> =
+        createBadRequestValueResponse(exception, request, exception.parameterName, "Missing value")
+
+    @ExceptionHandler(HttpMessageNotReadableException::class)
+    fun handleHttpMessageNotReadableException(
+        exception: HttpMessageNotReadableException,
+        request: HttpServletRequest,
+    ): ResponseEntity<ApiResponse<Any?>> {
+        logBadRequest(exception, request, matchedPathPatternOf(request))
+        return createErrorResponse(DefaultStatus.BAD_REQUEST, request)
+    }
+
+    @ExceptionHandler(NoResourceFoundException::class)
+    fun handleNoResourceFoundException(
+        exception: NoResourceFoundException,
+        request: HttpServletRequest,
+    ): ResponseEntity<ApiResponse<Any?>> {
+        logBadRequest(exception, request, request.requestURI)
+        return createErrorResponse(DefaultStatus.NOT_FOUND, request)
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException::class)
+    fun handleHttpRequestMethodNotSupportedException(
+        exception: HttpRequestMethodNotSupportedException,
+        request: HttpServletRequest,
+    ): ResponseEntity<ApiResponse<Any?>> {
+        logBadRequest(exception, request, request.requestURI)
+        return createErrorResponse(DefaultStatus.METHOD_NOT_ALLOWED, request, exception.headers)
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException::class)
+    fun handleHttpMediaTypeNotSupportedException(
+        exception: HttpMediaTypeNotSupportedException,
+        request: HttpServletRequest,
+    ): ResponseEntity<ApiResponse<Any?>> {
+        logBadRequest(exception, request, request.requestURI)
+        return createErrorResponse(DefaultStatus.UNSUPPORTED_MEDIA_TYPE, request)
+    }
+
     /**
      * 비즈니스 로직에서 발생하는 ApiException을 처리한다.
      */
@@ -109,4 +167,49 @@ class GlobalExceptionHandler(
             .status(HttpStatus.INTERNAL_SERVER_ERROR)
             .body(ApiResponse.error(DefaultStatus.UNKNOWN_EXCEPTION, errorMessage))
     }
+
+    private fun createBadRequestValueResponse(
+        exception: Exception,
+        request: HttpServletRequest,
+        valueName: String,
+        errorMessage: String,
+    ): ResponseEntity<ApiResponse<ValidationErrorResponse>> {
+        logBadRequest(exception, request, matchedPathPatternOf(request), valueName)
+
+        val validationErrorResponse = ValidationErrorResponse(mapOf(valueName to errorMessage))
+        val statusMessage = statusMessageResolver.resolve(DefaultStatus.BAD_REQUEST, request)
+        return ResponseEntity
+            .status(HttpStatus.BAD_REQUEST)
+            .body(ApiResponse.error(DefaultStatus.BAD_REQUEST, statusMessage, validationErrorResponse))
+    }
+
+    private fun createErrorResponse(
+        status: DefaultStatus,
+        request: HttpServletRequest,
+        headers: HttpHeaders = HttpHeaders.EMPTY,
+    ): ResponseEntity<ApiResponse<Any?>> =
+        ResponseEntity
+            .status(status.getHttpStatusCode())
+            .headers(headers)
+            .body(ApiResponse.error(status, statusMessageResolver.resolve(status, request)))
+
+    // 예외의 메시지에는 보낸 값과 내부 클래스 이름이 들어 있어 예외 이름만 남긴다.
+    private fun logBadRequest(
+        exception: Exception,
+        request: HttpServletRequest,
+        path: String,
+        valueName: String? = null,
+    ) {
+        log.warn(
+            "Bad request: method={}, path={}, exception={}, valueName={}",
+            request.method,
+            path,
+            exception.javaClass.simpleName,
+            valueName,
+        )
+    }
+
+    // 요청 주소에는 보낸 id가 그대로 들어 있어 `{postId}`처럼 이름만 있는 매핑 주소를 쓴다.
+    private fun matchedPathPatternOf(request: HttpServletRequest): String =
+        request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE).toString()
 }
