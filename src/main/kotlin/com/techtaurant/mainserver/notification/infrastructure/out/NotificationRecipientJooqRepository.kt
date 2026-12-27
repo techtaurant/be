@@ -17,6 +17,7 @@ import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record
 import org.jooq.impl.DSL
+import org.jooq.impl.DSL.count
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Repository
 import java.time.Instant
@@ -86,12 +87,23 @@ class NotificationRecipientJooqRepository(
         }
 
     override fun countByRecipientUserIdAndReadAtIsNull(userId: UUID): Long =
-        dsl.fetchCount(
-            NOTIFICATION_RECIPIENTS,
-            NOTIFICATION_RECIPIENTS.USER_ID.eq(userId)
-                .and(NOTIFICATION_RECIPIENTS.READ_AT_UTC.isNull())
-                .and(actorNotBannedByRecipient()),
-        ).toLong()
+        dsl.fetchCount(NOTIFICATION_RECIPIENTS, isUnreadBy(listOf(userId))).toLong()
+
+    override fun countUnreadByUserIds(userIds: Collection<UUID>): Map<UUID, Long> {
+        if (userIds.isEmpty()) return emptyMap()
+
+        val unreadCountByUserId =
+            dsl.select(NOTIFICATION_RECIPIENTS.USER_ID, count())
+                .from(NOTIFICATION_RECIPIENTS)
+                .where(isUnreadBy(userIds))
+                .groupBy(NOTIFICATION_RECIPIENTS.USER_ID)
+                .fetch()
+                .associate { requireNotNull(it.value1()) to it.value2().toLong() }
+        return userIds.associateWith { unreadCountByUserId[it] ?: 0L }
+    }
+
+    private fun isUnreadBy(userIds: Collection<UUID>): Condition =
+        NOTIFICATION_RECIPIENTS.USER_ID.`in`(userIds).and(NOTIFICATION_RECIPIENTS.READ_AT_UTC.isNull()).and(actorNotBannedByRecipient())
 
     override fun markAllAsReadByUserId(
         userId: UUID,

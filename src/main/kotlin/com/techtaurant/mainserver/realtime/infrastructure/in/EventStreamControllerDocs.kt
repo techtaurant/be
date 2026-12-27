@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.realtime.infrastructure.`in`
 
 import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
+import com.techtaurant.mainserver.notification.dto.NotificationUnreadCountResponse
 import com.techtaurant.mainserver.realtime.dto.EmptyEventResponse
 import com.techtaurant.mainserver.realtime.enums.RealtimeStatus
 import io.swagger.v3.oas.annotations.Operation
@@ -20,6 +21,7 @@ interface EventStreamControllerDocs {
         summary = "실시간 연결 열기",
         description =
             "로그인한 사용자에게 이벤트를 이어 보내는 SSE 연결을 엽니다. 연결을 등록하면 connected 이벤트를 먼저 보내고, 20초마다 heartbeat를 보냅니다. " +
+                "안 읽은 알림 수가 바뀌면 notification-unread-count-changed로 지금 수를 보냅니다. " +
                 "서버는 30분 안팎이 지나면 연결을 정상 종료하고, 브라우저는 retry로 받은 간격 뒤에 다시 연결합니다.",
     )
     @ApiResponse(
@@ -28,7 +30,7 @@ interface EventStreamControllerDocs {
         content = [
             Content(
                 mediaType = MediaType.TEXT_EVENT_STREAM_VALUE,
-                schema = Schema(oneOf = [EmptyEventResponse::class]),
+                schema = Schema(oneOf = [EmptyEventResponse::class, NotificationUnreadCountResponse::class]),
             ),
         ],
     )

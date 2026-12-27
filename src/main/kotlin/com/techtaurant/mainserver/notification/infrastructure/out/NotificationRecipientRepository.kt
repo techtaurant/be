@@ -34,4 +34,6 @@ interface NotificationRecipientRepository {
         userId: UUID,
         readAt: Instant,
     )
+
+    fun countUnreadByUserIds(userIds: Collection<UUID>): Map<UUID, Long>
 }

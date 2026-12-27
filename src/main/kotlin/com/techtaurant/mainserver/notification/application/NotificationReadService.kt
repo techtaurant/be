@@ -8,6 +8,7 @@ import com.techtaurant.mainserver.notification.dto.NotificationUnreadCountRespon
 import com.techtaurant.mainserver.notification.enums.NotificationCategory
 import com.techtaurant.mainserver.notification.enums.NotificationType
 import com.techtaurant.mainserver.notification.infrastructure.out.NotificationRecipientRepository
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -19,6 +20,7 @@ import java.util.UUID
 class NotificationReadService(
     private val notificationRecipientRepository: NotificationRecipientRepository,
     private val notificationListItemRenderer: NotificationListItemRenderer,
+    private val eventPublisher: ApplicationEventPublisher,
 ) {
     @Transactional(readOnly = true)
     fun getMyNotifications(
@@ -99,6 +101,7 @@ class NotificationReadService(
             recipient.markAsRead(readAt)
         }
         notificationRecipientRepository.saveAll(updatedRecipients)
+        eventPublisher.publishEvent(NotificationUnreadCountChangedEvent(setOf(userId)))
 
         return notificationListItemRenderer.render(updatedRecipients)
     }
