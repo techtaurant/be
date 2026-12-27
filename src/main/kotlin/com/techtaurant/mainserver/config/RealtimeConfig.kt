@@ -5,9 +5,11 @@ import io.micrometer.core.instrument.Gauge
 import io.micrometer.core.instrument.binder.MeterBinder
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler
 
 const val REALTIME_HEARTBEAT_TASK_SCHEDULER = "realtimeHeartbeatTaskScheduler"
+const val REALTIME_SEND_TASK_EXECUTOR = "realtimeSendTaskExecutor"
 
 @Configuration(proxyBeanMethods = false)
 class RealtimeConfig {
@@ -17,6 +19,14 @@ class RealtimeConfig {
         ThreadPoolTaskScheduler().apply {
             poolSize = 1
             setThreadNamePrefix("realtime-heartbeat-")
+        }
+
+    // 연결마다 전송 작업이 많아야 하나라 실행기의 대기열은 연결 수만큼만 찬다.
+    @Bean(name = [REALTIME_SEND_TASK_EXECUTOR], defaultCandidate = false)
+    fun realtimeSendTaskExecutor(): ThreadPoolTaskExecutor =
+        ThreadPoolTaskExecutor().apply {
+            corePoolSize = 4
+            setThreadNamePrefix("realtime-send-")
         }
 
     @Bean
