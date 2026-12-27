@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.series.infrastructure.out
 
+import com.techtaurant.mainserver.common.jooq.containsIgnoreCase
 import com.techtaurant.mainserver.common.lexorank.LexoRank
 import com.techtaurant.mainserver.jooq.tables.PostCoauthors.Companion.POST_COAUTHORS
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
@@ -153,7 +154,7 @@ class SeriesPostJooqRepository(
             )
         val publishedCondition = POSTS.STATUS.eq(PostStatusEnum.PUBLISHED)
         val conditions = mutableListOf(publishedCondition, ownerPostCondition(series))
-        titleKeyword?.let { conditions += DSL.lower(POSTS.TITLE).like("%${escapeLikeWildcards(it.lowercase())}%", LIKE_ESCAPE_CHAR) }
+        titleKeyword?.let { conditions += containsIgnoreCase(POSTS.TITLE, it) }
 
         return dsl.select(POSTS.ID, POSTS.TITLE, USERS.ID, USERS.NAME, POSTS.CREATED_AT_UTC, alreadyInSeries, otherSeriesCount)
             .from(POSTS)
@@ -185,15 +186,5 @@ class SeriesPostJooqRepository(
                 DSL.selectOne().from(POST_COAUTHORS).where(POST_COAUTHORS.POST_ID.eq(POSTS.ID)).and(POST_COAUTHORS.USER_ID.eq(creatorId)),
             )
         return POSTS.AUTHOR_ID.eq(creatorId).or(isOwnerCoauthor).and(POSTS.ORGANIZATION_ID.isNull)
-    }
-
-    // 검색어에 든 LIKE 와일드카드를 글자 그대로 찾도록 이스케이프한다. 역슬래시를 먼저 바꿔야 이중 이스케이프를 피한다.
-    private fun escapeLikeWildcards(keyword: String): String =
-        keyword.replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_")
-
-    companion object {
-        private const val LIKE_ESCAPE_CHAR = '\\'
     }
 }
