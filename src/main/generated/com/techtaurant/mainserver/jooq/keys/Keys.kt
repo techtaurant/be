@@ -17,6 +17,11 @@ import com.techtaurant.mainserver.jooq.tables.LinkReadLog
 import com.techtaurant.mainserver.jooq.tables.LinkTags
 import com.techtaurant.mainserver.jooq.tables.LinkViewLog
 import com.techtaurant.mainserver.jooq.tables.Links
+import com.techtaurant.mainserver.jooq.tables.MessageLikeLog
+import com.techtaurant.mainserver.jooq.tables.MessageMentions
+import com.techtaurant.mainserver.jooq.tables.MessageReposts
+import com.techtaurant.mainserver.jooq.tables.MessageRooms
+import com.techtaurant.mainserver.jooq.tables.Messages
 import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
@@ -55,6 +60,11 @@ import com.techtaurant.mainserver.jooq.tables.records.LinkReadLogRecord
 import com.techtaurant.mainserver.jooq.tables.records.LinkTagsRecord
 import com.techtaurant.mainserver.jooq.tables.records.LinkViewLogRecord
 import com.techtaurant.mainserver.jooq.tables.records.LinksRecord
+import com.techtaurant.mainserver.jooq.tables.records.MessageLikeLogRecord
+import com.techtaurant.mainserver.jooq.tables.records.MessageMentionsRecord
+import com.techtaurant.mainserver.jooq.tables.records.MessageRepostsRecord
+import com.techtaurant.mainserver.jooq.tables.records.MessageRoomsRecord
+import com.techtaurant.mainserver.jooq.tables.records.MessagesRecord
 import com.techtaurant.mainserver.jooq.tables.records.NotificationArgumentsRecord
 import com.techtaurant.mainserver.jooq.tables.records.NotificationRecipientsRecord
 import com.techtaurant.mainserver.jooq.tables.records.NotificationsRecord
@@ -112,6 +122,12 @@ val LINK_TAGS_PKEY: UniqueKey<LinkTagsRecord> = Internal.createUniqueKey(LinkTag
 val LINK_VIEW_LOG_PKEY: UniqueKey<LinkViewLogRecord> = Internal.createUniqueKey(LinkViewLog.LINK_VIEW_LOG, DSL.name("link_view_log_pkey"), arrayOf(LinkViewLog.LINK_VIEW_LOG.ID), true)
 val LINKS_PKEY: UniqueKey<LinksRecord> = Internal.createUniqueKey(Links.LINKS, DSL.name("links_pkey"), arrayOf(Links.LINKS.ID), true)
 val UK_LINKS_URL: UniqueKey<LinksRecord> = Internal.createUniqueKey(Links.LINKS, DSL.name("uk_links_url"), arrayOf(Links.LINKS.URL), true)
+val MESSAGE_LIKE_LOG_PKEY: UniqueKey<MessageLikeLogRecord> = Internal.createUniqueKey(MessageLikeLog.MESSAGE_LIKE_LOG, DSL.name("message_like_log_pkey"), arrayOf(MessageLikeLog.MESSAGE_LIKE_LOG.ID), true)
+val UK_MESSAGE_LIKE_LOG_MESSAGE_ID_USER_ID: UniqueKey<MessageLikeLogRecord> = Internal.createUniqueKey(MessageLikeLog.MESSAGE_LIKE_LOG, DSL.name("uk_message_like_log_message_id_user_id"), arrayOf(MessageLikeLog.MESSAGE_LIKE_LOG.MESSAGE_ID, MessageLikeLog.MESSAGE_LIKE_LOG.USER_ID), true)
+val MESSAGE_MENTIONS_PKEY: UniqueKey<MessageMentionsRecord> = Internal.createUniqueKey(MessageMentions.MESSAGE_MENTIONS, DSL.name("message_mentions_pkey"), arrayOf(MessageMentions.MESSAGE_MENTIONS.MESSAGE_ID, MessageMentions.MESSAGE_MENTIONS.MENTIONED_USER_ID), true)
+val MESSAGE_REPOSTS_PKEY: UniqueKey<MessageRepostsRecord> = Internal.createUniqueKey(MessageReposts.MESSAGE_REPOSTS, DSL.name("message_reposts_pkey"), arrayOf(MessageReposts.MESSAGE_REPOSTS.MESSAGE_ID, MessageReposts.MESSAGE_REPOSTS.USER_ID), true)
+val MESSAGE_ROOMS_PKEY: UniqueKey<MessageRoomsRecord> = Internal.createUniqueKey(MessageRooms.MESSAGE_ROOMS, DSL.name("message_rooms_pkey"), arrayOf(MessageRooms.MESSAGE_ROOMS.MESSAGE_ID, MessageRooms.MESSAGE_ROOMS.TAG_ID), true)
+val MESSAGES_PKEY: UniqueKey<MessagesRecord> = Internal.createUniqueKey(Messages.MESSAGES, DSL.name("messages_pkey"), arrayOf(Messages.MESSAGES.ID), true)
 val NOTIFICATION_TARGETS_PKEY: UniqueKey<NotificationArgumentsRecord> = Internal.createUniqueKey(NotificationArguments.NOTIFICATION_ARGUMENTS, DSL.name("notification_targets_pkey"), arrayOf(NotificationArguments.NOTIFICATION_ARGUMENTS.ID), true)
 val UK_NOTIFICATION_ARGUMENTS_NOTIFICATION_ID_TARGET_TYPE_TARGET_ID: UniqueKey<NotificationArgumentsRecord> = Internal.createUniqueKey(NotificationArguments.NOTIFICATION_ARGUMENTS, DSL.name("uk_notification_arguments_notification_id_target_type_target_id"), arrayOf(NotificationArguments.NOTIFICATION_ARGUMENTS.NOTIFICATION_ID, NotificationArguments.NOTIFICATION_ARGUMENTS.TARGET_TYPE, NotificationArguments.NOTIFICATION_ARGUMENTS.TARGET_ID), true)
 val NOTIFICATION_RECIPIENTS_PKEY: UniqueKey<NotificationRecipientsRecord> = Internal.createUniqueKey(NotificationRecipients.NOTIFICATION_RECIPIENTS, DSL.name("notification_recipients_pkey"), arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.ID), true)
@@ -179,6 +195,19 @@ val LINK_TAGS__LINK_TAGS_LINK_ID_FKEY: ForeignKey<LinkTagsRecord, LinksRecord> =
 val LINK_TAGS__LINK_TAGS_TAG_ID_FKEY: ForeignKey<LinkTagsRecord, TagsRecord> = Internal.createForeignKey(LinkTags.LINK_TAGS, DSL.name("link_tags_tag_id_fkey"), arrayOf(LinkTags.LINK_TAGS.TAG_ID), com.techtaurant.mainserver.jooq.keys.TAGS_PKEY, arrayOf(Tags.TAGS.ID), true)
 val LINK_VIEW_LOG__LINK_VIEW_LOG_LINK_ID_FKEY: ForeignKey<LinkViewLogRecord, LinksRecord> = Internal.createForeignKey(LinkViewLog.LINK_VIEW_LOG, DSL.name("link_view_log_link_id_fkey"), arrayOf(LinkViewLog.LINK_VIEW_LOG.LINK_ID), com.techtaurant.mainserver.jooq.keys.LINKS_PKEY, arrayOf(Links.LINKS.ID), true)
 val LINK_VIEW_LOG__LINK_VIEW_LOG_USER_ID_FKEY: ForeignKey<LinkViewLogRecord, UsersRecord> = Internal.createForeignKey(LinkViewLog.LINK_VIEW_LOG, DSL.name("link_view_log_user_id_fkey"), arrayOf(LinkViewLog.LINK_VIEW_LOG.USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
+val MESSAGE_LIKE_LOG__MESSAGE_LIKE_LOG_MESSAGE_ID_FKEY: ForeignKey<MessageLikeLogRecord, MessagesRecord> = Internal.createForeignKey(MessageLikeLog.MESSAGE_LIKE_LOG, DSL.name("message_like_log_message_id_fkey"), arrayOf(MessageLikeLog.MESSAGE_LIKE_LOG.MESSAGE_ID), com.techtaurant.mainserver.jooq.keys.MESSAGES_PKEY, arrayOf(Messages.MESSAGES.ID), true)
+val MESSAGE_LIKE_LOG__MESSAGE_LIKE_LOG_USER_ID_FKEY: ForeignKey<MessageLikeLogRecord, UsersRecord> = Internal.createForeignKey(MessageLikeLog.MESSAGE_LIKE_LOG, DSL.name("message_like_log_user_id_fkey"), arrayOf(MessageLikeLog.MESSAGE_LIKE_LOG.USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
+val MESSAGE_MENTIONS__MESSAGE_MENTIONS_MENTIONED_USER_ID_FKEY: ForeignKey<MessageMentionsRecord, UsersRecord> = Internal.createForeignKey(MessageMentions.MESSAGE_MENTIONS, DSL.name("message_mentions_mentioned_user_id_fkey"), arrayOf(MessageMentions.MESSAGE_MENTIONS.MENTIONED_USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
+val MESSAGE_MENTIONS__MESSAGE_MENTIONS_MESSAGE_ID_FKEY: ForeignKey<MessageMentionsRecord, MessagesRecord> = Internal.createForeignKey(MessageMentions.MESSAGE_MENTIONS, DSL.name("message_mentions_message_id_fkey"), arrayOf(MessageMentions.MESSAGE_MENTIONS.MESSAGE_ID), com.techtaurant.mainserver.jooq.keys.MESSAGES_PKEY, arrayOf(Messages.MESSAGES.ID), true)
+val MESSAGE_REPOSTS__MESSAGE_REPOSTS_MESSAGE_ID_FKEY: ForeignKey<MessageRepostsRecord, MessagesRecord> = Internal.createForeignKey(MessageReposts.MESSAGE_REPOSTS, DSL.name("message_reposts_message_id_fkey"), arrayOf(MessageReposts.MESSAGE_REPOSTS.MESSAGE_ID), com.techtaurant.mainserver.jooq.keys.MESSAGES_PKEY, arrayOf(Messages.MESSAGES.ID), true)
+val MESSAGE_REPOSTS__MESSAGE_REPOSTS_USER_ID_FKEY: ForeignKey<MessageRepostsRecord, UsersRecord> = Internal.createForeignKey(MessageReposts.MESSAGE_REPOSTS, DSL.name("message_reposts_user_id_fkey"), arrayOf(MessageReposts.MESSAGE_REPOSTS.USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
+val MESSAGE_ROOMS__MESSAGE_ROOMS_MESSAGE_ID_FKEY: ForeignKey<MessageRoomsRecord, MessagesRecord> = Internal.createForeignKey(MessageRooms.MESSAGE_ROOMS, DSL.name("message_rooms_message_id_fkey"), arrayOf(MessageRooms.MESSAGE_ROOMS.MESSAGE_ID), com.techtaurant.mainserver.jooq.keys.MESSAGES_PKEY, arrayOf(Messages.MESSAGES.ID), true)
+val MESSAGE_ROOMS__MESSAGE_ROOMS_TAG_ID_FKEY: ForeignKey<MessageRoomsRecord, TagsRecord> = Internal.createForeignKey(MessageRooms.MESSAGE_ROOMS, DSL.name("message_rooms_tag_id_fkey"), arrayOf(MessageRooms.MESSAGE_ROOMS.TAG_ID), com.techtaurant.mainserver.jooq.keys.TAGS_PKEY, arrayOf(Tags.TAGS.ID), true)
+val MESSAGES__MESSAGES_AUTHOR_ID_FKEY: ForeignKey<MessagesRecord, UsersRecord> = Internal.createForeignKey(Messages.MESSAGES, DSL.name("messages_author_id_fkey"), arrayOf(Messages.MESSAGES.AUTHOR_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
+val MESSAGES__MESSAGES_LINK_ID_FKEY: ForeignKey<MessagesRecord, LinksRecord> = Internal.createForeignKey(Messages.MESSAGES, DSL.name("messages_link_id_fkey"), arrayOf(Messages.MESSAGES.LINK_ID), com.techtaurant.mainserver.jooq.keys.LINKS_PKEY, arrayOf(Links.LINKS.ID), true)
+val MESSAGES__MESSAGES_PARENT_MESSAGE_ID_FKEY: ForeignKey<MessagesRecord, MessagesRecord> = Internal.createForeignKey(Messages.MESSAGES, DSL.name("messages_parent_message_id_fkey"), arrayOf(Messages.MESSAGES.PARENT_MESSAGE_ID), com.techtaurant.mainserver.jooq.keys.MESSAGES_PKEY, arrayOf(Messages.MESSAGES.ID), true)
+val MESSAGES__MESSAGES_POST_ID_FKEY: ForeignKey<MessagesRecord, PostsRecord> = Internal.createForeignKey(Messages.MESSAGES, DSL.name("messages_post_id_fkey"), arrayOf(Messages.MESSAGES.POST_ID), com.techtaurant.mainserver.jooq.keys.POSTS_PKEY, arrayOf(Posts.POSTS.ID), true)
+val MESSAGES__MESSAGES_ROOT_MESSAGE_ID_FKEY: ForeignKey<MessagesRecord, MessagesRecord> = Internal.createForeignKey(Messages.MESSAGES, DSL.name("messages_root_message_id_fkey"), arrayOf(Messages.MESSAGES.ROOT_MESSAGE_ID), com.techtaurant.mainserver.jooq.keys.MESSAGES_PKEY, arrayOf(Messages.MESSAGES.ID), true)
 val NOTIFICATION_ARGUMENTS__NOTIFICATION_TARGETS_NOTIFICATION_ID_FKEY: ForeignKey<NotificationArgumentsRecord, NotificationsRecord> = Internal.createForeignKey(NotificationArguments.NOTIFICATION_ARGUMENTS, DSL.name("notification_targets_notification_id_fkey"), arrayOf(NotificationArguments.NOTIFICATION_ARGUMENTS.NOTIFICATION_ID), com.techtaurant.mainserver.jooq.keys.NOTIFICATIONS_PKEY, arrayOf(Notifications.NOTIFICATIONS.ID), true)
 val NOTIFICATION_RECIPIENTS__NOTIFICATION_RECIPIENTS_NOTIFICATION_ID_FKEY: ForeignKey<NotificationRecipientsRecord, NotificationsRecord> = Internal.createForeignKey(NotificationRecipients.NOTIFICATION_RECIPIENTS, DSL.name("notification_recipients_notification_id_fkey"), arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.NOTIFICATION_ID), com.techtaurant.mainserver.jooq.keys.NOTIFICATIONS_PKEY, arrayOf(Notifications.NOTIFICATIONS.ID), true)
 val NOTIFICATION_RECIPIENTS__NOTIFICATION_RECIPIENTS_USER_ID_FKEY: ForeignKey<NotificationRecipientsRecord, UsersRecord> = Internal.createForeignKey(NotificationRecipients.NOTIFICATION_RECIPIENTS, DSL.name("notification_recipients_user_id_fkey"), arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
