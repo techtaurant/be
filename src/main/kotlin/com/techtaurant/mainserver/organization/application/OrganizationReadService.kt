@@ -9,8 +9,8 @@ import com.techtaurant.mainserver.organization.dto.OrganizationResponse
 import com.techtaurant.mainserver.organization.dto.UserOrganizationResponse
 import com.techtaurant.mainserver.organization.dto.normalizeOrganizationName
 import com.techtaurant.mainserver.organization.entity.Organization
+import com.techtaurant.mainserver.organization.entity.OrganizationJoinRequest
 import com.techtaurant.mainserver.organization.entity.OrganizationMember
-import com.techtaurant.mainserver.organization.enums.OrganizationJoinRequestStatus
 import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationFollowRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationJoinRequestRepository
@@ -51,7 +51,7 @@ class OrganizationReadService(
         val logoUrl = findLogoUrl(organization)
         val followerCount = organizationFollowRepository.countByOrganizationId(organizationId)
         val isFollowing = isViewerFollowing(organizationId, viewerId)
-        val viewerJoinRequestStatus = findViewerJoinRequestStatus(organizationId, viewerId)
+        val viewerPendingJoinRequest = findViewerPendingJoinRequest(organizationId, viewerId)
 
         return OrganizationResponse.from(
             organization = organization,
@@ -61,7 +61,7 @@ class OrganizationReadService(
             viewerRole = viewerRole,
             followerCount = followerCount,
             isFollowing = isFollowing,
-            viewerJoinRequestStatus = viewerJoinRequestStatus,
+            viewerPendingJoinRequest = viewerPendingJoinRequest,
         )
     }
 
@@ -135,16 +135,16 @@ class OrganizationReadService(
     }
 
     // 처리 기한이 지난 PENDING 요청은 다시 요청할 수 있으므로 대기 중으로 알리지 않는다.
-    private fun findViewerJoinRequestStatus(
+    private fun findViewerPendingJoinRequest(
         organizationId: UUID,
         viewerId: UUID?,
-    ): OrganizationJoinRequestStatus? {
+    ): OrganizationJoinRequest? {
         if (viewerId == null) {
             return null
         }
 
         val joinRequest = organizationJoinRequestRepository.findPendingByOrganizationIdAndRequesterUserId(organizationId, viewerId)
-        return joinRequest?.takeIf { it.isPendingAt(Instant.now()) }?.status
+        return joinRequest?.takeIf { it.isPendingAt(Instant.now()) }
     }
 
     private fun findLogoUrl(organization: Organization): String? {

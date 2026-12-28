@@ -1,9 +1,11 @@
 package com.techtaurant.mainserver.organization.dto
 
 import com.techtaurant.mainserver.organization.entity.Organization
+import com.techtaurant.mainserver.organization.entity.OrganizationJoinRequest
 import com.techtaurant.mainserver.organization.enums.OrganizationJoinRequestStatus
 import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import io.swagger.v3.oas.annotations.media.Schema
+import java.time.Instant
 import java.util.UUID
 
 @Schema(description = "조직 프로필 응답")
@@ -55,6 +57,13 @@ data class OrganizationResponse(
         allowableValues = ["PENDING"],
     )
     val viewerJoinRequestStatus: OrganizationJoinRequestStatus?,
+    @field:Schema(
+        description = "보는 사람이 가입을 요청한 시각. viewerJoinRequestStatus가 PENDING일 때만 값이 있고, 비로그인이거나 대기 중인 요청이 없으면 null",
+        example = "2026-12-25T05:20:00Z",
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+        nullable = true,
+    )
+    val viewerJoinRequestedAt: Instant?,
 ) {
     companion object {
         fun from(
@@ -65,7 +74,7 @@ data class OrganizationResponse(
             viewerRole: OrganizationRole?,
             followerCount: Long,
             isFollowing: Boolean,
-            viewerJoinRequestStatus: OrganizationJoinRequestStatus?,
+            viewerPendingJoinRequest: OrganizationJoinRequest?,
         ): OrganizationResponse =
             OrganizationResponse(
                 id = organization.id!!,
@@ -78,7 +87,8 @@ data class OrganizationResponse(
                 followerCount = followerCount,
                 isFollowing = isFollowing,
                 isAcceptingJoinRequests = organization.isAcceptingJoinRequests,
-                viewerJoinRequestStatus = viewerJoinRequestStatus,
+                viewerJoinRequestStatus = viewerPendingJoinRequest?.status,
+                viewerJoinRequestedAt = viewerPendingJoinRequest?.createdAt,
             )
     }
 }
