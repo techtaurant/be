@@ -45,7 +45,15 @@ class LinkBatchRunServiceTest {
     private val linkCrawlBatchRepository: LinkCrawlBatchRepository = mockk()
     private val linkCrawlRunRepository: LinkCrawlRunRepository = mockk(relaxed = true)
     private val linkCrawlFailedJobRepository: LinkCrawlFailedJobRepository = mockk(relaxed = true)
-    private val linkRepository: LinkRepository = mockk(relaxed = true)
+    private val linkRepository: LinkRepository =
+        mockk(relaxed = true) {
+            every { findByCanonicalUrl(any()) } returns null
+            every { fillCanonicalUrlIfAbsent(any(), any()) } returns true
+            every { insertIfAbsent(any()) } answers {
+                (invocation.args[0] as Link).id = UUID.randomUUID()
+                true
+            }
+        }
     private val userLinkRepository: UserLinkRepository = mockk(relaxed = true)
     private val tagWriteService: TagWriteService = mockk(relaxed = true)
     private val linkDocumentFetcher = StubLinkDocumentFetcher()
@@ -104,6 +112,7 @@ class LinkBatchRunServiceTest {
         linkBatchRunService.validateCrawlable(batch)
 
         verify(exactly = 0) { linkRepository.save(any()) }
+        verify(exactly = 0) { linkRepository.insertIfAbsent(any()) }
     }
 
     @Test
@@ -115,6 +124,7 @@ class LinkBatchRunServiceTest {
         linkBatchRunService.validateCrawlable(batch)
 
         verify(exactly = 0) { linkRepository.save(any()) }
+        verify(exactly = 0) { linkRepository.insertIfAbsent(any()) }
     }
 
     @Test
@@ -127,6 +137,7 @@ class LinkBatchRunServiceTest {
         linkBatchRunService.validateCrawlable(batch)
 
         verify(exactly = 0) { linkRepository.save(any()) }
+        verify(exactly = 0) { linkRepository.insertIfAbsent(any()) }
     }
 
     @Test
@@ -409,7 +420,7 @@ class LinkBatchRunServiceTest {
         assertEquals(1, response.failedJobCount)
         assertEquals(LinkCrawlRunStatus.UNRESOLVED, savedRun.captured.status)
         assertEquals(1, savedRun.captured.failedJobCount)
-        verify(exactly = 1) { linkRepository.save(any()) }
+        verify(exactly = 1) { linkRepository.insertIfAbsent(any()) }
         verify(exactly = 1) {
             linkCrawlFailedJobRepository.recordFailure(
                 batchId = batchId,
@@ -473,7 +484,7 @@ class LinkBatchRunServiceTest {
 
         assertEquals(1, response.failedJobCount)
         assertEquals(1, response.newLinkCount)
-        verify(exactly = 1) { linkRepository.save(any()) }
+        verify(exactly = 1) { linkRepository.insertIfAbsent(any()) }
     }
 
     @Test
@@ -505,7 +516,7 @@ class LinkBatchRunServiceTest {
         assertEquals(1, linkDocumentFetcher.fetchCount(firstPageUrl))
         assertEquals(1, linkDocumentFetcher.fetchCount(secondPageUrl))
         assertEquals(0, linkDocumentFetcher.fetchCount(thirdPageUrl))
-        verify(exactly = 0) { linkRepository.save(any()) }
+        verify(exactly = 0) { linkRepository.insertIfAbsent(any()) }
     }
 
     @Test
@@ -551,7 +562,7 @@ class LinkBatchRunServiceTest {
         assertEquals(1, linkDocumentFetcher.fetchCount(firstPageUrl))
         assertEquals(0, linkDocumentFetcher.fetchCount(secondPageUrl))
         verify(exactly = 1) { linkRepository.save(existingLink) }
-        verify(exactly = 0) { linkRepository.save(match { it !== existingLink }) }
+        verify(exactly = 0) { linkRepository.insertIfAbsent(any()) }
     }
 
     @Test
