@@ -1,0 +1,39 @@
+package com.techtaurant.mainserver.realtime.infrastructure.`in`
+
+import com.techtaurant.mainserver.common.status.DefaultStatus
+import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
+import com.techtaurant.mainserver.realtime.dto.EmptyEventResponse
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.tags.Tag
+import org.springframework.http.MediaType
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
+import java.util.UUID
+
+@Tag(name = "실시간", description = "실시간 연결 API")
+interface EventStreamControllerDocs {
+    @Operation(
+        summary = "실시간 연결 열기",
+        description =
+            "로그인한 사용자에게 이벤트를 이어 보내는 SSE 연결을 엽니다. 연결을 등록하면 connected 이벤트를 먼저 보냅니다. " +
+                "서버는 30분 안팎이 지나면 연결을 정상 종료하고, 브라우저는 retry로 받은 간격 뒤에 다시 연결합니다.",
+    )
+    @ApiResponse(
+        responseCode = "200",
+        description = "연결 성공. 연결이 닫힐 때까지 이벤트를 보냅니다",
+        content = [
+            Content(
+                mediaType = MediaType.TEXT_EVENT_STREAM_VALUE,
+                schema = Schema(oneOf = [EmptyEventResponse::class]),
+            ),
+        ],
+    )
+    @ApiErrorResponses(defaults = [DefaultStatus.BAD_REQUEST], includeAuthenticationErrors = true)
+    fun openEventStream(
+        userId: UUID,
+        @Parameter(description = "페이지를 열 때 만든 UUID. 같은 값으로 다시 열면 이전 연결이 닫힙니다") connectionId: UUID,
+    ): SseEmitter
+}

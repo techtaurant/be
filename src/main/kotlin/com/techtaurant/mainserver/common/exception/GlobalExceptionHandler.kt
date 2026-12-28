@@ -9,6 +9,7 @@ import jakarta.validation.ConstraintViolationException
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.HttpMediaTypeNotSupportedException
@@ -54,6 +55,7 @@ class GlobalExceptionHandler(
         val errorMessage = statusMessageResolver.resolve(DefaultStatus.BAD_REQUEST, request)
         return ResponseEntity
             .status(HttpStatus.BAD_REQUEST)
+            .contentType(MediaType.APPLICATION_JSON)
             .body(ApiResponse.error(DefaultStatus.BAD_REQUEST, errorMessage, validationErrorResponse))
     }
 
@@ -76,6 +78,7 @@ class GlobalExceptionHandler(
         val errorMessage = statusMessageResolver.resolve(DefaultStatus.BAD_REQUEST, request)
         return ResponseEntity
             .status(HttpStatus.BAD_REQUEST)
+            .contentType(MediaType.APPLICATION_JSON)
             .body(ApiResponse.error(DefaultStatus.BAD_REQUEST, errorMessage, validationErrorResponse))
     }
 
@@ -142,6 +145,7 @@ class GlobalExceptionHandler(
         val errorMessage = statusMessageResolver.resolve(exception.status, request)
         return ResponseEntity
             .status(exception.status.getHttpStatusCode())
+            .contentType(MediaType.APPLICATION_JSON)
             .body(ApiResponse.error(exception.status, errorMessage))
     }
 
@@ -165,6 +169,7 @@ class GlobalExceptionHandler(
         val errorMessage = statusMessageResolver.resolve(DefaultStatus.UNKNOWN_EXCEPTION, request)
         return ResponseEntity
             .status(HttpStatus.INTERNAL_SERVER_ERROR)
+            .contentType(MediaType.APPLICATION_JSON)
             .body(ApiResponse.error(DefaultStatus.UNKNOWN_EXCEPTION, errorMessage))
     }
 
@@ -180,6 +185,7 @@ class GlobalExceptionHandler(
         val statusMessage = statusMessageResolver.resolve(DefaultStatus.BAD_REQUEST, request)
         return ResponseEntity
             .status(HttpStatus.BAD_REQUEST)
+            .contentType(MediaType.APPLICATION_JSON)
             .body(ApiResponse.error(DefaultStatus.BAD_REQUEST, statusMessage, validationErrorResponse))
     }
 
@@ -191,6 +197,7 @@ class GlobalExceptionHandler(
         ResponseEntity
             .status(status.getHttpStatusCode())
             .headers(headers)
+            .contentType(MediaType.APPLICATION_JSON)
             .body(ApiResponse.error(status, statusMessageResolver.resolve(status, request)))
 
     // 예외의 메시지에는 보낸 값과 내부 클래스 이름이 들어 있어 예외 이름만 남긴다.
