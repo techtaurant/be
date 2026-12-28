@@ -15,6 +15,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.bind.MissingPathVariableException
 import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
@@ -89,6 +90,18 @@ class GlobalExceptionHandler(
         request: HttpServletRequest,
     ): ResponseEntity<ApiResponse<ValidationErrorResponse>> =
         createBadRequestValueResponse(exception, request, exception.name, "Invalid value")
+
+    @ExceptionHandler(MissingPathVariableException::class)
+    fun handleMissingPathVariableException(
+        exception: MissingPathVariableException,
+        request: HttpServletRequest,
+    ): ResponseEntity<out ApiResponse<out Any?>> {
+        // 보낸 값이 공백이어서가 아니라 매핑 주소에 변수가 없어서 난 예외는 서버의 잘못이다.
+        if (!exception.isMissingAfterConversion) {
+            return handleException(exception, request)
+        }
+        return createBadRequestValueResponse(exception, request, exception.variableName, "Invalid value")
+    }
 
     @ExceptionHandler(MissingServletRequestParameterException::class)
     fun handleMissingServletRequestParameterException(

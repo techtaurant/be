@@ -3,16 +3,21 @@ package com.techtaurant.mainserver.common.exception
 import com.techtaurant.mainserver.base.IntegrationTest
 import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestUser
+import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.security.jwt.JwtStatus
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
+import io.restassured.RestAssured
 import io.restassured.RestAssured.given
+import io.restassured.config.EncoderConfig
 import io.restassured.http.ContentType
 import io.restassured.response.ValidatableResponse
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.not
 import org.hamcrest.Matchers.nullValue
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -27,6 +32,9 @@ import java.util.UUID
 class GlobalExceptionHandlerIntegrationTest : IntegrationTest() {
     @Autowired
     private lateinit var userRepository: UserRepository
+
+    @Autowired
+    private lateinit var postRepository: PostRepository
 
     @Autowired
     private lateinit var jwtTokenProvider: JwtTokenProvider
@@ -58,6 +66,19 @@ class GlobalExceptionHandlerIntegrationTest : IntegrationTest() {
         response
             .hasErrorStatus(HttpStatus.BAD_REQUEST)
             .body("data.errors", equalTo(mapOf("postId" to "Invalid value")))
+    }
+
+    @Test
+    @DisplayName("주소의 id가 공백이면 UUID가 아닌 id와 같은 400을 돌려준다")
+    fun getPostDetail_blankPostId_returnsBadRequestWithPathVariableName() {
+        // When
+        val response = given().get("/open-api/posts/{postId}", " ").then()
+
+        // Then
+        response
+            .hasErrorStatus(HttpStatus.BAD_REQUEST)
+            .body("data.errors", equalTo(mapOf("postId" to "Invalid value")))
+            .body("message", equalTo("Wrong Request"))
     }
 
     @Test
@@ -119,6 +140,51 @@ class GlobalExceptionHandlerIntegrationTest : IntegrationTest() {
             .body(not(containsString("com.techtaurant")))
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = [" xyz", "{}"])
+    @DisplayName("JSON 본문 뒤에 다른 글자나 JSON이 더 붙어 있으면 400을 돌려주고 글을 저장하지 않는다")
+    fun createPost_trailingContentAfterJson_returnsBadRequestWithoutSavingPost(trailingContent: String) {
+        // When
+        val response = requestCreatePost("""{"title":"글","content":"본문"}$trailingContent""")
+
+        // Then
+        response.isUnreadableBodyError()
+        assertEquals(emptyList<PostStatusEnum>(), savedPostStatuses())
+    }
+
+    @Test
+    @DisplayName("본문의 enum에 숫자를 보내면 순번으로 읽지 않고 400을 돌려주며 글을 저장하지 않는다")
+    fun createPost_numericStatus_returnsBadRequestWithoutSavingPost() {
+        // When
+        val response = requestCreatePost("""{"title":"글","content":"본문","status":0}""")
+
+        // Then
+        response.isUnreadableBodyError()
+        assertEquals(emptyList<PostStatusEnum>(), savedPostStatuses())
+    }
+
+    @Test
+    @DisplayName("본문의 enum에 이름을 문자열로 보내면 그 값으로 저장한다")
+    fun createPost_statusName_savesPostWithThatStatus() {
+        // When
+        val response = requestCreatePost("""{"title":"글","content":"본문","status":"PRIVATE"}""")
+
+        // Then
+        response.statusCode(HttpStatus.CREATED.value())
+        assertEquals(listOf(PostStatusEnum.PRIVATE), savedPostStatuses())
+    }
+
+    @Test
+    @DisplayName("JSON 본문 뒤에 공백과 줄바꿈만 있으면 그대로 저장한다")
+    fun createPost_trailingWhitespaceAfterJson_savesPost() {
+        // When
+        val response = requestCreatePost("""{"title":"글","content":"본문"}""" + " \t\r\n\n")
+
+        // Then
+        response.statusCode(HttpStatus.CREATED.value())
+        assertEquals(listOf(PostStatusEnum.PUBLISHED), savedPostStatuses())
+    }
+
     @Test
     @DisplayName("없는 주소를 부르면 404를 돌려준다")
     fun openApi_unknownPath_returnsNotFound() {
@@ -166,6 +232,28 @@ class GlobalExceptionHandlerIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("본문을 YAML로 보내면 415를 돌려주고 글을 저장하지 않는다")
+    fun createPost_yamlBody_returnsUnsupportedMediaTypeWithoutSavingPost() {
+        // Given
+        val yamlAsText = EncoderConfig.encoderConfig().encodeContentTypeAs(YAML_CONTENT_TYPE, ContentType.TEXT)
+
+        // When
+        val response =
+            jwtTokenProvider.requestAs(userRepository.saveTestUser())
+                .config(RestAssured.config().encoderConfig(yamlAsText))
+                .contentType(YAML_CONTENT_TYPE)
+                .body("title: post\ncontent: body\n")
+                .post("/api/posts")
+                .then()
+
+        // Then
+        response
+            .hasErrorStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+            .body("data", nullValue())
+        assertEquals(emptyList<PostStatusEnum>(), savedPostStatuses())
+    }
+
+    @Test
     @DisplayName("로그인하지 않으면 없는 주소여도 404가 아니라 401을 돌려준다")
     fun api_unknownPathWithoutLogin_returnsUnauthorized() {
         // When
@@ -177,7 +265,26 @@ class GlobalExceptionHandlerIntegrationTest : IntegrationTest() {
             .body("status", equalTo(JwtStatus.AUTHENTICATION_REQUIRED.getCustomStatusCode()))
     }
 
+    private fun requestCreatePost(requestBody: String): ValidatableResponse =
+        jwtTokenProvider.requestAs(userRepository.saveTestUser())
+            .contentType(ContentType.JSON)
+            .body(requestBody)
+            .post("/api/posts")
+            .then()
+
+    private fun savedPostStatuses(): List<PostStatusEnum> = postRepository.findAll().map { it.status }
+
+    private fun ValidatableResponse.isUnreadableBodyError(): ValidatableResponse =
+        hasErrorStatus(HttpStatus.BAD_REQUEST)
+            .body("data", nullValue())
+            .body("message", equalTo("Wrong Request"))
+            .body(not(containsString("com.techtaurant")))
+
     private fun ValidatableResponse.hasErrorStatus(expectedStatus: HttpStatus): ValidatableResponse =
         statusCode(expectedStatus.value())
             .body("status", equalTo(expectedStatus.value()))
+
+    private companion object {
+        const val YAML_CONTENT_TYPE = "application/yaml"
+    }
 }

@@ -17,8 +17,11 @@ import com.techtaurant.mainserver.security.jwt.JwtStatus
 import com.techtaurant.mainserver.series.enums.SeriesStatus
 import com.techtaurant.mainserver.user.enums.UserStatus
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 import java.util.UUID
 import io.swagger.v3.oas.annotations.responses.ApiResponse as SwaggerApiResponse
 
@@ -109,7 +112,7 @@ interface PostControllerDocs {
     )
     fun getMyDrafts(
         cursor: String?,
-        size: Int,
+        @Parameter(description = "페이지 크기 (1-100, 기본값 20)") @Min(1) @Max(100) size: Int,
         userId: UUID,
     ): ApiResponse<CursorPageResponse<DraftListItemResponse>>
 
