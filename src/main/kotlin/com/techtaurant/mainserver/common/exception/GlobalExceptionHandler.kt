@@ -185,6 +185,7 @@ class GlobalExceptionHandler(
         val statusMessage = statusMessageResolver.resolve(DefaultStatus.BAD_REQUEST, request)
         return ResponseEntity
             .status(HttpStatus.BAD_REQUEST)
+            .contentType(MediaType.APPLICATION_JSON)
             .body(ApiResponse.error(DefaultStatus.BAD_REQUEST, statusMessage, validationErrorResponse))
     }
 
@@ -196,6 +197,7 @@ class GlobalExceptionHandler(
         ResponseEntity
             .status(status.getHttpStatusCode())
             .headers(headers)
+            .contentType(MediaType.APPLICATION_JSON)
             .body(ApiResponse.error(status, statusMessageResolver.resolve(status, request)))
 
     // 예외의 메시지에는 보낸 값과 내부 클래스 이름이 들어 있어 예외 이름만 남긴다.
