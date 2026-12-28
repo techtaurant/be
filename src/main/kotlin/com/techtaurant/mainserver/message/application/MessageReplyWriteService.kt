@@ -16,6 +16,7 @@ import java.util.UUID
 @Service
 class MessageReplyWriteService(
     private val messageAccessService: MessageAccessService,
+    private val messageMentionWriteService: MessageMentionWriteService,
     private val messageRepository: MessageRepository,
     private val messageResponseAssembler: MessageResponseAssembler,
     private val userRepository: UserRepository,
@@ -53,6 +54,7 @@ class MessageReplyWriteService(
                     rootMessageId = rootMessage.id,
                 ),
             )
+        messageMentionWriteService.saveMentions(reply)
         return messageResponseAssembler.assemble(listOf(reply), viewerId = authorId).single()
     }
 }

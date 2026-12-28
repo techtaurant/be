@@ -85,6 +85,13 @@ class UserJooqRepository(
             .fetchOne()
             ?.toUser()
 
+    override fun findByHandleIn(handles: Collection<String>): List<User> {
+        if (handles.isEmpty()) {
+            return emptyList()
+        }
+        return dsl.selectFrom(USERS).where(USERS.HANDLE.`in`(handles)).fetch().map { it.toUser() }
+    }
+
     override fun findByNameContainingIgnoreCaseOrderByNameAsc(name: String): List<User> {
         val normalizedName = name.trim()
         val similarity = DSL.function("similarity", Double::class.java, USERS.NAME, DSL.inline(normalizedName))

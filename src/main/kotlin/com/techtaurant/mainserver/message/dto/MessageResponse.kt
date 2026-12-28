@@ -24,6 +24,11 @@ data class MessageResponse(
     val content: String,
     @field:Schema(description = "같은 사람이 이어 쓴 문단", requiredMode = Schema.RequiredMode.REQUIRED)
     val continuedContents: List<String>,
+    @field:Schema(
+        description = "본문과 이어 쓴 문단에서 언급된 사용자. 있는 아이디만 담고, 없으면 빈 배열입니다",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val mentions: List<MessageMentionResponse> = emptyList(),
     @field:Schema(description = "추천 수", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
     val likeCount: Long,
     @field:Schema(
