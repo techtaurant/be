@@ -26,6 +26,17 @@ jobs:
                   distribution: "temurin"
                   cache: gradle
 
+            - name: 마이그레이션과 jOOQ 생성 코드 검사
+              if: github.base_ref == 'dev' || github.event.pull_request.stack.base.ref == 'dev'
+              run: |
+                  git fetch --depth=1 origin +dev:refs/remotes/origin/dev
+                  ./gradlew jooqCodegen
+                  git add --intent-to-add src/main/generated
+                  if ! git diff --exit-code --stat -- src/main/generated; then
+                      echo "::error::생성 코드가 마이그레이션과 다릅니다. \`./gradlew jooqCodegen\`을 돌려 함께 커밋하세요."
+                      exit 1
+                  fi
+
             - name: Spotless Check
               run: |
                   chmod +x gradlew
