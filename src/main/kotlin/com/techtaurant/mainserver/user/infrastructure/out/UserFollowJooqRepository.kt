@@ -111,7 +111,7 @@ class UserFollowJooqRepository(
         condition: Condition,
         vararg orderBy: org.jooq.SortField<*>,
     ): List<UserFollow> =
-        dsl.select(USER_FOLLOWS.asterisk(), follower.asterisk(), following.asterisk())
+        dsl.select(*USER_FOLLOWS.fields(), *follower.fields(), *following.fields())
             .from(USER_FOLLOWS)
             .join(follower)
             .on(USER_FOLLOWS.FOLLOWER_ID.eq(follower.ID))

@@ -150,7 +150,7 @@ class CommentJooqRepository(
     }
 
     private fun fetchCommentRows(baseCondition: Condition): List<Record> =
-        dsl.select(COMMENTS.asterisk(), POSTS.asterisk(), USERS.asterisk())
+        dsl.select(*COMMENTS.fields(), *POSTS.fields(), *USERS.fields())
             .from(COMMENTS)
             .join(POSTS).on(COMMENTS.POST_ID.eq(POSTS.ID))
             .join(USERS).on(COMMENTS.AUTHOR_ID.eq(USERS.ID))
@@ -163,7 +163,7 @@ class CommentJooqRepository(
         sortType: CommentSortType,
     ): List<Record> {
         val query =
-            dsl.select(COMMENTS.asterisk(), POSTS.asterisk(), USERS.asterisk())
+            dsl.select(*COMMENTS.fields(), *POSTS.fields(), *USERS.fields())
                 .from(COMMENTS)
                 .join(POSTS).on(COMMENTS.POST_ID.eq(POSTS.ID))
                 .join(USERS).on(COMMENTS.AUTHOR_ID.eq(USERS.ID))

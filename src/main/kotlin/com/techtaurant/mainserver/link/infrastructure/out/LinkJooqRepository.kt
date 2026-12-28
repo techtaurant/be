@@ -268,7 +268,7 @@ class LinkJooqRepository(
 
     private fun fetchLinks(condition: Condition): List<Link> {
         val rows =
-            dsl.select(LINKS.asterisk(), TAGS.asterisk())
+            dsl.select(*LINKS.fields(), *TAGS.fields())
                 .from(LINKS)
                 .leftJoin(LINK_TAGS).on(LINK_TAGS.LINK_ID.eq(LINKS.ID))
                 .leftJoin(TAGS).on(LINK_TAGS.TAG_ID.eq(TAGS.ID))

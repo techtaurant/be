@@ -553,7 +553,7 @@ class PostJooqRepository(
         }
 
         val rows =
-            dsl.select(POSTS.asterisk(), USERS.asterisk(), CATEGORIES.asterisk(), TAGS.asterisk())
+            dsl.select(*POSTS.fields(), *USERS.fields(), *CATEGORIES.fields(), *TAGS.fields())
                 .from(POSTS)
                 .join(USERS).on(POSTS.AUTHOR_ID.eq(USERS.ID))
                 .leftJoin(CATEGORIES).on(POSTS.CATEGORY_ID.eq(CATEGORIES.ID))
