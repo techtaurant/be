@@ -218,6 +218,12 @@ class PostWriteService(
             post.status = newStatus
         }
 
+        // 담기 규칙이 글 상태와 공동 저자를 보므로 둘을 반영한 뒤에 시리즈를 맞춘다.
+        // 첨부 확정이 일으킨 S3 복사는 롤백되지 않으므로 담기를 거절할 요청은 첨부를 처리하기 전에 끝낸다.
+        if (request.seriesIds != null || request.newSeriesTitle != null) {
+            seriesPostService.replacePostSeries(userId, post, request.seriesIds, request.newSeriesTitle)
+        }
+
         if (newStatus != PostStatusEnum.DRAFT) {
             // 썸네일 교체도 이전 썸네일의 참조를 끊으므로 본문·첨부 목록 변경과 같은 정리 대상으로 본다.
             // 그렇지 않으면 본문에 없던 이전 썸네일이 확정 상태로 남아 상세 조회의 첨부 URL 목록에 계속 노출된다.
@@ -272,10 +278,6 @@ class PostWriteService(
         }
 
         val savedPost = postRepository.save(post)
-        // 담기 규칙이 글 상태와 공동 저자를 보므로 둘을 반영한 뒤에 시리즈를 맞춘다.
-        if (request.seriesIds != null || request.newSeriesTitle != null) {
-            seriesPostService.replacePostSeries(userId, savedPost, request.seriesIds, request.newSeriesTitle)
-        }
         return PostResponse.from(savedPost)
     }
 
