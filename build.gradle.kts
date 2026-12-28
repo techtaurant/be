@@ -109,6 +109,9 @@ dependencies {
     // Caffeine Cache
     implementation("com.github.ben-manes.caffeine:caffeine:3.1.8")
 
+    // User Submitted Page Fetching
+    implementation("org.apache.httpcomponents.client5:httpclient5")
+
     // HTML Fetching and Sanitization
     implementation("org.jsoup:jsoup:1.18.3")
     implementation("com.microsoft.playwright:playwright:1.61.0") {
