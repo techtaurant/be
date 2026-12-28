@@ -19,9 +19,13 @@ import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import io.restassured.RestAssured
 import io.restassured.common.mapper.TypeRef
 import io.restassured.http.ContentType
+import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -241,5 +245,30 @@ class PostReadLogControllerTest : IntegrationTest() {
         // Then: 읽음 기록은 여전히 1개
         val exists = postReadLogRepository.existsByPostIdAndUserId(testPost.id!!, testUser.id!!)
         assertTrue(exists, "읽음 기록이 유지되어야 함")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["{}", """{"isRead":null}"""])
+    @DisplayName("isRead가 없거나 null이면 400을 돌려주고 읽음 기록을 지우지 않는다")
+    fun toggleReadStatus_missingOrNullIsRead_returnsBadRequestAndKeepsReadLog(requestBody: String) {
+        // Given
+        postReadLogRepository.save(PostReadLog(postId = testPost.id!!, user = testUser))
+
+        // When
+        val response =
+            RestAssured
+                .given()
+                .contentType(ContentType.JSON)
+                .cookie(JwtConstants.ACCESS_TOKEN_COOKIE, accessToken)
+                .body(requestBody)
+                .post("/api/posts/${testPost.id}/read-logs")
+                .then()
+
+        // Then
+        response
+            .statusCode(400)
+            .body("status", equalTo(400))
+            .body("data", nullValue())
+        assertTrue(postReadLogRepository.existsByPostIdAndUserId(testPost.id!!, testUser.id!!))
     }
 }

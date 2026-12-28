@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.link.infrastructure.`in`
 
 import com.techtaurant.mainserver.base.IntegrationTest
 import com.techtaurant.mainserver.link.entity.Link
+import com.techtaurant.mainserver.link.entity.LinkReadLog
 import com.techtaurant.mainserver.link.infrastructure.out.LinkLikeLogRepository
 import com.techtaurant.mainserver.link.infrastructure.out.LinkReadLogRepository
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
@@ -13,6 +14,8 @@ import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserRole
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import io.restassured.RestAssured.given
+import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -21,6 +24,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import java.util.UUID
@@ -147,6 +152,30 @@ class LinkControllerIntegrationTest : IntegrationTest() {
             .statusCode(HttpStatus.OK.value())
 
         assertFalse(linkReadLogRepository.existsByUserIdAndLinkId(normalUser.id!!, secondLink.id!!))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["{}", """{"isRead":null}"""])
+    @DisplayName("isRead가 없거나 null이면 400을 돌려주고 링크 읽음 기록을 지우지 않는다")
+    fun toggleReadStatus_missingOrNullIsRead_returnsBadRequestAndKeepsReadLog(requestBody: String) {
+        // Given
+        linkReadLogRepository.save(LinkReadLog(user = normalUser, link = firstLink))
+
+        // When
+        val response =
+            given()
+                .contentType("application/json")
+                .cookie(JwtConstants.ACCESS_TOKEN_COOKIE, accessToken)
+                .body(requestBody)
+                .post("/api/links/${firstLink.id}/read-logs")
+                .then()
+
+        // Then
+        response
+            .statusCode(HttpStatus.BAD_REQUEST.value())
+            .body("status", equalTo(HttpStatus.BAD_REQUEST.value()))
+            .body("data", nullValue())
+        assertTrue(linkReadLogRepository.existsByUserIdAndLinkId(normalUser.id!!, firstLink.id!!))
     }
 
     @Test
