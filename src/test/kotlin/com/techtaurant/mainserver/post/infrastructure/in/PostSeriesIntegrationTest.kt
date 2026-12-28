@@ -1,5 +1,9 @@
 package com.techtaurant.mainserver.post.infrastructure.`in`
 
+import com.techtaurant.mainserver.attachment.application.S3StorageService
+import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
+import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
+import com.techtaurant.mainserver.attachment.infrastructure.out.AttachmentRepository
 import com.techtaurant.mainserver.base.IntegrationTest
 import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
@@ -9,6 +13,7 @@ import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.organization.requestAs
+import com.techtaurant.mainserver.organization.saveTestAttachment
 import com.techtaurant.mainserver.organization.saveTestMember
 import com.techtaurant.mainserver.organization.saveTestOrganization
 import com.techtaurant.mainserver.organization.saveTestUser
@@ -24,18 +29,27 @@ import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.entity.UserFollow
 import com.techtaurant.mainserver.user.infrastructure.out.UserFollowRepository
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
+import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
 import io.restassured.response.ValidatableResponse
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.hasItem
 import org.hamcrest.Matchers.nullValue
 import org.jooq.DSLContext
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
+import org.mockito.ArgumentMatchers.anyList
+import org.mockito.ArgumentMatchers.anyString
+import org.mockito.Mockito.doReturn
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
+import org.springframework.test.context.bean.override.mockito.MockitoBean
 import java.util.UUID
 
 @DisplayName("글 작성·수정 시 시리즈 담기 통합 테스트")
@@ -66,6 +80,12 @@ class PostSeriesIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var dsl: DSLContext
+
+    @Autowired
+    private lateinit var attachmentRepository: AttachmentRepository
+
+    @MockitoBean
+    private lateinit var s3StorageService: S3StorageService
 
     @Test
     @DisplayName("글을 발행하면서 고른 개인 시리즈와 조직 시리즈마다 맨 뒤에 담긴다")
@@ -289,6 +309,136 @@ class PostSeriesIntegrationTest : IntegrationTest() {
             .body("status", equalTo(DefaultStatus.BAD_REQUEST.getCustomStatusCode()))
         assertThat(dsl.fetchCount(POSTS, POSTS.TITLE.eq("고친 제목"))).isZero()
         assertThat(dsl.fetchCount(SERIES)).isZero()
+    }
+
+    @Test
+    @DisplayName("대표 이미지를 바꾸면서 다룰 수 없는 시리즈를 고르면 수정을 거절하고 이미지 파일을 복사하지도 지우지도 않는다")
+    fun updatePost_thumbnailWithOthersSeries_rejectsWithoutTouchingImageFiles() {
+        // Given
+        val author = userRepository.saveTestUser()
+        val postId = createPost(author, emptyMap())
+        val currentImageId = saveCurrentThumbnail(postId)
+        val uploadedImageId = saveUploadedImage()
+        val othersSeriesId = savePersonalSeries(userRepository.saveTestUser())
+
+        // When
+        val response =
+            updatePost(author, postId, mapOf("thumbnailAttachmentId" to uploadedImageId, "seriesIds" to listOf(othersSeriesId)))
+
+        // Then
+        response
+            .statusCode(HttpStatus.FORBIDDEN.value())
+            .body("status", equalTo(SeriesStatus.CANNOT_MODIFY_OTHERS_SERIES.getCustomStatusCode()))
+        assertImagesUntouched(postId, currentImageId, uploadedImageId)
+    }
+
+    @Test
+    @DisplayName("대표 이미지를 바꾸면서 비공개로 돌리는 글에 새 시리즈 이름을 보내면 수정을 거절하고 이미지 파일을 복사하지도 지우지도 않는다")
+    fun updatePost_thumbnailWithNewSeriesTitleOnPrivatePost_rejectsWithoutTouchingImageFiles() {
+        // Given
+        val author = userRepository.saveTestUser()
+        val postId = createPost(author, emptyMap())
+        val currentImageId = saveCurrentThumbnail(postId)
+        val uploadedImageId = saveUploadedImage()
+
+        // When
+        val response =
+            updatePost(
+                author,
+                postId,
+                mapOf(
+                    "thumbnailAttachmentId" to uploadedImageId,
+                    "status" to PostStatusEnum.PRIVATE,
+                    "newSeriesTitle" to "새 시리즈",
+                ),
+            )
+
+        // Then
+        response
+            .statusCode(HttpStatus.FORBIDDEN.value())
+            .body("status", equalTo(SeriesStatus.SERIES_POST_NOT_ALLOWED.getCustomStatusCode()))
+        assertThat(dsl.fetchCount(SERIES)).isZero()
+        assertImagesUntouched(postId, currentImageId, uploadedImageId)
+    }
+
+    @Test
+    @DisplayName("공개 글을 비공개로 돌리면서 시리즈를 고르면 바꾼 뒤의 상태로 판단해 거절하고 글을 공개로 남긴다")
+    fun updatePost_publishedToPrivateWithSeries_rejectsByChangedStatus() {
+        // Given
+        val author = userRepository.saveTestUser()
+        val postId = createPost(author, emptyMap())
+        val seriesId = savePersonalSeries(author)
+
+        // When & Then
+        updatePost(author, postId, mapOf("status" to PostStatusEnum.PRIVATE, "seriesIds" to listOf(seriesId)))
+            .statusCode(HttpStatus.FORBIDDEN.value())
+            .body("status", equalTo(SeriesStatus.SERIES_POST_NOT_ALLOWED.getCustomStatusCode()))
+        assertThat(postRepository.findById(postId).orElseThrow().status).isEqualTo(PostStatusEnum.PUBLISHED)
+        assertThat(seriesPostRepository.findPostIdsBySeriesId(seriesId)).isEmpty()
+    }
+
+    @ParameterizedTest(name = "[{0}]")
+    @EnumSource(value = PostStatusEnum::class, names = ["PRIVATE", "DRAFT"])
+    @DisplayName("비공개·임시저장 글을 고치면서 새 시리즈 이름을 보내면 거절하고 글을 고치지도 시리즈를 만들지도 않는다")
+    fun updatePost_unpublishedPostWithNewSeriesTitle_rejectsWithoutChangingPostAndSeries(status: PostStatusEnum) {
+        // Given
+        val author = userRepository.saveTestUser()
+        val postId = createPost(author, mapOf("status" to status))
+
+        // When & Then
+        updatePost(author, postId, mapOf("title" to "고친 제목", "newSeriesTitle" to "새 시리즈"))
+            .statusCode(HttpStatus.FORBIDDEN.value())
+            .body("status", equalTo(SeriesStatus.SERIES_POST_NOT_ALLOWED.getCustomStatusCode()))
+        val post = postRepository.findById(postId).orElseThrow()
+        assertThat(post.title).isEqualTo("글")
+        assertThat(post.status).isEqualTo(status)
+        assertThat(dsl.fetchCount(SERIES)).isZero()
+    }
+
+    @ParameterizedTest(name = "[{0}]")
+    @ValueSource(strings = ["'/api/posts'.post", "'/api/posts/{postId}'.patch"])
+    @DisplayName("글 쓰기와 글 수정 API 문서의 403 예시에 시리즈에 담을 수 없는 글 오류가 있다")
+    fun apiDocs_postWriteApis_documentSeriesPostNotAllowed(operation: String) {
+        // When & Then
+        given()
+            .get("/v3/api-docs")
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .body(
+                "paths.$operation.responses.'403'.content.'application/json'.examples.collect { it.value.value.status }",
+                hasItem(SeriesStatus.SERIES_POST_NOT_ALLOWED.getCustomStatusCode()),
+            )
+    }
+
+    private fun saveCurrentThumbnail(postId: UUID): UUID {
+        val currentImageId =
+            attachmentRepository.saveTestAttachment(
+                referenceId = postId,
+                referenceType = AttachmentReferenceType.POST,
+                objectKey = "posts/$postId/image.png",
+                status = AttachmentStatus.CONFIRMED,
+            ).id!!
+        postRepository.updateThumbnailImage(postId, currentImageId)
+        return currentImageId
+    }
+
+    private fun saveUploadedImage(): UUID {
+        doReturn(true).`when`(s3StorageService).exists(anyString())
+        return attachmentRepository.saveTestAttachment(referenceType = AttachmentReferenceType.POST).id!!
+    }
+
+    private fun assertImagesUntouched(
+        postId: UUID,
+        currentImageId: UUID,
+        uploadedImageId: UUID,
+    ) {
+        assertThat(postRepository.findById(postId).orElseThrow().thumbnailImage).isEqualTo(currentImageId)
+        val statusByImageId =
+            attachmentRepository.findAllById(listOf(currentImageId, uploadedImageId)).associate { it.id!! to it.status }
+        assertThat(statusByImageId)
+            .isEqualTo(mapOf(currentImageId to AttachmentStatus.CONFIRMED, uploadedImageId to AttachmentStatus.TMP))
+        verify(s3StorageService, never()).deleteObjects(anyList())
+        verify(s3StorageService, never()).copyObject(anyString(), anyString())
     }
 
     private fun saveMutualFollower(user: User): User {
