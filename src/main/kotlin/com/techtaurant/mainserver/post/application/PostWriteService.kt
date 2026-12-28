@@ -17,7 +17,6 @@ import com.techtaurant.mainserver.post.dto.PostResponse
 import com.techtaurant.mainserver.post.dto.UpdatePostRequest
 import com.techtaurant.mainserver.post.entity.Category
 import com.techtaurant.mainserver.post.entity.Post
-import com.techtaurant.mainserver.post.entity.Tag
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.post.infrastructure.out.CategoryRepository
@@ -55,7 +54,7 @@ class PostWriteService(
 
     /**
      * 게시물을 생성합니다.
-     * 카테고리/태그 생성 시 락과 트랜잭션이 함께 관리되며, 게시물 저장은 별도 트랜잭션에서 수행됩니다.
+     * 카테고리 생성 시 락과 트랜잭션이 함께 관리되며, 게시물 저장은 별도 트랜잭션에서 수행됩니다.
      * DRAFT 상태일 경우 빈 제목/본문에 기본값을 설정하고, PUBLISHED/PRIVATE 상태일 경우 제목/본문이 필수입니다.
      * 썸네일은 상태와 무관하게 저장하며, DRAFT는 첨부를 확정하지 않으므로 tmp 경로의 미확정 첨부를 그대로 가리킵니다.
      * 발행 대상 조직을 지정하면 그 조직 멤버만 작성할 수 있고, 카테고리는 조직 카테고리에서 찾거나 만듭니다.
@@ -105,7 +104,7 @@ class PostWriteService(
             }
 
         val category = resolveCategory(request.categoryPath, author, request.organizationId)
-        val tags = resolvePostTags(request.tags)
+        val tags = tagWriteService.resolveTags(request.tags.orEmpty(), publisherIdOf(status, userId))
 
         val post =
             Post(
@@ -197,17 +196,23 @@ class PostWriteService(
         request.title?.let { post.title = it }
         request.content?.let { post.content = it }
         request.categoryPath?.let { post.category = resolveCategory(it, post.author, post.organizationId) }
-        request.tags?.let { post.replaceTags(resolvePostTags(it)) }
 
-        request.status?.let { newStatus ->
+        val newStatus = request.status ?: post.status
+        val publisherId = publisherIdOf(newStatus, userId)
+        request.tags?.let { post.replaceTags(tagWriteService.resolveTags(it, publisherId)) }
+
+        if (request.status != null) {
             if (newStatus != PostStatusEnum.DRAFT) {
                 if (post.title.isBlank()) throw ApiException(PostStatus.TITLE_REQUIRED)
                 if (post.content.isBlank()) throw ApiException(PostStatus.CONTENT_REQUIRED)
             }
+            // 발행 전에 저장할 때는 아무도 참여시키지 않았으므로 발행하는 이때 참여를 정한다.
+            if (request.tags == null && newStatus == PostStatusEnum.PUBLISHED && post.status != PostStatusEnum.PUBLISHED) {
+                post.replaceTags(tagWriteService.resolveTags(post.tags.map { it.name }, publisherId))
+            }
             post.status = newStatus
         }
 
-        val newStatus = request.status ?: post.status
         if (newStatus != PostStatusEnum.DRAFT) {
             // 썸네일 교체도 이전 썸네일의 참조를 끊으므로 본문·첨부 목록 변경과 같은 정리 대상으로 본다.
             // 그렇지 않으면 본문에 없던 이전 썸네일이 확정 상태로 남아 상세 조회의 첨부 URL 목록에 계속 노출된다.
@@ -482,5 +487,8 @@ class PostWriteService(
             categoryRepository.findByOrganizationIdAndPath(organizationId, path)
         }
 
-    private fun resolvePostTags(tagNames: List<String>?): Set<Tag> = tagWriteService.resolveTags(tagNames.orEmpty().map(String::lowercase))
+    private fun publisherIdOf(
+        status: PostStatusEnum,
+        userId: UUID,
+    ): UUID? = userId.takeIf { status == PostStatusEnum.PUBLISHED }
 }

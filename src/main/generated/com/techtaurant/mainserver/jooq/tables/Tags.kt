@@ -106,6 +106,12 @@ open class Tags(
      */
     val UPDATED_AT_UTC: TableField<TagsRecord, OffsetDateTime?> = createField(DSL.name("updated_at_utc"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "")
 
+    /**
+     * The column <code>public.tags.description</code>. 방 소개. 비어 있으면 화면이 기본 문장을
+     * 보인다
+     */
+    val DESCRIPTION: TableField<TagsRecord, String?> = createField(DSL.name("description"), SQLDataType.VARCHAR(100), this, "방 소개. 비어 있으면 화면이 기본 문장을 보인다")
+
     private constructor(alias: Name, aliased: Table<TagsRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<TagsRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<TagsRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)

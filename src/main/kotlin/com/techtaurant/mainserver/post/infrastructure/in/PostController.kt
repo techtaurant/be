@@ -12,6 +12,7 @@ import com.techtaurant.mainserver.post.dto.PostDetailResponse
 import com.techtaurant.mainserver.post.dto.PostResponse
 import com.techtaurant.mainserver.post.dto.UpdatePostRequest
 import com.techtaurant.mainserver.post.enums.PostStatus
+import com.techtaurant.mainserver.post.enums.TagStatus
 import com.techtaurant.mainserver.user.enums.UserStatus
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -39,6 +40,7 @@ class PostController(
 ) : PostControllerDocs {
     @ApiErrorResponses(
         posts = [PostStatus.CATEGORY_DEPTH_EXCEEDED, PostStatus.TITLE_REQUIRED, PostStatus.CONTENT_REQUIRED],
+        tags = [TagStatus.TAG_NAME_TOO_LONG],
         users = [UserStatus.ID_NOT_FOUND],
         includeAuthenticationErrors = true,
         includeValidationError = true,
@@ -60,6 +62,7 @@ class PostController(
             PostStatus.TITLE_REQUIRED,
             PostStatus.CONTENT_REQUIRED,
         ],
+        tags = [TagStatus.TAG_NAME_TOO_LONG],
         includeAuthenticationErrors = true,
         includeValidationError = true,
     )

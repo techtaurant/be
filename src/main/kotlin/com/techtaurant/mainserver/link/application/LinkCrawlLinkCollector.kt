@@ -23,7 +23,9 @@ class LinkCrawlLinkCollector(
     private val linkCrawlFailedJobRepository: LinkCrawlFailedJobRepository,
 ) {
     internal fun tagResolverFor(batch: LinkCrawlBatch): LinkTagResolver {
-        return LinkTagResolver(resolveLinkTagNames(batch.tagNames), tagWriteService::resolveTags)
+        return LinkTagResolver(
+            resolveLinkTagNames(batch.tagNames),
+        ) { tagNames -> tagWriteService.resolveTags(tagNames, publisherId = null) }
     }
 
     internal fun saveLinkAndResolveFailedJob(
