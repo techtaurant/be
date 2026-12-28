@@ -20,14 +20,15 @@ class MessageResponseAssembler(
             return emptyList()
         }
 
-        val authorById = userSummaryReadService.getUserSummaries(messages.map { it.authorId })
+        val parentAuthorIdByReplyId = findParentAuthorIds(messages)
+        val userById = userSummaryReadService.getUserSummaries(messages.map { it.authorId } + parentAuthorIdByReplyId.values)
         val roomsByMessageId = messageRepository.findRoomsByMessageIds(messages.map { it.topMessageId() }.distinct())
 
         return messages.map { message ->
             MessageResponse(
                 id = message.id!!,
                 kind = message.kind,
-                author = authorById.getValue(message.authorId),
+                author = userById.getValue(message.authorId),
                 rooms = roomsByMessageId[message.topMessageId()].orEmpty(),
                 content = message.content,
                 continuedContents = message.continuedContents,
@@ -36,9 +37,16 @@ class MessageResponseAssembler(
                 repostCount = message.repostCount,
                 parentMessageId = message.parentMessageId,
                 rootMessageId = message.rootMessageId,
+                parentAuthor = parentAuthorIdByReplyId[message.parentMessageId]?.let { userById.getValue(it) },
                 createdAt = message.createdAt,
             )
         }
+    }
+
+    // 부모가 답글일 때만 부모를 쓴 사람을 준다. 맨 위 메시지와 거기에 바로 단 답글뿐이면 조회하지 않는다.
+    private fun findParentAuthorIds(messages: List<Message>): Map<UUID?, UUID> {
+        val parentReplyIds = messages.filter { it.parentMessageId != it.rootMessageId }.mapNotNull { it.parentMessageId }
+        return messageRepository.findByIds(parentReplyIds.distinct()).associate { it.id to it.authorId }
     }
 
     private fun Message.topMessageId(): UUID = rootMessageId ?: id!!

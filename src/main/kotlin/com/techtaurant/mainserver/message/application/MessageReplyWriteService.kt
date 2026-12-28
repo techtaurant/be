@@ -1,0 +1,58 @@
+package com.techtaurant.mainserver.message.application
+
+import com.techtaurant.mainserver.common.exception.ApiException
+import com.techtaurant.mainserver.message.dto.CreateMessageReplyRequest
+import com.techtaurant.mainserver.message.dto.MessageResponse
+import com.techtaurant.mainserver.message.entity.Message
+import com.techtaurant.mainserver.message.enums.MessageKind
+import com.techtaurant.mainserver.message.enums.MessageStatus
+import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
+import com.techtaurant.mainserver.user.enums.UserStatus
+import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
+
+@Service
+class MessageReplyWriteService(
+    private val messageAccessService: MessageAccessService,
+    private val messageRepository: MessageRepository,
+    private val messageResponseAssembler: MessageResponseAssembler,
+    private val userRepository: UserRepository,
+) {
+    @Transactional
+    fun createReply(
+        authorId: UUID,
+        parentMessageId: UUID,
+        request: CreateMessageReplyRequest,
+    ): MessageResponse {
+        // 탈퇴한 사용자의 토큰도 인증 필터를 통과하므로 작성자로 저장하기 전에 사용자가 있는지 확인한다.
+        if (!userRepository.existsById(authorId)) {
+            throw ApiException(UserStatus.USER_NOT_FOUND)
+        }
+        val content = request.content.trim()
+        if (content.isEmpty()) {
+            throw ApiException(MessageStatus.MESSAGE_CONTENT_REQUIRED)
+        }
+        val rootMessageId = messageAccessService.getAccessibleMessage(parentMessageId, authorId).rootMessageId ?: parentMessageId
+
+        // 대화를 바꾸는 요청은 모두 맨 위 메시지부터 잠근다. 기다리는 사이에 지워졌을 수 있어 부모와 그 위의 답글은 잠근 뒤에 다시 확인한다.
+        val rootMessage =
+            messageRepository.incrementRootReplyCount(rootMessageId)
+                ?: throw ApiException(MessageStatus.MESSAGE_ALREADY_DELETED)
+        val parentMessage = messageAccessService.getAccessibleMessage(parentMessageId, authorId)
+        messageRepository.incrementAncestorReplyCounts(parentMessageId, rootMessageId)
+
+        val reply =
+            messageRepository.saveReply(
+                Message(
+                    kind = MessageKind.REPLY,
+                    authorId = authorId,
+                    content = content,
+                    parentMessageId = parentMessage.id,
+                    rootMessageId = rootMessage.id,
+                ),
+            )
+        return messageResponseAssembler.assemble(listOf(reply), viewerId = authorId).single()
+    }
+}

@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.message.infrastructure.`in`
 
 import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
+import com.techtaurant.mainserver.message.dto.CreateMessageReplyRequest
 import com.techtaurant.mainserver.message.dto.CreateMessageRequest
 import com.techtaurant.mainserver.message.dto.MessageResponse
 import com.techtaurant.mainserver.message.enums.MessageStatus
@@ -29,5 +30,22 @@ interface MessageControllerDocs {
     fun createMessage(
         @Parameter(hidden = true) userId: UUID,
         @Valid request: CreateMessageRequest,
+    ): ApiResponse<MessageResponse>
+
+    @Operation(
+        summary = "답글 작성",
+        description = "메시지나 답글에 답글을 답니다. 깊이 제한이 없고, 답글의 방은 맨 위 메시지의 방입니다",
+    )
+    @SwaggerApiResponse(responseCode = "201", description = "작성 성공")
+    @ApiErrorResponses(
+        messages = [MessageStatus.MESSAGE_NOT_FOUND, MessageStatus.MESSAGE_ALREADY_DELETED, MessageStatus.MESSAGE_CONTENT_REQUIRED],
+        users = [UserStatus.USER_NOT_FOUND],
+        includeAuthenticationErrors = true,
+        includeValidationError = true,
+    )
+    fun createMessageReply(
+        @Parameter(hidden = true) userId: UUID,
+        @Parameter(description = "답할 메시지나 답글의 ID") messageId: UUID,
+        @Valid request: CreateMessageReplyRequest,
     ): ApiResponse<MessageResponse>
 }

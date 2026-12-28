@@ -41,6 +41,12 @@ data class MessageResponse(
         nullable = true,
     )
     val rootMessageId: UUID?,
+    @field:Schema(
+        description = "부모 답글을 쓴 사람. 부모가 답글일 때만 있고, 맨 위 메시지와 거기에 바로 단 답글은 null입니다",
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+        nullable = true,
+    )
+    val parentAuthor: UserSummaryResponse? = null,
     @field:Schema(description = "작성 시각", example = "2026-12-25T00:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED)
     val createdAt: Instant,
 )
