@@ -1,0 +1,35 @@
+name: Java Port Freeze Check (Preview)
+
+# 동결 검사가 기본 브랜치에 들어가기 전에도 stacked PR에서 결과를 볼 수 있게 하는 보조 검사다.
+# pull_request는 PR 쪽 워크플로를 실행하므로, PR이 이 파일을 고치면 결과를 바꿀 수 있다.
+# 브랜치 보호의 required check로는 Java Port Freeze Check 워크플로의 java-port-freeze-check를 쓴다.
+on:
+    pull_request:
+        types: [opened, synchronize, reopened, edited]
+
+permissions:
+    contents: read
+
+jobs:
+    java-port-freeze-check-preview:
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout Code
+              uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+
+            - name: Freeze Check With Base Script
+              env:
+                  HEAD_BRANCH: ${{ github.head_ref }}
+                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+                  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+              run: |
+                  # PR이 스크립트를 고쳐 스스로 통과하지 못하게 base 쪽 스크립트를 실행한다.
+                  # base에 스크립트가 없는 PR(검사를 처음 추가하는 PR)만 자기 스크립트를 쓴다.
+                  script_path="${RUNNER_TEMP}/freeze-check.sh"
+                  if ! git show "${BASE_SHA}:.github/java-port/freeze-check.sh" > "$script_path" 2>/dev/null; then
+                      cp .github/java-port/freeze-check.sh "$script_path"
+                  fi
+                  bash "$script_path" "$HEAD_BRANCH" "$BASE_SHA" "$HEAD_SHA"
