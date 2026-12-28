@@ -6,4 +6,8 @@ enum class NotificationTargetType {
     COMMENT,
     ORGANIZATION,
     SERIES,
+    MESSAGE,
+    ORGANIZATION_INVITE,
+    ORGANIZATION_JOIN_REQUEST,
+    REVIEW_DRAFT,
 }
