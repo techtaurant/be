@@ -69,6 +69,7 @@ class UserResponseAssemblerTest {
             role = UserRole.USER,
             profileImageUrl = "https://example.com/default-profile.jpg",
             serviceProfileImageAttachmentId = attachmentId,
+            handle = "hana.dev",
         ).apply { id = userId }
     }
 

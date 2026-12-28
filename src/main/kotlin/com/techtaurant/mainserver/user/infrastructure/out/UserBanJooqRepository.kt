@@ -3,7 +3,6 @@ package com.techtaurant.mainserver.user.infrastructure.out
 import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.jooq.tables.UserBans.Companion.USER_BANS
 import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
-import com.techtaurant.mainserver.jooq.tables.records.UsersRecord
 import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.entity.UserBan
@@ -84,19 +83,4 @@ class UserBanJooqRepository(
     }
 
     private fun userReference(userId: UUID): User = User("", "", OAuthProvider.GOOGLE, "", UserRole.USER, "").apply { id = userId }
-
-    private fun UsersRecord.toUser(): User =
-        User(
-            name = requireNotNull(name),
-            email = requireNotNull(email),
-            provider = requireNotNull(provider),
-            identifier = requireNotNull(identifier),
-            role = requireNotNull(role),
-            profileImageUrl = profileImageUrl.orEmpty(),
-            serviceProfileImageAttachmentId = serviceProfileImageAttachmentId,
-        ).apply {
-            id = requireNotNull(this@toUser.id)
-            createdAt = requireNotNull(createdAtUtc).toInstant()
-            updatedAt = requireNotNull(updatedAtUtc).toInstant()
-        }
 }

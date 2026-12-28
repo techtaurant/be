@@ -13,7 +13,6 @@ import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
 import com.techtaurant.mainserver.jooq.tables.records.CategoriesRecord
 import com.techtaurant.mainserver.jooq.tables.records.PostsRecord
 import com.techtaurant.mainserver.jooq.tables.records.TagsRecord
-import com.techtaurant.mainserver.jooq.tables.records.UsersRecord
 import com.techtaurant.mainserver.post.application.PostWithSortValue
 import com.techtaurant.mainserver.post.dto.PostCursor
 import com.techtaurant.mainserver.post.dto.PostForSitemap
@@ -25,6 +24,7 @@ import com.techtaurant.mainserver.post.entity.Tag
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.user.entity.User
+import com.techtaurant.mainserver.user.infrastructure.out.toUser
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
@@ -616,21 +616,6 @@ class PostJooqRepository(
             updatedAt = requireNotNull(postRecord.updatedAtUtc).toInstant()
         }
     }
-
-    private fun UsersRecord.toUser(): User =
-        User(
-            name = requireNotNull(name),
-            email = requireNotNull(email),
-            provider = requireNotNull(provider),
-            identifier = requireNotNull(identifier),
-            role = requireNotNull(role),
-            profileImageUrl = profileImageUrl.orEmpty(),
-            serviceProfileImageAttachmentId = serviceProfileImageAttachmentId,
-        ).apply {
-            id = requireNotNull(this@toUser.id)
-            createdAt = requireNotNull(createdAtUtc).toInstant()
-            updatedAt = requireNotNull(updatedAtUtc).toInstant()
-        }
 
     // 조직 글의 카테고리는 조직이 가지므로 작성자를 카테고리 소유자로 채우지 않는다.
     private fun CategoriesRecord.toCategory(author: User): Category =

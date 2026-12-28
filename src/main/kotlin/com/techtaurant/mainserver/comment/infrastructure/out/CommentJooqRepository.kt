@@ -8,9 +8,9 @@ import com.techtaurant.mainserver.jooq.tables.Comments.Companion.COMMENTS
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
 import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
 import com.techtaurant.mainserver.jooq.tables.records.PostsRecord
-import com.techtaurant.mainserver.jooq.tables.records.UsersRecord
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.user.entity.User
+import com.techtaurant.mainserver.user.infrastructure.out.toUser
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record
@@ -227,21 +227,6 @@ class CommentJooqRepository(
         post: Post,
         author: User,
     ): Comment = Comment(content = "", post = post, author = author).apply { id = parentId }
-
-    private fun UsersRecord.toUser(): User =
-        User(
-            name = requireNotNull(name),
-            email = requireNotNull(email),
-            provider = requireNotNull(provider),
-            identifier = requireNotNull(identifier),
-            role = requireNotNull(role),
-            profileImageUrl = profileImageUrl.orEmpty(),
-            serviceProfileImageAttachmentId = serviceProfileImageAttachmentId,
-        ).apply {
-            id = requireNotNull(this@toUser.id)
-            createdAt = requireNotNull(createdAtUtc).toInstant()
-            updatedAt = requireNotNull(updatedAtUtc).toInstant()
-        }
 
     private fun PostsRecord.toPost(author: User): Post =
         Post(
