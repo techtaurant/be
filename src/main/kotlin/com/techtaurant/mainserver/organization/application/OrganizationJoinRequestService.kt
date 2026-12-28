@@ -13,7 +13,7 @@ import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationIn
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationJoinRequestRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
-import com.techtaurant.mainserver.user.application.UserProfileImageReadService
+import com.techtaurant.mainserver.user.application.UserSummaryReadService
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserStatus
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
@@ -29,7 +29,7 @@ class OrganizationJoinRequestService(
     private val organizationJoinRequestRepository: OrganizationJoinRequestRepository,
     private val organizationInviteRepository: OrganizationInviteRepository,
     private val userRepository: UserRepository,
-    private val userProfileImageReadService: UserProfileImageReadService,
+    private val userSummaryReadService: UserSummaryReadService,
     private val notificationWriteService: NotificationWriteService,
 ) {
     // 초대와 같은 조직 행 잠금으로 같은 조직의 가입 요청 상태 변경을 줄 세운다.
@@ -111,13 +111,12 @@ class OrganizationJoinRequestService(
         organizationMemberRepository.validateAdmin(organizationId, userId)
 
         val pendingJoinRequests = organizationJoinRequestRepository.findAllPendingByOrganizationId(organizationId, Instant.now())
-        val requesterUserIds = pendingJoinRequests.map { it.requester.id!! }
-        val profileByUserId = userProfileImageReadService.getUserProfileImages(requesterUserIds).associateBy { it.userId }
+        val userSummaryByUserId = userSummaryReadService.getUserSummaries(pendingJoinRequests.map { it.requester.id!! })
 
-        // 요청을 읽은 뒤 사용자가 삭제되면 요청도 함께 지워지므로, 프로필을 찾지 못한 요청은 목록에서 뺀다.
+        // 요청을 읽은 뒤 사용자가 삭제되면 요청도 함께 지워지므로, 사용자 요약을 찾지 못한 요청은 목록에서 뺀다.
         return pendingJoinRequests.mapNotNull { joinRequest ->
-            val requesterProfile = profileByUserId[joinRequest.requester.id!!] ?: return@mapNotNull null
-            OrganizationJoinRequestResponse.from(joinRequest = joinRequest, requesterProfile = requesterProfile)
+            val requester = userSummaryByUserId[joinRequest.requester.id!!] ?: return@mapNotNull null
+            OrganizationJoinRequestResponse.from(joinRequest = joinRequest, requester = requester)
         }
     }
 

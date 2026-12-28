@@ -37,7 +37,7 @@ interface OrganizationOpenApiControllerDocs {
 
     @Operation(
         summary = "조직 멤버 목록 조회",
-        description = "조직의 멤버를 가입일 오름차순으로 조회합니다. 이름, 프로필 이미지, 조직 안의 역할, 가입 시각, 글 수를 돌려주며 비로그인 사용자도 조회할 수 있습니다",
+        description = "조직의 멤버를 가입일 오름차순으로 조회합니다. 이름, 아이디, 프로필 이미지, 조직 안의 역할, 가입 시각, 글 수를 돌려주며 비로그인 사용자도 조회할 수 있습니다",
     )
     @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
     @ApiErrorResponses(
