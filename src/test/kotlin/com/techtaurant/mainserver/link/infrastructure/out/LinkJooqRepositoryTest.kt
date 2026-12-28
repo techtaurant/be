@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -44,6 +45,9 @@ class LinkJooqRepositoryTest : IntegrationTest() {
 
     @Autowired
     private lateinit var tagRepository: TagRepository
+
+    @Autowired
+    private lateinit var jdbcTemplate: JdbcTemplate
 
     private lateinit var company: User
 
@@ -273,6 +277,52 @@ class LinkJooqRepositoryTest : IntegrationTest() {
         assertThat(reloadedLink.viewCount).isEqualTo(1L)
         assertThat(reloadedLink.likeCount).isEqualTo(1L)
     }
+
+    @Test
+    @DisplayName("같은 정규 주소의 링크가 이미 있으면 새 링크와 태그를 저장하지 않고 다음 조회를 이어 간다")
+    fun insertIfAbsent_canonicalUrlExists_returnsFalse() {
+        // Given
+        val existingLink = saveLinkWithCanonicalUrl("https://www.example.com/a", "https://example.com/a")
+        val tag = tagRepository.save(Tag(name = "kotlin"))
+        val sameLink =
+            Link(
+                title = "링크",
+                url = "https://example.com/a/",
+                summary = "요약",
+                tags = mutableSetOf(tag),
+                canonicalUrl = "https://example.com/a",
+            )
+
+        // When
+        val isInserted = linkRepository.insertIfAbsent(sameLink)
+
+        // Then
+        assertThat(isInserted).isFalse()
+        assertThat(sameLink.id).isNull()
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM link_tags", Long::class.java)).isZero()
+        assertThat(linkRepository.findByCanonicalUrl("https://example.com/a")?.id).isEqualTo(existingLink.id)
+    }
+
+    @Test
+    @DisplayName("다른 링크가 같은 정규 주소를 이미 가졌으면 빈 값을 채우지 않고 다음 조회를 이어 간다")
+    fun fillCanonicalUrlIfAbsent_canonicalUrlExists_returnsFalse() {
+        // Given
+        val existingLink = saveLinkWithCanonicalUrl("https://www.example.com/a", "https://example.com/a")
+        val emptyLinkId = saveLinkWithCanonicalUrl("https://example.com/a/", null).id!!
+
+        // When
+        val isFilled = linkRepository.fillCanonicalUrlIfAbsent(emptyLinkId, "https://example.com/a")
+
+        // Then
+        assertThat(isFilled).isFalse()
+        assertThat(jdbcTemplate.queryForObject("SELECT canonical_url FROM links WHERE id = ?", String::class.java, emptyLinkId)).isNull()
+        assertThat(linkRepository.findByCanonicalUrl("https://example.com/a")?.id).isEqualTo(existingLink.id)
+    }
+
+    private fun saveLinkWithCanonicalUrl(
+        url: String,
+        canonicalUrl: String?,
+    ): Link = linkRepository.save(Link(title = "링크", url = url, summary = "요약", canonicalUrl = canonicalUrl))
 
     private fun createLink(
         createdAtDaysAgo: Long = 0,

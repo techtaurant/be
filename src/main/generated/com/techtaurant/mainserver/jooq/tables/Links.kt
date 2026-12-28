@@ -8,6 +8,7 @@ import com.techtaurant.mainserver.jooq.Public
 import com.techtaurant.mainserver.jooq.indexes.IDX_LINKS_CREATED_AT_UTC_ID
 import com.techtaurant.mainserver.jooq.indexes.IDX_LINKS_PUBLISHED_AT
 import com.techtaurant.mainserver.jooq.indexes.IDX_LINKS_PUBLISHED_AT_UTC
+import com.techtaurant.mainserver.jooq.indexes.UK_LINKS_CANONICAL_URL
 import com.techtaurant.mainserver.jooq.keys.LINKS_PKEY
 import com.techtaurant.mainserver.jooq.keys.UK_LINKS_URL
 import com.techtaurant.mainserver.jooq.tables.records.LinksRecord
@@ -138,6 +139,12 @@ open class Links(
      */
     val PUBLISHED_AT_UTC: TableField<LinksRecord, OffsetDateTime?> = createField(DSL.name("published_at_utc"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "")
 
+    /**
+     * The column <code>public.links.canonical_url</code>. 같은 링크인지 비교하는 정규화한 주소.
+     * 늘 https://로 시작한다
+     */
+    val CANONICAL_URL: TableField<LinksRecord, String?> = createField(DSL.name("canonical_url"), SQLDataType.VARCHAR(2048), this, "같은 링크인지 비교하는 정규화한 주소. 늘 https://로 시작한다")
+
     private constructor(alias: Name, aliased: Table<LinksRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<LinksRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<LinksRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)
@@ -157,7 +164,7 @@ open class Links(
      */
     constructor(): this(DSL.name("links"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
-    override fun getIndexes(): List<Index> = listOf(IDX_LINKS_CREATED_AT_UTC_ID, IDX_LINKS_PUBLISHED_AT, IDX_LINKS_PUBLISHED_AT_UTC)
+    override fun getIndexes(): List<Index> = listOf(IDX_LINKS_CREATED_AT_UTC_ID, IDX_LINKS_PUBLISHED_AT, IDX_LINKS_PUBLISHED_AT_UTC, UK_LINKS_CANONICAL_URL)
     override fun getPrimaryKey(): UniqueKey<LinksRecord> = LINKS_PKEY
     override fun getUniqueKeys(): List<UniqueKey<LinksRecord>> = listOf(UK_LINKS_URL)
     override fun `as`(alias: String): Links = Links(DSL.name(alias), this)

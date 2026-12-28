@@ -43,13 +43,38 @@ class LinkCrawlLinkCollector(
         batch: LinkCrawlBatch,
         tagResolver: LinkTagResolver,
     ): LinkCrawlLinkCollectResult {
-        val existingLink = linkRepository.findByUrl(snapshot.url)
-        if (existingLink == null) {
-            val savedLink = saveNewLink(snapshot, tagResolver.resolve())
-            connectUserToLink(batch.companyUser, savedLink)
-            return LinkCrawlLinkCollectResult.CREATED_NEW_LINK
+        val canonicalUrl = LinkUrlNormalizer.toCanonicalUrl(snapshot.url)
+        repeat(MAX_LINK_SAVE_ATTEMPTS) {
+            val existingLink = linkRepository.findByCanonicalUrl(canonicalUrl) ?: linkRepository.findByUrl(snapshot.url)
+            if (existingLink == null) {
+                val newLink = createLink(snapshot, canonicalUrl, tagResolver.resolve())
+                if (linkRepository.insertIfAbsent(newLink)) {
+                    connectUserToLink(batch.companyUser, newLink)
+                    return LinkCrawlLinkCollectResult.CREATED_NEW_LINK
+                }
+            } else if (fillCanonicalUrl(existingLink, canonicalUrl)) {
+                return refreshAndConnectLink(existingLink, snapshot, batch)
+            }
         }
+        throw ApiException(DefaultStatus.SERVER_ERROR, "같은 주소의 링크가 동시에 바뀌어 저장하지 못했습니다")
+    }
 
+    private fun fillCanonicalUrl(
+        existingLink: Link,
+        canonicalUrl: String,
+    ): Boolean {
+        if (existingLink.canonicalUrl != null) {
+            return true
+        }
+        existingLink.canonicalUrl = canonicalUrl
+        return linkRepository.fillCanonicalUrlIfAbsent(requireNotNull(existingLink.id), canonicalUrl)
+    }
+
+    private fun refreshAndConnectLink(
+        existingLink: Link,
+        snapshot: LinkSnapshot,
+        batch: LinkCrawlBatch,
+    ): LinkCrawlLinkCollectResult {
         refreshExistingLink(existingLink, snapshot)
         val isConnected = connectUserToLink(batch.companyUser, existingLink)
         return if (isConnected) {
@@ -71,23 +96,20 @@ class LinkCrawlLinkCollector(
         linkCrawlFailedJobRepository.markResolvedIfUnresolved(batchId, LinkCrawlFailedJob.truncateUrl(articleUrl), Instant.now())
     }
 
-    private fun saveNewLink(
+    private fun createLink(
         snapshot: LinkSnapshot,
+        canonicalUrl: String,
         tags: Set<Tag>,
-    ): Link {
-        return linkRepository.save(
-            Link(
-                title = snapshot.title,
-                url = snapshot.url,
-                summary = snapshot.summary,
-                createdAt = snapshot.createdAt,
-            ).apply {
-                replaceTags(tags)
-            },
-        ).also { savedLink ->
-            savedLink.createdAt = snapshot.createdAt
+    ): Link =
+        Link(
+            title = snapshot.title,
+            url = snapshot.url,
+            summary = snapshot.summary,
+            createdAt = snapshot.createdAt,
+            canonicalUrl = canonicalUrl,
+        ).apply {
+            replaceTags(tags)
         }
-    }
 
     private fun refreshExistingLink(
         existingLink: Link,
@@ -128,6 +150,10 @@ class LinkCrawlLinkCollector(
             ?.filter(String::isNotEmpty)
             ?.toList()
             ?: emptyList()
+    }
+
+    private companion object {
+        private const val MAX_LINK_SAVE_ATTEMPTS = 3
     }
 }
 

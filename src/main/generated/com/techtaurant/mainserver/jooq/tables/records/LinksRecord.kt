@@ -68,6 +68,10 @@ open class LinksRecord() : UpdatableRecordImpl<LinksRecord>(Links.LINKS) {
         set(value): Unit = set(11, value)
         get(): OffsetDateTime? = get(11) as OffsetDateTime?
 
+    open var canonicalUrl: String?
+        set(value): Unit = set(12, value)
+        get(): String? = get(12) as String?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -77,7 +81,7 @@ open class LinksRecord() : UpdatableRecordImpl<LinksRecord>(Links.LINKS) {
     /**
      * Create a detached, initialised LinksRecord
      */
-    constructor(id: UUID? = null, title: String? = null, url: String? = null, summary: String? = null, publishedAt: LocalDateTime? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, viewCount: Long? = null, likeCount: Long? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, publishedAtUtc: OffsetDateTime? = null): this() {
+    constructor(id: UUID? = null, title: String? = null, url: String? = null, summary: String? = null, publishedAt: LocalDateTime? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, viewCount: Long? = null, likeCount: Long? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, publishedAtUtc: OffsetDateTime? = null, canonicalUrl: String? = null): this() {
         this.id = id
         this.title = title
         this.url = url
@@ -90,6 +94,7 @@ open class LinksRecord() : UpdatableRecordImpl<LinksRecord>(Links.LINKS) {
         this.createdAtUtc = createdAtUtc
         this.updatedAtUtc = updatedAtUtc
         this.publishedAtUtc = publishedAtUtc
+        this.canonicalUrl = canonicalUrl
         resetChangedOnNotNull()
     }
 }

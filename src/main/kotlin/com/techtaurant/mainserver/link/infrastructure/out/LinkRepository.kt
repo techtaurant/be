@@ -12,6 +12,13 @@ interface LinkRepository {
 
     fun saveAndFlush(link: Link): Link
 
+    fun insertIfAbsent(link: Link): Boolean
+
+    fun fillCanonicalUrlIfAbsent(
+        linkId: UUID,
+        canonicalUrl: String,
+    ): Boolean
+
     fun delete(link: Link)
 
     fun deleteAll()
@@ -54,6 +61,8 @@ interface LinkRepository {
     ): List<RankedLinkId>
 
     fun findByUrl(url: String): Link?
+
+    fun findByCanonicalUrl(canonicalUrl: String): Link?
 
     fun findByIdWithTags(linkId: UUID): Link?
 

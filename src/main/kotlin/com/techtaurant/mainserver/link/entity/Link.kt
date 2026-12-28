@@ -13,6 +13,7 @@ class Link(
     viewCount: Long = 0,
     likeCount: Long = 0,
     createdAt: Instant = Instant.now(),
+    canonicalUrl: String? = null,
 ) : EntityBase(createdAt = createdAt), TaggedContent {
     var title: String = title
         set(value) {
@@ -24,6 +25,11 @@ class Link(
             validateUrl(value)
             field = value
         }
+    var canonicalUrl: String? = canonicalUrl
+        set(value) {
+            value?.let(::validateUrl)
+            field = value
+        }
     var summary: String = summary
     override var tags: MutableSet<Tag> = tags
     var viewCount: Long = viewCount
@@ -32,6 +38,7 @@ class Link(
     init {
         validateTitle(title)
         validateUrl(url)
+        canonicalUrl?.let(::validateUrl)
         validateTagCount()
     }
 

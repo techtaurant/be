@@ -16,7 +16,9 @@ import com.techtaurant.mainserver.post.entity.Tag
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
+import org.jooq.InsertSetMoreStep
 import org.jooq.impl.DSL
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.LocalDate
@@ -41,17 +43,7 @@ class LinkJooqRepository(
                 .set(LINKS.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC)).where(LINKS.ID.eq(id)).execute()
             syncLinkTags(id, link.tags.map { requireNotNull(it.id) }.toSet())
         } else {
-            dsl.insertInto(LINKS).set(LINKS.ID, id).set(LINKS.TITLE, link.title).set(LINKS.URL, link.url).set(LINKS.SUMMARY, link.summary)
-                .set(
-                    LINKS.VIEW_COUNT,
-                    link.viewCount,
-                ).set(
-                    LINKS.LIKE_COUNT,
-                    link.likeCount,
-                ).set(
-                    LINKS.CREATED_AT_UTC,
-                    link.createdAt.atOffset(ZoneOffset.UTC),
-                ).set(LINKS.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC)).execute()
+            insertLink(link, id, now).execute()
             insertLinkTags(id, link.tags.map { requireNotNull(it.id) })
         }
         link.updatedAt = now
@@ -94,6 +86,55 @@ class LinkJooqRepository(
 
     override fun saveAndFlush(link: Link): Link = save(link)
 
+    override fun insertIfAbsent(link: Link): Boolean {
+        val id = link.id ?: UuidCreator.getTimeOrderedEpoch()
+        val now = Instant.now()
+        val insertedCount = insertLink(link, id, now).onConflictDoNothing().execute()
+        if (insertedCount == 0) {
+            return false
+        }
+
+        link.id = id
+        link.updatedAt = now
+        insertLinkTags(id, link.tags.map { requireNotNull(it.id) })
+        return true
+    }
+
+    private fun insertLink(
+        link: Link,
+        id: UUID,
+        now: Instant,
+    ): InsertSetMoreStep<LinksRecord> =
+        dsl.insertInto(LINKS)
+            .set(LINKS.ID, id)
+            .set(LINKS.TITLE, link.title)
+            .set(LINKS.URL, link.url)
+            .set(LINKS.CANONICAL_URL, link.canonicalUrl)
+            .set(LINKS.SUMMARY, link.summary)
+            .set(LINKS.VIEW_COUNT, link.viewCount)
+            .set(LINKS.LIKE_COUNT, link.likeCount)
+            .set(LINKS.CREATED_AT_UTC, link.createdAt.atOffset(ZoneOffset.UTC))
+            .set(LINKS.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC))
+
+    override fun fillCanonicalUrlIfAbsent(
+        linkId: UUID,
+        canonicalUrl: String,
+    ): Boolean =
+        try {
+            // PostgreSQL은 오류가 난 트랜잭션의 다음 문장을 모두 거절하므로 이 문장만 savepoint로 되돌린다.
+            val filledCount =
+                dsl.transactionResult { configuration ->
+                    configuration.dsl()
+                        .update(LINKS)
+                        .set(LINKS.CANONICAL_URL, canonicalUrl)
+                        .where(LINKS.ID.eq(linkId).and(LINKS.CANONICAL_URL.isNull))
+                        .execute()
+                }
+            filledCount > 0
+        } catch (exception: DuplicateKeyException) {
+            false
+        }
+
     override fun delete(link: Link) {
         link.id?.let { id ->
             dsl.deleteFrom(LINK_TAGS).where(LINK_TAGS.LINK_ID.eq(id)).execute()
@@ -128,6 +169,8 @@ class LinkJooqRepository(
     override fun existsById(id: UUID): Boolean = dsl.fetchExists(LINKS, LINKS.ID.eq(id))
 
     override fun findByUrl(url: String): Link? = fetchLinks(LINKS.URL.eq(url)).firstOrNull()
+
+    override fun findByCanonicalUrl(canonicalUrl: String): Link? = fetchLinks(LINKS.CANONICAL_URL.eq(canonicalUrl)).firstOrNull()
 
     override fun findByIdWithTags(linkId: UUID): Link? = fetchLinks(LINKS.ID.eq(linkId)).firstOrNull()
 
@@ -294,6 +337,7 @@ class LinkJooqRepository(
             viewCount = requireNotNull(viewCount),
             likeCount = requireNotNull(likeCount),
             createdAt = requireNotNull(createdAtUtc).toInstant(),
+            canonicalUrl = canonicalUrl,
         ).apply {
             id = requireNotNull(this@toLink.id)
             updatedAt = requireNotNull(updatedAtUtc).toInstant()

@@ -30,6 +30,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
+import org.springframework.jdbc.core.JdbcTemplate
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
 import java.time.Instant
@@ -66,6 +67,9 @@ class AdminLinkCrawlBatchControllerIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var jwtTokenProvider: JwtTokenProvider
+
+    @Autowired
+    private lateinit var jdbcTemplate: JdbcTemplate
 
     private lateinit var adminUser: User
     private lateinit var companyUser: User
@@ -752,6 +756,94 @@ class AdminLinkCrawlBatchControllerIntegrationTest : IntegrationTest() {
             .statusCode(HttpStatus.BAD_REQUEST.value())
 
         assertNull(linkCrawlFailedJobRepository.findById(failedJobId).get().resolvedAt)
+    }
+
+    @Test
+    @DisplayName("www., 끝 /, 추적 파라미터만 다른 주소를 다시 수집하면 링크와 회사 연결이 하나로 유지된다")
+    fun runBatch_sameArticleWithDifferentUrl_keepsSingleLink() {
+        // Given
+        collectArticle("https://www.example.com/a/").body("data.newLinkCount", equalTo(1))
+
+        // When
+        val response = collectArticle("https://example.com/a?utm_source=x")
+
+        // Then
+        val linkIds = linkRepository.findAll().map { it.id!! }
+        assertEquals(1, linkIds.size)
+        assertEquals(1, userLinkRepository.findByUserIdAndLinkIdIn(companyUser.id!!, linkIds).size)
+        response.body("data.existingLinkCount", equalTo(1)).body("data.failedJobCount", equalTo(0))
+    }
+
+    @Test
+    @DisplayName("정규 주소가 비어 있는 옛 링크를 다시 수집하면 그 링크를 그대로 쓰고 정규 주소를 채운다")
+    fun runBatch_existingLinkWithoutCanonicalUrl_fillsCanonicalUrl() {
+        // Given
+        val url = "https://www.example.com/a/"
+        val existingLink = linkRepository.save(Link(title = "옛 제목", url = url, summary = "옛 요약", viewCount = 3, likeCount = 2))
+
+        // When
+        val response = collectArticle(url)
+
+        // Then
+        response.body("data.existingLinkCount", equalTo(1)).body("data.failedJobCount", equalTo(0))
+        assertEquals(
+            mapOf("id" to existingLink.id, "view_count" to 3L, "like_count" to 2L, "canonical_url" to "https://example.com/a"),
+            jdbcTemplate.queryForMap("SELECT id, view_count, like_count, canonical_url FROM links"),
+        )
+    }
+
+    @Test
+    @DisplayName("정규화할 수 없는 주소도 저장하고 스킴만 https로 바꿔 정규 주소로 쓴다")
+    fun runBatch_unreadableUrl_savesLinkWithHttpsCanonicalUrl() {
+        // Given
+        val url = "http://localhost:${httpServer.address.port}/a"
+
+        // When
+        val response = collectArticle(url)
+
+        // Then
+        response.body("data.newLinkCount", equalTo(1)).body("data.failedJobCount", equalTo(0))
+        assertEquals(
+            mapOf("url" to url, "canonical_url" to "https://localhost:${httpServer.address.port}/a"),
+            jdbcTemplate.queryForMap("SELECT url, canonical_url FROM links"),
+        )
+    }
+
+    private fun collectArticle(articleUrl: String): ValidatableResponse {
+        val listPath = "/articles/${UUID.randomUUID()}"
+        val html =
+            """
+            <div class="article-card">
+              <a class="article-link" href="$articleUrl"><div class="title">글</div></a>
+              <div class="published-date">2026-04-20</div>
+            </div>
+            """.trimIndent()
+        httpServer.createContext(listPath) { exchange ->
+            val bytes = html.toByteArray(StandardCharsets.UTF_8)
+            exchange.responseHeaders.add("Content-Type", "text/html; charset=utf-8")
+            exchange.sendResponseHeaders(HttpStatus.OK.value(), bytes.size.toLong())
+            exchange.responseBody.use { body -> body.write(bytes) }
+        }
+        val batch =
+            linkCrawlBatchRepository.save(
+                LinkCrawlBatch(
+                    companyUser = companyUser,
+                    name = "주소 정규화 배치",
+                    baseUrl = crawlerBaseUrl,
+                    pageUriTemplate = "$listPath?page={page}",
+                    itemSelector = ".article-card",
+                    articleLinkSelector = "a.article-link",
+                    titleSelector = ".title",
+                    createdAtSelectors = ".published-date",
+                    cronExpression = "0 0 * * * *",
+                ),
+            )
+        return given()
+            .cookie(JwtConstants.ACCESS_TOKEN_COOKIE, adminAccessToken)
+            .`when`()
+            .post("/admin/link-crawl-batches/${batch.id}/runs")
+            .then()
+            .statusCode(HttpStatus.OK.value())
     }
 
     private fun runBatchExpectingFailedJobs(
