@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.message.dto
 
+import com.techtaurant.mainserver.common.enums.LikeStatus
 import com.techtaurant.mainserver.message.enums.MessageKind
 import com.techtaurant.mainserver.user.dto.UserSummaryResponse
 import io.swagger.v3.oas.annotations.media.Schema
@@ -25,6 +26,12 @@ data class MessageResponse(
     val continuedContents: List<String>,
     @field:Schema(description = "추천 수", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
     val likeCount: Long,
+    @field:Schema(
+        description = "보는 사람이 누른 추천 상태. 누르지 않았거나 로그인하지 않았으면 NONE입니다",
+        example = "NONE",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val likeStatus: LikeStatus = LikeStatus.NONE,
     @field:Schema(description = "답글 수", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
     val replyCount: Long,
     @field:Schema(description = "리포스트 수", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
