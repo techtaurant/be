@@ -11,6 +11,7 @@ class PostLineExtractor {
         val countByHash = mutableMapOf<String, Int>()
         var openFence: CodeFence? = null
         var listContentIndent = 0
+        var listQuoteDepth = 0
         var isAfterBlankLine = false
 
         for ((index, line) in content.lines().withIndex()) {
@@ -20,9 +21,21 @@ class PostLineExtractor {
             val hasId =
                 when {
                     code == null -> {
-                        if (isAfterBlankLine && isUnindentedText(line, container)) listContentIndent = 0
-                        if (hasListMarker(container)) listContentIndent = CodeFence.countIndent(container)
-                        openFence = CodeFence.findOpenedBy(line, listContentIndent)
+                        val indent = CodeFence.countIndent(container)
+                        val quoteDepth = container.count { it == QUOTE_MARK }
+                        if (hasListMarker(container)) {
+                            listContentIndent = indent
+                            listQuoteDepth = quoteDepth
+                        } else if (isAfterBlankLine && container.length < line.length) {
+                            val textIndent =
+                                when {
+                                    quoteDepth == listQuoteDepth -> indent
+                                    line.first().isWhitespace() -> listContentIndent
+                                    else -> 0
+                                }
+                            listContentIndent = if (textIndent < MIN_LIST_CONTENT_INDENT) 0 else minOf(listContentIndent, textIndent)
+                        }
+                        openFence = CodeFence.findOpenedBy(line, if (quoteDepth == listQuoteDepth) listContentIndent else 0)
                         openFence == null && isCommentableText(line)
                     }
                     fence.isClosedBy(line, code) -> {
@@ -42,11 +55,6 @@ class PostLineExtractor {
 
         return postLines
     }
-
-    private fun isUnindentedText(
-        line: String,
-        container: String,
-    ): Boolean = container.length < line.length && !line.first().isWhitespace() && CodeFence.countIndent(container) == 0
 
     private fun isCommentableText(line: String): Boolean {
         val text = line.trimStart { it == QUOTE_MARK || it.isWhitespace() }
@@ -100,7 +108,7 @@ class PostLineExtractor {
                 val language = line.substring(opening.range.last + 1).trim()
                 val indent = countIndent(container)
                 if (marker.startsWith('`') && '`' in language) return null
-                if (indent > MAX_FENCE_INDENT && listContentIndent == 0) return null
+                if (indent - listContentIndent > MAX_FENCE_INDENT) return null
 
                 return CodeFence(
                     marker = marker,
@@ -130,6 +138,7 @@ class PostLineExtractor {
         private const val QUOTE_MARK = '>'
         private const val HASH_BYTE_COUNT = 4
         private const val MAX_FENCE_INDENT = 3
+        private const val MIN_LIST_CONTENT_INDENT = 2
         private const val TAB_WIDTH = 4
         private const val CONTAINER = "(?:\\s*+(?:>|[-+*]\\s|\\d{1,9}[.)]\\s))*+\\s*+"
 
