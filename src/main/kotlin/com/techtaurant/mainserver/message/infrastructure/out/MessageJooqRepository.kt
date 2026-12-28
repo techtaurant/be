@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.jooq.tables.MessageRooms.Companion.MESSAGE_ROO
 import com.techtaurant.mainserver.jooq.tables.Messages.Companion.MESSAGES
 import com.techtaurant.mainserver.jooq.tables.Tags.Companion.TAGS
 import com.techtaurant.mainserver.jooq.tables.records.MessagesRecord
+import com.techtaurant.mainserver.message.application.MessageReplyNode
 import com.techtaurant.mainserver.message.dto.MessageRoomResponse
 import com.techtaurant.mainserver.message.entity.Message
 import org.jooq.DSLContext
@@ -102,6 +103,13 @@ class MessageJooqRepository(
             .fetch()
             .map { it.toMessage() }
     }
+
+    override fun findReplyNodes(rootMessageId: UUID): List<MessageReplyNode> =
+        dsl.select(MESSAGES.ID, MESSAGES.PARENT_MESSAGE_ID, MESSAGES.CREATED_AT_UTC, MESSAGES.DELETED_AT_UTC)
+            .from(MESSAGES)
+            .where(MESSAGES.ROOT_MESSAGE_ID.eq(rootMessageId))
+            .fetch()
+            .map { MessageReplyNode(it.value1()!!, it.value2()!!, it.value3()!!.toInstant(), it.value4()?.toInstant()) }
 
     override fun findRoomsByMessageIds(messageIds: Collection<UUID>): Map<UUID, List<MessageRoomResponse>> {
         if (messageIds.isEmpty()) {
