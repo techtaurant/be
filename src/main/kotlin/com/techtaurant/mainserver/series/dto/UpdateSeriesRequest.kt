@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.series.dto
 
+import com.techtaurant.mainserver.series.entity.Series
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
@@ -7,7 +8,7 @@ import jakarta.validation.constraints.Size
 @Schema(description = "시리즈 수정 요청")
 data class UpdateSeriesRequest(
     @field:Pattern(regexp = ".*\\S.*", flags = [Pattern.Flag.DOTALL], message = "시리즈 이름은 비어 있을 수 없습니다")
-    @field:Size(max = 40, message = "시리즈 이름은 최대 40자까지 가능합니다")
+    @field:Size(max = Series.MAX_TITLE_LENGTH, message = "시리즈 이름은 최대 40자까지 가능합니다")
     @field:Schema(
         description = "수정할 시리즈 이름. 최대 40자이며 앞뒤 공백은 제거합니다. 생략하면 변경하지 않습니다",
         example = "코틀린 입문",

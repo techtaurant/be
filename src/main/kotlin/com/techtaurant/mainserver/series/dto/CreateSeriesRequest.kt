@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.series.dto
 
+import com.techtaurant.mainserver.series.entity.Series
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
@@ -15,7 +16,7 @@ data class CreateSeriesRequest(
     )
     val organizationId: UUID? = null,
     @field:NotBlank(message = "시리즈 이름은 비어 있을 수 없습니다")
-    @field:Size(max = 40, message = "시리즈 이름은 최대 40자까지 가능합니다")
+    @field:Size(max = Series.MAX_TITLE_LENGTH, message = "시리즈 이름은 최대 40자까지 가능합니다")
     @field:Schema(
         description = "시리즈 이름. 최대 40자이며 앞뒤 공백은 제거합니다",
         example = "코틀린 입문",

@@ -1,7 +1,9 @@
 package com.techtaurant.mainserver.post.infrastructure.`in`
 
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
+import com.techtaurant.mainserver.jooq.tables.Series.Companion.SERIES
 import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
@@ -26,9 +28,12 @@ import io.restassured.http.ContentType
 import io.restassured.response.ValidatableResponse
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.nullValue
 import org.jooq.DSLContext
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import java.util.UUID
@@ -160,6 +165,132 @@ class PostSeriesIntegrationTest : IntegrationTest() {
         assertThat(seriesPostRepository.findSeriesIdsByPostId(postId)).containsExactly(coauthorSeriesId)
     }
 
+    @Test
+    @DisplayName("새 시리즈 이름을 넣어 발행하면 앞뒤 공백을 뺀 이름의 개인 시리즈가 생기고 글이 첫 회차로 담긴다")
+    fun createPost_newSeriesTitle_createsSeriesWithPostAsFirst() {
+        // Given
+        val author = userRepository.saveTestUser()
+        val longestSeriesTitle = "가".repeat(40)
+
+        // When
+        val postId = createPost(author, mapOf("newSeriesTitle" to " $longestSeriesTitle "))
+
+        // Then
+        jwtTokenProvider.requestAs(author)
+            .`when`()
+            .get("/open-api/posts/{postId}/series-navigation", postId)
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .body("data.size()", equalTo(1))
+            .body("data[0].title", equalTo(longestSeriesTitle))
+            .body("data[0].organization", nullValue())
+            .body("data[0].creatorId", equalTo(author.id.toString()))
+            .body("data[0].position", equalTo(1))
+            .body("data[0].total", equalTo(1))
+        assertThat(dsl.fetchCount(SERIES)).isEqualTo(1)
+    }
+
+    @Test
+    @DisplayName("조직 글을 새 시리즈 이름과 함께 발행하면 그 조직의 시리즈가 생기고 글이 담긴다")
+    fun createPost_organizationPostWithNewSeriesTitle_createsOrganizationSeries() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val author = userRepository.saveTestUser()
+        organizationMemberRepository.saveTestMember(organization, author, OrganizationRole.MEMBER)
+
+        // When
+        val postId = createPost(author, mapOf("organizationId" to organization.id, "newSeriesTitle" to "새 시리즈"))
+
+        // Then
+        val organizationSeries = seriesRepository.findAllByOrganizationId(organization.id!!)
+        assertThat(organizationSeries.map { it.title }).containsExactly("새 시리즈")
+        assertThat(seriesPostRepository.findPostIdsBySeriesId(organizationSeries.single().id!!)).containsExactly(postId)
+        assertThat(seriesRepository.findPersonalByCreatorId(author.id!!)).isEmpty()
+    }
+
+    @Test
+    @DisplayName("공동 저자가 개인 글을 고치면서 새 시리즈를 만들면 공동 저자의 시리즈가 생기고, 작성자가 담아 둔 시리즈는 그대로다")
+    fun updatePost_newSeriesTitleByCoauthor_createsCoauthorSeriesAndKeepsAuthorSeries() {
+        // Given
+        val author = userRepository.saveTestUser()
+        val coauthor = saveMutualFollower(author)
+        val authorSeriesId = savePersonalSeries(author)
+        val postId = createPost(author, mapOf("coauthorIds" to listOf(coauthor.id), "seriesIds" to listOf(authorSeriesId)))
+
+        // When
+        updatePost(coauthor, postId, mapOf("newSeriesTitle" to "새 시리즈")).statusCode(HttpStatus.OK.value())
+
+        // Then
+        val coauthorSeries = seriesRepository.findPersonalByCreatorId(coauthor.id!!)
+        assertThat(coauthorSeries.map { it.title }).containsExactly("새 시리즈")
+        assertThat(seriesPostRepository.findSeriesIdsByPostId(postId))
+            .containsExactlyInAnyOrder(authorSeriesId, coauthorSeries.single().id)
+        assertThat(seriesRepository.findPersonalByCreatorId(author.id!!).map { it.id }).containsExactly(authorSeriesId)
+    }
+
+    @Test
+    @DisplayName("글을 고치면서 시리즈 목록과 새 시리즈 이름을 함께 보내면 목록에 맞춰 담고 뺀 뒤 새 시리즈에도 담는다")
+    fun updatePost_seriesIdsWithNewSeriesTitle_replacesSeriesAndAddsNewSeries() {
+        // Given
+        val author = userRepository.saveTestUser()
+        val (keptSeriesId, removedSeriesId) = List(2) { savePersonalSeries(author) }
+        val postId = createPost(author, mapOf("seriesIds" to listOf(keptSeriesId, removedSeriesId)))
+
+        // When
+        updatePost(author, postId, mapOf("seriesIds" to listOf(keptSeriesId), "newSeriesTitle" to "새 시리즈"))
+            .statusCode(HttpStatus.OK.value())
+
+        // Then
+        val newSeries = seriesRepository.findPersonalByCreatorId(author.id!!).filter { it.title == "새 시리즈" }
+        assertThat(newSeries).hasSize(1)
+        assertThat(seriesPostRepository.findSeriesIdsByPostId(postId)).containsExactlyInAnyOrder(keptSeriesId, newSeries.single().id)
+    }
+
+    @Test
+    @DisplayName("새 시리즈 이름을 넣어 비공개로 발행하면 거절하고 글도 시리즈도 만들지 않는다")
+    fun createPost_privateWithNewSeriesTitle_rejectsWithoutCreatingPostAndSeries() {
+        // Given
+        val author = userRepository.saveTestUser()
+
+        // When & Then
+        requestCreatePost(author, mapOf("status" to PostStatusEnum.PRIVATE, "newSeriesTitle" to "새 시리즈"))
+            .statusCode(HttpStatus.FORBIDDEN.value())
+            .body("status", equalTo(SeriesStatus.SERIES_POST_NOT_ALLOWED.getCustomStatusCode()))
+        assertThat(dsl.fetchCount(POSTS)).isZero()
+        assertThat(dsl.fetchCount(SERIES)).isZero()
+    }
+
+    @ParameterizedTest(name = "[{0}]")
+    @ValueSource(strings = [BLANK_SERIES_TITLE, TOO_LONG_SERIES_TITLE])
+    @DisplayName("새 시리즈 이름이 공백뿐이거나 41자면 발행을 거절하고 글도 시리즈도 만들지 않는다")
+    fun createPost_invalidNewSeriesTitle_returnsBadRequest(newSeriesTitle: String) {
+        // Given
+        val author = userRepository.saveTestUser()
+
+        // When & Then
+        requestCreatePost(author, mapOf("newSeriesTitle" to newSeriesTitle))
+            .statusCode(HttpStatus.BAD_REQUEST.value())
+            .body("status", equalTo(DefaultStatus.BAD_REQUEST.getCustomStatusCode()))
+        assertThat(dsl.fetchCount(POSTS)).isZero()
+        assertThat(dsl.fetchCount(SERIES)).isZero()
+    }
+
+    @ParameterizedTest(name = "[{0}]")
+    @ValueSource(strings = [BLANK_SERIES_TITLE, TOO_LONG_SERIES_TITLE])
+    @DisplayName("새 시리즈 이름이 공백뿐이거나 41자면 수정을 거절하고 글을 고치지도 시리즈를 만들지도 않는다")
+    fun updatePost_invalidNewSeriesTitle_returnsBadRequest(newSeriesTitle: String) {
+        // Given
+        val author = userRepository.saveTestUser()
+        val postId = createPost(author, emptyMap())
+
+        // When & Then
+        updatePost(author, postId, mapOf("title" to "고친 제목", "newSeriesTitle" to newSeriesTitle))
+            .statusCode(HttpStatus.BAD_REQUEST.value())
+            .body("status", equalTo(DefaultStatus.BAD_REQUEST.getCustomStatusCode()))
+        assertThat(dsl.fetchCount(POSTS, POSTS.TITLE.eq("고친 제목"))).isZero()
+        assertThat(dsl.fetchCount(SERIES)).isZero()
+    }
+
     private fun saveMutualFollower(user: User): User {
         val follower = userRepository.saveTestUser()
         userFollowRepository.save(UserFollow(user, follower))
@@ -212,4 +343,9 @@ class PostSeriesIntegrationTest : IntegrationTest() {
             .`when`()
             .patch("/api/posts/{postId}", postId)
             .then()
+
+    companion object {
+        private const val BLANK_SERIES_TITLE = "   "
+        private const val TOO_LONG_SERIES_TITLE = "12345678901234567890123456789012345678901"
+    }
 }

@@ -3,6 +3,7 @@ package com.techtaurant.mainserver.post.dto
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.TaggedContent
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.series.dto.SeriesTitleLength
 import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Size
@@ -23,6 +24,7 @@ import java.util.UUID
  * @property status 게시물 상태 (선택, DRAFT/PUBLISHED/PRIVATE)
  * @property coauthorIds 공동 저자 사용자 ID 목록 (선택, 생략 시 유지, 보내면 이 목록으로 교체하고 빈 목록이면 모두 해제, 작성자만 바꿀 수 있음)
  * @property seriesIds 글을 담을 시리즈 ID 목록 (선택, 생략 시 유지, 보내면 새 시리즈 맨 뒤에 담고 빠진 시리즈에서 뺌, 요청한 사람이 다룰 수 없는 시리즈는 유지)
+ * @property newSeriesTitle 새로 만들어 글을 담을 시리즈 이름 (선택, 앞뒤 공백을 뺀 1~40자, 발행한 글만 담을 수 있음)
  */
 @Schema(description = "게시물 수정 요청")
 data class UpdatePostRequest(
@@ -76,4 +78,14 @@ data class UpdatePostRequest(
             ),
     )
     val seriesIds: List<UUID>? = null,
+    @field:SeriesTitleLength
+    @field:Schema(
+        description =
+            "새로 만들어 글을 첫 회차로 담을 시리즈 이름 (앞뒤 공백을 뺀 1~40자. 조직 글이면 그 조직의 시리즈, 개인 글이면 요청한 사람의 시리즈가 됨. " +
+                "seriesIds를 생략하면 담긴 시리즈는 그대로 두고, 함께 보내면 그 목록에 맞춘 뒤 새 시리즈에도 담음. 발행(PUBLISHED)하지 않은 글에 보내면 거절함)",
+        example = "인덱스 깊이 읽기",
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+        nullable = true,
+    )
+    val newSeriesTitle: String? = null,
 )
