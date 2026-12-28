@@ -200,6 +200,7 @@ class NotificationCreatorTest {
             notificationRepository = notificationRepository,
             notificationCreateStrategies = createStrategies,
             notificationTargetLoadStrategies = loadStrategies,
+            eventPublisher = mockk(relaxed = true),
         )
 
     private fun createStrategies(): List<NotificationCreateStrategy> =

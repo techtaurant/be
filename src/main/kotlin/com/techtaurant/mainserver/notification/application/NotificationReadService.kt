@@ -8,6 +8,7 @@ import com.techtaurant.mainserver.notification.dto.NotificationUnreadCountRespon
 import com.techtaurant.mainserver.notification.enums.NotificationCategory
 import com.techtaurant.mainserver.notification.enums.NotificationType
 import com.techtaurant.mainserver.notification.infrastructure.out.NotificationRecipientRepository
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -19,6 +20,7 @@ import java.util.UUID
 class NotificationReadService(
     private val notificationRecipientRepository: NotificationRecipientRepository,
     private val notificationListItemRenderer: NotificationListItemRenderer,
+    private val eventPublisher: ApplicationEventPublisher,
 ) {
     @Transactional(readOnly = true)
     fun getMyNotifications(
@@ -99,6 +101,7 @@ class NotificationReadService(
             recipient.markAsRead(readAt)
         }
         notificationRecipientRepository.saveAll(updatedRecipients)
+        eventPublisher.publishEvent(NotificationUnreadCountChangedEvent(setOf(userId)))
 
         return notificationListItemRenderer.render(updatedRecipients)
     }
@@ -107,7 +110,10 @@ class NotificationReadService(
     fun markAllNotificationsRead(userId: UUID): MarkAllNotificationsReadResponse {
         // PostgreSQL은 마이크로초까지만 저장하므로, 응답의 시각이 저장한 값과 같도록 미리 자른다.
         val readAt = Instant.now().truncatedTo(ChronoUnit.MICROS)
-        notificationRecipientRepository.markAllAsReadByUserId(userId, readAt)
+        val updatedCount = notificationRecipientRepository.markAllAsReadByUserId(userId, readAt)
+        if (updatedCount > 0) {
+            eventPublisher.publishEvent(NotificationUnreadCountChangedEvent(setOf(userId)))
+        }
 
         return MarkAllNotificationsReadResponse(readAt = readAt)
     }

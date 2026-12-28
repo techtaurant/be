@@ -46,6 +46,15 @@ class RealtimeConnectionRegistry(
 
     fun countOpenConnections(): Int = connections.size
 
+    fun findConnectedUserIds(userIds: Set<UUID>): Set<UUID> = connections.keys.map { it.userId }.filter { it in userIds }.toSet()
+
+    fun sendToUsers(
+        userIds: Set<UUID>,
+        event: RealtimeEvent,
+    ) = connections.values.filter { it.key.userId in userIds }.forEach { connection ->
+        send(connection, SseEmitter.event().name(event.name).data(event.data, MediaType.APPLICATION_JSON))
+    }
+
     fun sendHeartbeats() =
         connections.values.forEach { connection ->
             send(connection, SseEmitter.event().name("heartbeat").data(EmptyEventResponse(), MediaType.APPLICATION_JSON))

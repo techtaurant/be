@@ -10,6 +10,7 @@ import com.techtaurant.mainserver.notification.enums.NotificationType
 import com.techtaurant.mainserver.notification.infrastructure.out.NotificationRepository
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserStatus
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -20,6 +21,7 @@ class NotificationCreator(
     private val notificationRepository: NotificationRepository,
     notificationCreateStrategies: List<NotificationCreateStrategy>,
     notificationTargetLoadStrategies: List<NotificationTargetLoadStrategy<*>>,
+    private val eventPublisher: ApplicationEventPublisher,
 ) {
     private val notificationCreateStrategyByType =
         createStrategyByNotificationType(notificationCreateStrategies, "알림 생성 전략이") { it.type }
@@ -102,7 +104,9 @@ class NotificationCreator(
             )
         }
 
-        return notificationRepository.save(notification).id!!
+        val notificationId = notificationRepository.save(notification).id!!
+        eventPublisher.publishEvent(NotificationUnreadCountChangedEvent(recipients.map { it.id!! }.toSet()))
+        return notificationId
     }
 
     private fun selectNotificationCreateStrategy(type: NotificationType): NotificationCreateStrategy =
