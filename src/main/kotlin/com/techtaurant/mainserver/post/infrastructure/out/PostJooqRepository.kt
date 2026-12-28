@@ -53,6 +53,7 @@ class PostJooqRepository(
             // 조회 시점 값을 그대로 덮어써 동시 증감을 유실시키지 않도록 UPDATE 대상에서 제외한다.
             dsl.update(POSTS)
                 .set(POSTS.TITLE, post.title)
+                .set(POSTS.SUBTITLE, post.subtitle)
                 .set(POSTS.CONTENT, post.content)
                 .set(POSTS.AUTHOR_ID, requireNotNull(post.author.id))
                 .set(POSTS.CATEGORY_ID, post.category?.id)
@@ -67,6 +68,7 @@ class PostJooqRepository(
             dsl.insertInto(POSTS)
                 .set(POSTS.ID, postId)
                 .set(POSTS.TITLE, post.title)
+                .set(POSTS.SUBTITLE, post.subtitle)
                 .set(POSTS.CONTENT, post.content)
                 .set(POSTS.AUTHOR_ID, requireNotNull(post.author.id))
                 .set(POSTS.CATEGORY_ID, post.category?.id)
@@ -610,6 +612,7 @@ class PostJooqRepository(
             thumbnailImage = postRecord.thumbnailImage,
             status = requireNotNull(postRecord.status),
             organizationId = postRecord.organizationId,
+            subtitle = postRecord.subtitle,
         ).apply {
             id = requireNotNull(postRecord.id)
             createdAt = requireNotNull(postRecord.createdAtUtc).toInstant()

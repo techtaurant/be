@@ -14,6 +14,8 @@ data class PostListItemResponse(
     val id: UUID,
     @field:Schema(description = "게시물 제목")
     val title: String,
+    @field:Schema(description = "게시물 부제 (없으면 null)", nullable = true)
+    val subtitle: String?,
     @field:Schema(description = "게시물 내용 일부 (최대 2000자)")
     val content: String,
     @field:Schema(description = "읽는 데 걸리는 시간(분). 전체 본문 500자마다 1분으로 올림하며 빈 본문은 0", example = "7")
@@ -88,6 +90,7 @@ data class PostListItemResponse(
             return PostListItemResponse(
                 id = postId,
                 title = post.title,
+                subtitle = post.subtitle,
                 content = post.content.take(POST_LIST_CONTENT_MAX_LENGTH),
                 readingMinutes = post.readingMinutes,
                 authorId = authorId,

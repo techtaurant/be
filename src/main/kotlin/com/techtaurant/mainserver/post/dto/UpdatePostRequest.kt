@@ -16,6 +16,7 @@ import java.util.UUID
  * 상태 전환 시 DRAFT를 제외한 상태는 제목과 본문이 필수입니다.
  *
  * @property title 게시물 제목 (선택, 최대 200자)
+ * @property subtitle 게시물 부제 (선택, 최대 200자, 생략 시 유지, 빈 문자열이나 공백뿐이면 지움)
  * @property content 게시물 본문 (선택, 변경 시 본문에서 참조가 사라진 기존 첨부 제거)
  * @property categoryPath 카테고리 경로 (선택)
  * @property tags 태그 목록 (선택)
@@ -31,6 +32,15 @@ data class UpdatePostRequest(
     @field:Size(max = 200, message = "제목은 최대 200자까지 가능합니다")
     @field:Schema(description = "게시물 제목", example = "Spring Boot 시작하기", maxLength = 200)
     val title: String? = null,
+    @field:Size(max = 200, message = "부제는 최대 200자까지 가능합니다")
+    @field:Schema(
+        description = "게시물 부제 (생략 시 유지, 앞뒤 공백을 빼고 저장하며, 빈 문자열이나 공백뿐이면 지움)",
+        example = "io_method 하나 바꿨을 뿐인데 읽기가 빨라졌다",
+        maxLength = 200,
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+        nullable = true,
+    )
+    val subtitle: String? = null,
     @field:Schema(description = "게시물 본문 (변경 시 본문에서 참조가 사라진 기존 첨부 제거)", example = "Spring Boot를 사용하면...")
     val content: String? = null,
     @field:Schema(description = "카테고리 경로 (슬래시로 구분, 최대 5단계)", example = "java/spring/deepdive")
