@@ -7,6 +7,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.test.util.ReflectionTestUtils
 
 @DisplayName("스프링이 만드는 외부 페이지 요청기 통합 테스트")
 class PublicWebPageFetcherIntegrationTest : IntegrationTest() {
@@ -25,5 +26,15 @@ class PublicWebPageFetcherIntegrationTest : IntegrationTest() {
 
         // Then
         assertThat(result).isInstanceOf(PermanentFailure::class.java)
+    }
+
+    @Test
+    @DisplayName("스프링이 만드는 요청기는 공인 주소만 허용하는 규칙을 바꾸지 않고 쓴다")
+    fun publicWebPageFetcher_always_usesPublicAddressPolicy() {
+        // When
+        val addressPolicy = ReflectionTestUtils.getField(publicWebPageFetcher.getObject(), "addressPolicy")
+
+        // Then
+        assertThat(addressPolicy).isExactlyInstanceOf(PublicAddressPolicy::class.java)
     }
 }

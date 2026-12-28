@@ -63,6 +63,13 @@ class PublicAddressPolicyTest {
     }
 
     @Test
+    @DisplayName("공인 IPv4를 감싼 주소는 감싼 IPv4로 판단해 허용한다")
+    fun isAllowedAddress_withEmbeddedPublicIpv4_returnsTrue() {
+        // When & Then
+        assertThat(isAllowed("64:ff9b::808:808")).isTrue()
+    }
+
+    @Test
     @DisplayName("포트는 80과 443만 허용한다")
     fun isAllowedPort_withVariousPorts_allowsOnlyWebPorts() {
         // Given
