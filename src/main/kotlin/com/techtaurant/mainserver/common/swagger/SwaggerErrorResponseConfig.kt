@@ -98,6 +98,7 @@ class SwaggerErrorResponseConfig {
         statuses += apiErrorResponses.organizations
         statuses += apiErrorResponses.posts
         statuses += apiErrorResponses.realtimes
+        statuses += apiErrorResponses.rooms
         statuses += apiErrorResponses.series
         statuses += apiErrorResponses.tags
         statuses += apiErrorResponses.users

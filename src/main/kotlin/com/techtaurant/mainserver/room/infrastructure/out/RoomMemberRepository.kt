@@ -7,4 +7,6 @@ interface RoomMemberRepository {
     fun insertIfAbsent(roomMembers: List<RoomMember>)
 
     fun findTagIdsWithMembers(tagIds: Collection<UUID>): Set<UUID>
+
+    fun countMembersByRoomIds(roomIds: Collection<UUID>): Map<UUID, Long>
 }

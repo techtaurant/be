@@ -1,0 +1,32 @@
+package com.techtaurant.mainserver.room
+
+import com.techtaurant.mainserver.post.entity.Tag
+import com.techtaurant.mainserver.post.infrastructure.out.TagRepository
+import com.techtaurant.mainserver.room.entity.RoomMember
+import com.techtaurant.mainserver.room.infrastructure.out.RoomMemberRepository
+import com.techtaurant.mainserver.user.entity.User
+import java.time.Instant
+import java.util.UUID
+
+// 방 테스트마다 같은 방과 참여 저장 코드를 복사하지 않으려고 한 곳에 둔다.
+fun TagRepository.saveTestRoom(
+    name: String = "Kotlin",
+    roomId: UUID? = null,
+): Tag = save(Tag(name).apply { id = roomId })
+
+fun RoomMemberRepository.saveTestRoomMember(
+    room: Tag,
+    user: User,
+) = insertIfAbsent(listOf(testRoomMember(room, user, joinedAt = Instant.now())))
+
+fun RoomMemberRepository.saveTestLeftRoomMember(
+    room: Tag,
+    user: User,
+) = insertIfAbsent(listOf(testRoomMember(room, user, joinedAt = null)))
+
+private fun testRoomMember(
+    room: Tag,
+    user: User,
+    joinedAt: Instant?,
+): RoomMember =
+    RoomMember(tagId = requireNotNull(room.id), userId = requireNotNull(user.id), joinedAt = joinedAt, lastReadAt = Instant.now())

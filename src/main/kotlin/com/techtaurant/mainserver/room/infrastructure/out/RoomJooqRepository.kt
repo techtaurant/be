@@ -1,0 +1,63 @@
+package com.techtaurant.mainserver.room.infrastructure.out
+
+import com.techtaurant.mainserver.common.jooq.containsIgnoreCase
+import com.techtaurant.mainserver.jooq.tables.RoomMembers.Companion.ROOM_MEMBERS
+import com.techtaurant.mainserver.jooq.tables.Tags.Companion.TAGS
+import com.techtaurant.mainserver.room.dto.RoomCursor
+import com.techtaurant.mainserver.room.entity.Room
+import org.jooq.Condition
+import org.jooq.DSLContext
+import org.jooq.Field
+import org.jooq.Record
+import org.jooq.impl.DSL
+import org.springframework.stereotype.Repository
+import java.util.UUID
+
+@Repository
+class RoomJooqRepository(
+    private val dsl: DSLContext,
+) : RoomRepository {
+    override fun findById(roomId: UUID): Room? =
+        dsl.select(TAGS.ID, TAGS.NAME, TAGS.DESCRIPTION)
+            .from(TAGS)
+            .where(TAGS.ID.eq(roomId))
+            .fetchOne { it.toRoom() }
+
+    override fun findVisibleRoomsWithMemberCount(
+        keyword: String?,
+        cursor: RoomCursor?,
+        limit: Int,
+    ): List<RoomWithMemberCount> {
+        val countedMembers = DSL.count().cast(Long::class.java).`as`("member_count")
+        val memberCounts =
+            DSL.select(ROOM_MEMBERS.TAG_ID, countedMembers)
+                .from(ROOM_MEMBERS)
+                .where(ROOM_MEMBERS.JOINED_AT_UTC.isNotNull)
+                .groupBy(ROOM_MEMBERS.TAG_ID)
+                .asTable("room_member_counts")
+        val memberCount = DSL.coalesce(memberCounts.field(countedMembers), 0L)
+
+        return dsl.select(TAGS.ID, TAGS.NAME, TAGS.DESCRIPTION, memberCount)
+            .from(TAGS)
+            .leftJoin(memberCounts)
+            .on(memberCounts.field(ROOM_MEMBERS.TAG_ID)!!.eq(TAGS.ID))
+            .where(RoomConditions.visibleRoom())
+            .and(keyword?.let { containsIgnoreCase(TAGS.NAME, it) } ?: DSL.noCondition())
+            .and(cursor?.let { afterCursor(memberCount, it) } ?: DSL.noCondition())
+            .orderBy(memberCount.desc(), TAGS.ID.asc())
+            .limit(limit)
+            .fetch { RoomWithMemberCount(room = it.toRoom(), memberCount = requireNotNull(it[memberCount])) }
+    }
+
+    private fun afterCursor(
+        memberCount: Field<Long>,
+        cursor: RoomCursor,
+    ): Condition = memberCount.lt(cursor.memberCount).or(memberCount.eq(cursor.memberCount).and(TAGS.ID.gt(cursor.id)))
+
+    private fun Record.toRoom(): Room =
+        Room(
+            id = requireNotNull(this[TAGS.ID]),
+            name = requireNotNull(this[TAGS.NAME]),
+            description = this[TAGS.DESCRIPTION],
+        )
+}
