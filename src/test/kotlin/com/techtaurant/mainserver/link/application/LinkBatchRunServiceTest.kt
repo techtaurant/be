@@ -40,6 +40,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 
+private const val ARTICLE_CANONICAL_URL = "https://example.com/article/metric-review"
+
 @DisplayName("LinkBatchRunService 테스트")
 class LinkBatchRunServiceTest {
     private val linkCrawlBatchRepository: LinkCrawlBatchRepository = mockk()
@@ -520,6 +522,33 @@ class LinkBatchRunServiceTest {
     }
 
     @Test
+    @DisplayName("저장하는 사이 다른 요청이 같은 주소의 링크를 먼저 저장하면 그 링크에 회사를 연결한다")
+    fun runConnectsCompanyToLinkInsertedByConcurrentRequest() {
+        val concurrentLink = createLinkWithCanonicalUrl("https://www.example.com/article/metric-review", ARTICLE_CANONICAL_URL)
+        every { linkRepository.findByCanonicalUrl(ARTICLE_CANONICAL_URL) } returnsMany listOf(null, concurrentLink)
+        every { linkRepository.findByUrl(any()) } returns null
+        every { linkRepository.insertIfAbsent(any()) } returns false
+
+        val connectedLinkIds = runCollectingSingleArticle()
+
+        assertEquals(listOf(concurrentLink.id), connectedLinkIds)
+    }
+
+    @Test
+    @DisplayName("옛 링크를 채우는 사이 다른 링크가 같은 정규 주소를 가지면 그 링크에 회사를 연결한다")
+    fun runConnectsCompanyToLinkThatTookCanonicalUrlFirst() {
+        val oldLink = createLinkWithCanonicalUrl(ARTICLE_CANONICAL_URL, null)
+        val concurrentLink = createLinkWithCanonicalUrl("https://www.example.com/article/metric-review", ARTICLE_CANONICAL_URL)
+        every { linkRepository.findByCanonicalUrl(ARTICLE_CANONICAL_URL) } returnsMany listOf(null, concurrentLink)
+        every { linkRepository.findByUrl(any()) } returns oldLink
+        every { linkRepository.fillCanonicalUrlIfAbsent(oldLink.id!!, ARTICLE_CANONICAL_URL) } returns false
+
+        val connectedLinkIds = runCollectingSingleArticle()
+
+        assertEquals(listOf(concurrentLink.id), connectedLinkIds)
+    }
+
+    @Test
     @DisplayName("페이지가 이미 연결된 기존 링크만 포함하면 다음 페이지를 수집하지 않는다")
     fun runStopsWhenPageContainsOnlyAlreadyConnectedExistingLink() {
         val batchId = UUID.randomUUID()
@@ -739,6 +768,27 @@ class LinkBatchRunServiceTest {
             errorMessage = "생성일 없음",
             resolvedAt = resolvedAt,
         ).apply { id = UUID.randomUUID() }
+    }
+
+    private fun createLinkWithCanonicalUrl(
+        url: String,
+        canonicalUrl: String?,
+    ): Link = Link(title = "링크", url = url, summary = "요약", canonicalUrl = canonicalUrl).apply { id = UUID.randomUUID() }
+
+    private fun runCollectingSingleArticle(): List<UUID?> {
+        val batchId = UUID.randomUUID()
+        val batch = createBatch(createdAtSelectors = ".created-date").apply { id = batchId }
+        val connectedLinks = mutableListOf<UserLink>()
+        linkDocumentFetcher.setHtml("https://example.com/articles?page=1", crawlableHtml())
+        captureSavedRun()
+        every { linkCrawlBatchRepository.findById(batchId) } returns Optional.of(batch)
+        every { linkRepository.save(any()) } answers { invocation.args[0] as Link }
+        every { userLinkRepository.findByUserIdAndLinkId(any(), any()) } returns null
+        every { userLinkRepository.save(capture(connectedLinks)) } answers { invocation.args[0] as UserLink }
+
+        linkBatchRunService.run(batchId)
+
+        return connectedLinks.map { it.link.id }
     }
 
     private fun createBatch(

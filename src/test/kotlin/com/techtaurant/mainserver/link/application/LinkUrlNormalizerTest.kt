@@ -38,6 +38,7 @@ class LinkUrlNormalizerTest {
     @CsvSource(
         "https://www.Example.com/a/?utm_source=x&b=2#top, https://www.example.com/a/?b=2#top",
         "https://user:pw@www.example.org/a?gclid=y, https://www.example.org/a",
+        "https://www.example.com/a/?x=1&&utm_source=a&y=2, https://www.example.com/a/?x=1&&y=2",
     )
     @DisplayName("여는 주소는 www., 끝 /, # 뒤를 지키고 추적 파라미터와 사용자 정보만 뺀다")
     fun normalize_readableUrl_returnsUrlToOpen(
@@ -56,6 +57,15 @@ class LinkUrlNormalizerTest {
         assertThat(normalizedUrl).isNotNull()
         assertThat(LinkUrlNormalizer.normalize(normalizedUrl!!.canonicalUrl)?.canonicalUrl).isEqualTo(normalizedUrl.canonicalUrl)
         assertThat(LinkUrlNormalizer.normalize(normalizedUrl.url)).isEqualTo(normalizedUrl)
+    }
+
+    @Test
+    @DisplayName("정규 주소는 2,048자까지 받고 한 글자라도 넘으면 거절한다")
+    fun normalize_canonicalUrlLength_allowsUpTo2048Characters() {
+        val longestUrl = "https://example.com/".padEnd(2048, 'a')
+
+        assertThat(LinkUrlNormalizer.normalize(longestUrl)?.canonicalUrl).isEqualTo(longestUrl)
+        assertThat(LinkUrlNormalizer.normalize(longestUrl + "a")).isNull()
     }
 
     @Test
@@ -97,6 +107,14 @@ class LinkUrlNormalizerTest {
                 arguments("http://example.com:443/a", "https://example.com/a"),
                 arguments("https://example.com/a?UTM_Source=x&utm_id=1&x=1", "https://example.com/a?x=1"),
                 arguments("https://example.com/a?flag&x=1", "https://example.com/a?flag&x=1"),
+                arguments("https://example.com/a?x=1&&y=2", "https://example.com/a?x=1&&y=2"),
+                arguments("https://example.com/a?x=1&", "https://example.com/a?x=1&"),
+                arguments("https://example.com/a?&x=1", "https://example.com/a?&x=1"),
+                arguments("https://example.com/a?utm_source=a&&x=1", "https://example.com/a?&x=1"),
+                arguments("https://example.com/a?x=1&utm_source=a&&y=2", "https://example.com/a?x=1&&y=2"),
+                arguments("https://example.com/a?x=1&utm_source=a", "https://example.com/a?x=1"),
+                arguments("https://example.com/a?utm_source=a&", "https://example.com/a"),
+                arguments("https://example.com/a?&", "https://example.com/a"),
                 arguments("https://ko.wikipedia.org/wiki/%eb%a7%81%ed%81%ac", "https://ko.wikipedia.org/wiki/%EB%A7%81%ED%81%AC"),
                 arguments("https://example.com/%7Euser", "https://example.com/~user"),
                 arguments("https://example.com./a", "https://example.com/a"),

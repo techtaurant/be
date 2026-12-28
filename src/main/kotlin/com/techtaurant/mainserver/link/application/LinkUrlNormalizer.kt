@@ -100,8 +100,8 @@ object LinkUrlNormalizer {
     }
 
     private fun removeTrackingParameters(query: String): String {
-        val parameters = query.drop(1).split('&').filter { it.isNotEmpty() && !isTrackingParameter(it) }
-        return if (parameters.isEmpty()) "" else parameters.joinToString("&", prefix = "?")
+        val parameters = query.drop(1).split('&').filterNot(::isTrackingParameter)
+        return if (parameters.all(String::isEmpty)) "" else parameters.joinToString("&", prefix = "?")
     }
 
     private fun isTrackingParameter(parameter: String): Boolean {
