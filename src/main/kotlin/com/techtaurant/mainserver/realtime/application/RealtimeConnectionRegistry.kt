@@ -1,22 +1,25 @@
 package com.techtaurant.mainserver.realtime.application
 
 import com.techtaurant.mainserver.common.exception.ApiException
+import com.techtaurant.mainserver.config.REALTIME_SEND_TASK_EXECUTOR
 import com.techtaurant.mainserver.config.RealtimeProperties
 import com.techtaurant.mainserver.realtime.dto.EmptyEventResponse
 import com.techtaurant.mainserver.realtime.enums.RealtimeStatus
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.event.ContextClosedEvent
 import org.springframework.context.event.EventListener
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
-import java.io.IOException
 import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executor
 
 @Component
 class RealtimeConnectionRegistry(
     private val realtimeProperties: RealtimeProperties,
+    @Qualifier(REALTIME_SEND_TASK_EXECUTOR) private val sendExecutor: Executor,
 ) {
     private val connections = ConcurrentHashMap<RealtimeConnectionKey, RealtimeConnection>()
 
@@ -24,13 +27,20 @@ class RealtimeConnectionRegistry(
         userId: UUID,
         connectionId: UUID,
     ): RealtimeConnection {
-        val connection = RealtimeConnection(RealtimeConnectionKey(userId, connectionId), randomLifetime())
+        val connection =
+            RealtimeConnection(
+                key = RealtimeConnectionKey(userId, connectionId),
+                lifetime = randomLifetime(),
+                connectedEvent = createConnectedEvent(),
+                sendExecutor = sendExecutor,
+                onSendFailure = ::remove,
+            )
         connection.emitter.onCompletion { remove(connection) }
 
         val previousConnection = registerWithinLimit(connection)
         previousConnection?.close()
 
-        sendConnected(connection)
+        connection.startSending()
         return connection
     }
 
@@ -59,26 +69,19 @@ class RealtimeConnectionRegistry(
         connections.size >= realtimeProperties.maxConnections ||
             connections.keys.count { it.userId == userId } >= realtimeProperties.maxConnectionsPerUser
 
-    private fun sendConnected(connection: RealtimeConnection) {
-        val connectedEvent =
-            SseEmitter.event()
-                .reconnectTime(RECONNECT_DELAY_MILLIS.random())
-                .name("connected")
-                .data(EmptyEventResponse(), MediaType.APPLICATION_JSON)
-        send(connection, connectedEvent)
-    }
+    private fun createConnectedEvent(): SseEmitter.SseEventBuilder =
+        SseEmitter.event()
+            .reconnectTime(RECONNECT_DELAY_MILLIS.random())
+            .name("connected")
+            .data(EmptyEventResponse(), MediaType.APPLICATION_JSON)
 
-    // 보내다 실패한 응답은 서블릿 컨테이너가 정리하므로 complete()를 부르지 않는다.
     private fun send(
         connection: RealtimeConnection,
         event: SseEmitter.SseEventBuilder,
     ) {
-        try {
-            connection.send(event)
-        } catch (_: IOException) {
+        if (!connection.enqueue(event)) {
             remove(connection)
-        } catch (_: IllegalStateException) {
-            remove(connection)
+            connection.close()
         }
     }
 
