@@ -89,6 +89,10 @@ open class PostsRecord() : UpdatableRecordImpl<PostsRecord>(Posts.POSTS) {
         set(value): Unit = set(16, value)
         get(): UUID? = get(16) as UUID?
 
+    open var subtitle: String?
+        set(value): Unit = set(17, value)
+        get(): String? = get(17) as String?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -98,7 +102,7 @@ open class PostsRecord() : UpdatableRecordImpl<PostsRecord>(Posts.POSTS) {
     /**
      * Create a detached, initialised PostsRecord
      */
-    constructor(id: UUID? = null, title: String? = null, content: String? = null, authorId: UUID? = null, categoryId: UUID? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, viewCount: Long? = null, likeCount: Long? = null, commentCount: Long? = null, statsUpdatedAt: LocalDateTime? = null, status: PostStatusEnum? = null, thumbnailImage: UUID? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, statsUpdatedAtUtc: OffsetDateTime? = null, organizationId: UUID? = null): this() {
+    constructor(id: UUID? = null, title: String? = null, content: String? = null, authorId: UUID? = null, categoryId: UUID? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, viewCount: Long? = null, likeCount: Long? = null, commentCount: Long? = null, statsUpdatedAt: LocalDateTime? = null, status: PostStatusEnum? = null, thumbnailImage: UUID? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, statsUpdatedAtUtc: OffsetDateTime? = null, organizationId: UUID? = null, subtitle: String? = null): this() {
         this.id = id
         this.title = title
         this.content = content
@@ -116,6 +120,7 @@ open class PostsRecord() : UpdatableRecordImpl<PostsRecord>(Posts.POSTS) {
         this.updatedAtUtc = updatedAtUtc
         this.statsUpdatedAtUtc = statsUpdatedAtUtc
         this.organizationId = organizationId
+        this.subtitle = subtitle
         resetChangedOnNotNull()
     }
 }

@@ -114,6 +114,7 @@ class PostWriteService(
                 category = category,
                 status = status,
                 organizationId = request.organizationId,
+                subtitle = normalizeSubtitle(request.subtitle),
             ).apply { replaceTags(tags) }
 
         request.createdAt?.let { post.createdAt = it }
@@ -194,6 +195,7 @@ class PostWriteService(
 
         request.coauthorIds?.let { coauthorIds -> replaceCoauthors(post, coauthorIds.distinct(), userId) }
         request.title?.let { post.title = it }
+        request.subtitle?.let { post.subtitle = normalizeSubtitle(it) }
         request.content?.let { post.content = it }
         request.categoryPath?.let { post.category = resolveCategory(it, post.author, post.organizationId) }
 
@@ -310,6 +312,8 @@ class PostWriteService(
             )
         }
     }
+
+    private fun normalizeSubtitle(rawSubtitle: String?): String? = rawSubtitle?.trim()?.takeIf { it.isNotEmpty() }
 
     // 자기 글인데 거절됐다면 조직을 떠난 작성자이므로 남의 글 수정과 구분해 알려 준다.
     private fun resolvePermissionDeniedStatus(
