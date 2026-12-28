@@ -3,6 +3,7 @@ package com.techtaurant.mainserver.notification.application
 import com.techtaurant.mainserver.notification.entity.NotificationArgument
 import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.notification.enums.NotificationType
+import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.user.entity.User
@@ -39,6 +40,9 @@ class NotificationListItemRenderCommand(
 
         return arguments.findTargetId(key.targetType)?.let { targetId -> loadedTargets.find(key, targetId) }
     }
+
+    fun findOrganizationOf(post: Post): Organization? =
+        post.organizationId?.let { loadedTargets.find(NotificationTargetKeys.ORGANIZATION, it) }
 
     fun postTitlePreview(): NotificationContentPreview? = findPostVisibleToRecipient()?.let { NotificationContentPreview.Text(it.title) }
 

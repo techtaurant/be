@@ -41,7 +41,7 @@ class NotificationTargetLoadStrategies(
         loadStrategyByKey.getValue(key) as NotificationTargetLoadStrategy<T>
 }
 
-// 대상 종류별로 조회한 결과를 키로 보관한다. 키와 저장한 값의 타입은 로드 전략이 함께 정하므로, 꺼낼 때의 캐스팅은 여기 한 곳에만 둔다.
+// 대상 종류별로 조회한 결과를 키로 보관한다. 키와 저장한 값의 타입은 로드 전략이 함께 정하므로, 꺼낼 때의 캐스팅은 이 클래스에만 둔다.
 class LoadedNotificationTargets(
     private val targetsByKey: Map<NotificationTargetKey<*>, Map<UUID, Any>>,
 ) {
@@ -50,4 +50,7 @@ class LoadedNotificationTargets(
         key: NotificationTargetKey<T>,
         targetId: UUID,
     ): T? = targetsByKey[key]?.get(targetId) as T?
+
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Any> findAll(key: NotificationTargetKey<T>): Collection<T> = targetsByKey[key].orEmpty().values as Collection<T>
 }
