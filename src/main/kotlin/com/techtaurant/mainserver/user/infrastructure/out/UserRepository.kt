@@ -32,5 +32,10 @@ interface UserRepository {
 
     fun findByNameContainingIgnoreCaseOrderByNameAsc(name: String): List<User>
 
+    fun findAllByNameOrHandleContaining(
+        keyword: String,
+        limit: Int,
+    ): List<User>
+
     fun findAllByRoleOrderByNameAsc(role: UserRole): List<User>
 }

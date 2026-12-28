@@ -1,12 +1,16 @@
 package com.techtaurant.mainserver.organization.infrastructure.`in`
 
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.base.SqlStatementCounter
+import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.organization.entity.OrganizationInvite
+import com.techtaurant.mainserver.organization.entity.OrganizationJoinRequest
 import com.techtaurant.mainserver.organization.enums.OrganizationInviteStatus
 import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import com.techtaurant.mainserver.organization.enums.OrganizationStatus
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationInviteRepository
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationJoinRequestRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.organization.requestAs
@@ -45,10 +49,16 @@ class OrganizationInviteIntegrationTest : IntegrationTest() {
     private lateinit var organizationInviteRepository: OrganizationInviteRepository
 
     @Autowired
+    private lateinit var organizationJoinRequestRepository: OrganizationJoinRequestRepository
+
+    @Autowired
     private lateinit var userRepository: UserRepository
 
     @Autowired
     private lateinit var jwtTokenProvider: JwtTokenProvider
+
+    @Autowired
+    private lateinit var sqlStatementCounter: SqlStatementCounter
 
     @Test
     @DisplayName("관리자가 초대하면 이미 멤버이거나 대기 중인 사용자는 건너뛰고 나머지만 7일 만료로 초대한다")
@@ -299,6 +309,194 @@ class OrganizationInviteIntegrationTest : IntegrationTest() {
             .body("data[0].user", hasEntry<String, Any?>("profileImageUrl", null))
     }
 
+    @Test
+    @DisplayName("이름에 없는 검색어라도 아이디에 들어 있으면 대소문자와 상관없이 그 사람을 찾는다")
+    fun getInviteCandidates_handleContainsKeyword_returnsUserIgnoringCase() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        val candidate = userRepository.saveTestUser(name = "솔로메이커", handle = "solo.maker")
+
+        // When & Then
+        listOf("solo", "SOLO").forEach { keyword ->
+            getInviteCandidates(admin, organization, keyword)
+                .statusCode(HttpStatus.OK.value())
+                .body("data.user.id", contains(candidate.id.toString()))
+        }
+    }
+
+    @Test
+    @DisplayName("이름에 검색어가 든 사람이 20명 있어도 아이디가 검색어와 똑같은 사람이 맨 앞에 나온다")
+    fun getInviteCandidates_exactHandleMatch_comesFirst() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        repeat(20) { userRepository.saveTestUser(name = "kim-$it") }
+        val exactHandleUser = userRepository.saveTestUser(handle = "kim")
+
+        // When & Then
+        getInviteCandidates(admin, organization, keyword = "kim")
+            .statusCode(HttpStatus.OK.value())
+            .body("data", hasSize<Any>(20))
+            .body("data[0].user.id", equalTo(exactHandleUser.id.toString()))
+    }
+
+    @Test
+    @DisplayName("이름이나 아이디가 검색어와 똑같은 사람은 문장부호나 반복만 다른 이름보다 앞에 나온다")
+    fun getInviteCandidates_exactMatches_comeBeforeEquallySimilarNames() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        listOf("KIM!", "KIM KIM", "kim").forEach { userRepository.saveTestUser(name = it) }
+        userRepository.saveTestUser(name = "하나", handle = "kim")
+
+        // When & Then
+        getInviteCandidates(admin, organization, keyword = "kim")
+            .statusCode(HttpStatus.OK.value())
+            .body("data.user.name", contains("kim", "하나", "KIM KIM", "KIM!"))
+    }
+
+    @Test
+    @DisplayName("검색어와 더 비슷한 사람이 먼저 나오고 비슷한 정도가 같으면 이름순으로 나온다")
+    fun getInviteCandidates_equallySimilarNames_returnsInNameOrder() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        listOf("kim-aaa bbb", "kim-c", "kim-a", "kim-b").forEach { userRepository.saveTestUser(name = it) }
+
+        // When & Then
+        getInviteCandidates(admin, organization, keyword = "kim")
+            .statusCode(HttpStatus.OK.value())
+            .body("data.user.name", contains("kim-a", "kim-b", "kim-c", "kim-aaa bbb"))
+    }
+
+    @Test
+    @DisplayName("이름에 검색어가 든 사람이 21명이면 20명만 나온다")
+    fun getInviteCandidates_moreThanLimit_returnsTwentyCandidates() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        repeat(21) { userRepository.saveTestUser(name = "kim-$it") }
+
+        // When & Then
+        getInviteCandidates(admin, organization, keyword = "kim")
+            .statusCode(HttpStatus.OK.value())
+            .body("data", hasSize<Any>(20))
+    }
+
+    @Test
+    @DisplayName("검색어의 밑줄은 아무 글자가 아니라 밑줄 그대로 찾는다")
+    fun getInviteCandidates_underscoreKeyword_matchesLiterally() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        val underscoreHandleUser = userRepository.saveTestUser(name = "밑줄 있는 사람", handle = "a_b")
+        userRepository.saveTestUser(name = "밑줄 없는 사람", handle = "axb")
+
+        // When & Then
+        getInviteCandidates(admin, organization, keyword = "a_b")
+            .statusCode(HttpStatus.OK.value())
+            .body("data.user.id", contains(underscoreHandleUser.id.toString()))
+    }
+
+    @Test
+    @DisplayName("대기 중인 가입 요청이 있는 후보는 ALREADY_REQUESTED로 나온다")
+    fun getInviteCandidates_pendingJoinRequest_returnsAlreadyRequested() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        val requester = userRepository.saveTestUser()
+        saveJoinRequest(organization, requester, createdAt = Instant.now())
+
+        // When & Then
+        getInviteCandidates(admin, organization, keyword = requester.name)
+            .statusCode(HttpStatus.OK.value())
+            .body("data.state", contains("ALREADY_REQUESTED"))
+    }
+
+    @Test
+    @DisplayName("대기 중인 초대와 가입 요청이 모두 있는 후보는 ALREADY_INVITED로 나온다")
+    fun getInviteCandidates_pendingInviteAndJoinRequest_returnsAlreadyInvited() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        val candidate = userRepository.saveTestUser()
+        saveInvite(organization, invitee = candidate, inviter = admin)
+        saveJoinRequest(organization, candidate, createdAt = Instant.now())
+
+        // When & Then
+        getInviteCandidates(admin, organization, keyword = candidate.name)
+            .statusCode(HttpStatus.OK.value())
+            .body("data.state", contains("ALREADY_INVITED"))
+    }
+
+    @Test
+    @DisplayName("보낸 지 30일이 지난 가입 요청만 있는 후보는 INVITABLE로 나온다")
+    fun getInviteCandidates_overdueJoinRequest_returnsInvitable() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        val requester = userRepository.saveTestUser()
+        saveJoinRequest(organization, requester, createdAt = Instant.now().minus(OrganizationJoinRequest.PENDING_VALID_DURATION))
+
+        // When & Then
+        getInviteCandidates(admin, organization, keyword = requester.name)
+            .statusCode(HttpStatus.OK.value())
+            .body("data.state", contains("INVITABLE"))
+    }
+
+    @Test
+    @DisplayName("전각 공백처럼 눈에 보이지 않는 글자뿐인 검색어로 초대 후보를 찾으면 400을 반환한다")
+    fun getInviteCandidates_blankKeyword_returnsBadRequest() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+
+        // When & Then
+        listOf(" ", "\u3000", "\u00A0", "\u001C", "\u3000\u001C").forEach { keyword ->
+            getInviteCandidates(admin, organization, keyword)
+                .statusCode(HttpStatus.BAD_REQUEST.value())
+                .body("status", equalTo(DefaultStatus.BAD_REQUEST.getCustomStatusCode()))
+        }
+    }
+
+    @Test
+    @DisplayName("관리자가 아닌 멤버가 초대 후보를 찾으면 403을 반환한다")
+    fun getInviteCandidates_byNonAdmin_returnsForbidden() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        saveMember(organization, OrganizationRole.ADMIN)
+        val member = saveMember(organization, OrganizationRole.MEMBER)
+
+        // When & Then
+        getInviteCandidates(member, organization, keyword = "사용자-")
+            .statusCode(HttpStatus.FORBIDDEN.value())
+            .body("status", equalTo(OrganizationStatus.ORGANIZATION_ADMIN_REQUIRED.getCustomStatusCode()))
+    }
+
+    @Test
+    @DisplayName("초대 후보가 1명일 때와 20명일 때 조회 횟수가 같다")
+    fun getInviteCandidates_moreCandidates_executesSameStatementCount() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        userRepository.saveTestUser(name = "솔로메이커")
+        repeat(20) { userRepository.saveTestUser(name = "kim-$it") }
+
+        // When
+        val singleCandidateStatementCount =
+            sqlStatementCounter.countStatements {
+                getInviteCandidates(admin, organization, keyword = "솔로메이커").body("data", hasSize<Any>(1))
+            }
+        val manyCandidatesStatementCount =
+            sqlStatementCounter.countStatements {
+                getInviteCandidates(admin, organization, keyword = "kim").body("data", hasSize<Any>(20))
+            }
+
+        // Then
+        assertThat(manyCandidatesStatementCount).isEqualTo(singleCandidateStatementCount)
+    }
+
     private fun saveMember(
         organization: Organization,
         role: OrganizationRole,
@@ -324,6 +522,17 @@ class OrganizationInviteIntegrationTest : IntegrationTest() {
                 expiresAt = expiresAt,
                 status = status,
             ),
+        )
+
+    private fun saveJoinRequest(
+        organization: Organization,
+        requester: User,
+        createdAt: Instant,
+    ): OrganizationJoinRequest =
+        organizationJoinRequestRepository.save(
+            OrganizationJoinRequest(organization = organization, requester = requester, message = null).apply {
+                this.createdAt = createdAt
+            },
         )
 
     private fun findInvites(
@@ -359,7 +568,7 @@ class OrganizationInviteIntegrationTest : IntegrationTest() {
         keyword: String,
     ): ValidatableResponse =
         jwtTokenProvider.requestAs(requester)
-            .queryParam("name", keyword)
+            .queryParam("keyword", keyword)
             .`when`()
             .get("/api/organizations/{organizationId}/invite-candidates", organization.id)
             .then()

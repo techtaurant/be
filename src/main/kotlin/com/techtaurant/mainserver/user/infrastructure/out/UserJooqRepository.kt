@@ -1,11 +1,13 @@
 package com.techtaurant.mainserver.user.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
+import com.techtaurant.mainserver.common.jooq.containsIgnoreCase
 import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
 import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserRole
 import org.jooq.DSLContext
+import org.jooq.Field
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import java.time.Instant
@@ -94,12 +96,35 @@ class UserJooqRepository(
             .map { record -> record.toUser() }
     }
 
+    // similarity()는 문장부호와 반복된 단어를 구별하지 않아 "kim!"도 "kim"과 1.0이 되므로, 똑같은 사람을 먼저 둔다.
+    override fun findAllByNameOrHandleContaining(
+        keyword: String,
+        limit: Int,
+    ): List<User> {
+        val normalizedKeyword = keyword.trim().lowercase()
+        val isExactMatch = DSL.lower(USERS.NAME).eq(normalizedKeyword).or(USERS.HANDLE.eq(normalizedKeyword))
+        val exactMatchOrder = DSL.`when`(isExactMatch, 0).otherwise(1)
+        val similarity = DSL.greatest(similarityTo(USERS.NAME, normalizedKeyword), similarityTo(USERS.HANDLE, normalizedKeyword))
+
+        return dsl.selectFrom(USERS)
+            .where(containsIgnoreCase(USERS.NAME, normalizedKeyword).or(containsIgnoreCase(USERS.HANDLE, normalizedKeyword)))
+            .orderBy(exactMatchOrder.asc(), similarity.desc(), USERS.NAME.asc())
+            .limit(limit)
+            .fetch()
+            .map { record -> record.toUser() }
+    }
+
     override fun findAllByRoleOrderByNameAsc(role: UserRole): List<User> =
         dsl.selectFrom(USERS)
             .where(USERS.ROLE.eq(role))
             .orderBy(USERS.NAME.asc())
             .fetch()
             .map { record -> record.toUser() }
+
+    private fun similarityTo(
+        field: Field<String?>,
+        keyword: String,
+    ): Field<Double> = DSL.function("similarity", Double::class.java, field, DSL.value(keyword))
 
     private fun update(
         user: User,
