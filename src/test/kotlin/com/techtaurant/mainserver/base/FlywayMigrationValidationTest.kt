@@ -70,6 +70,26 @@ class FlywayMigrationValidationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("사용자 이름 검색 마이그레이션은 lower(name)에 유효한 pg_bigm 인덱스를 생성한다")
+    fun userNameBigmSearchIndexMigrationCreatesValidIndex() {
+        val validIndexDefinitions =
+            jdbcTemplate.queryForList(
+                """
+                SELECT pg_get_indexdef(indexrelid)
+                FROM pg_index
+                WHERE indexrelid = to_regclass('idx_users_name_lower_bigm')
+                  AND indisvalid
+                """.trimIndent(),
+                String::class.java,
+            )
+
+        assertThat(validIndexDefinitions)
+            .singleElement()
+            .asString()
+            .endsWith("ON public.users USING gin (lower((name)::text) gin_bigm_ops)")
+    }
+
+    @Test
     @DisplayName("절대 시각 호환 컬럼은 timestamp with time zone 타입으로 생성된다")
     fun absoluteInstantCompatibilityColumnsUseTimestamptz() {
         val expectedColumns =
