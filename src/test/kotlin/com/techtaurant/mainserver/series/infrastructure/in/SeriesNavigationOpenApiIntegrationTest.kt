@@ -244,13 +244,13 @@ class SeriesNavigationOpenApiIntegrationTest : IntegrationTest() {
     }
 
     @Test
-    @DisplayName("20편 시리즈도 2편 시리즈와 같은 DB 조회 횟수로 모든 회차를 받는다")
-    fun getPostSeriesNavigations_morePosts_keepsQueryCount() {
+    @DisplayName("20편 시리즈 3개에 담긴 글도 2편 시리즈 하나에 담긴 글과 같은 DB 조회 횟수로 모든 회차를 받는다")
+    fun getPostSeriesNavigations_morePostsAndSeries_keepsQueryCount() {
         // Given
         val owner = userRepository.saveTestUser()
         val twoPostIds = List(2) { savePost(owner) }
         val twentyPostIds = List(20) { savePost(owner) }
-        listOf(twoPostIds, twentyPostIds).forEach { postIds ->
+        listOf(twoPostIds, twentyPostIds, twentyPostIds, twentyPostIds).forEach { postIds ->
             val seriesId = saveSeries(owner, organization = null)
             postIds.forEach { seriesPostRepository.appendPost(seriesId, it) }
         }
@@ -258,7 +258,9 @@ class SeriesNavigationOpenApiIntegrationTest : IntegrationTest() {
         // When
         val twoPostsQueryCount = countRequestQueries { getNavigations(twoPostIds.first(), viewer = null).body("data[0].total", equalTo(2)) }
         val twentyPostsQueryCount =
-            countRequestQueries { getNavigations(twentyPostIds.first(), viewer = null).body("data[0].posts", hasSize<Any>(20)) }
+            countRequestQueries {
+                getNavigations(twentyPostIds.first(), viewer = null).body("data.posts.collect { it.size() }", contains(20, 20, 20))
+            }
 
         // Then
         assertThat(twoPostsQueryCount).isPositive()

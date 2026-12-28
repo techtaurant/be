@@ -3,6 +3,7 @@ package com.techtaurant.mainserver.realtime.infrastructure.`in`
 import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.realtime.RealtimeIntegrationTest
 import com.techtaurant.mainserver.realtime.ServerErrorLogRecorder
+import com.techtaurant.mainserver.realtime.application.RealtimeEvent
 import io.restassured.path.json.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.Awaitility.await
@@ -79,6 +80,22 @@ class EventStreamIntegrationTest : RealtimeIntegrationTest() {
         previousStream.readUntilEnd()
         awaitAsyncRequests(1)
         assertThat(connectionRegistry.countOpenConnections()).isEqualTo(1)
+    }
+
+    @Test
+    @DisplayName("한 연결에 이벤트를 잇달아 보내면 보낸 순서대로 받는다")
+    fun sendToUsers_consecutiveEvents_receivesInSentOrder() {
+        // Given
+        val stream = openConnected()
+        val sentNames = (1..50).map { "event-$it" }
+
+        // When
+        sentNames.forEach { connectionRegistry.sendToUsers(setOf(user.id!!), RealtimeEvent(it, emptyMap<String, Any>())) }
+
+        // Then
+        // 20초마다 도는 심장 박동이 사이에 끼어들 수 있다.
+        val receivedNames = generateSequence { stream.nextEvent().name }.filter { it != "heartbeat" }.take(50).toList()
+        assertThat(receivedNames).isEqualTo(sentNames)
     }
 
     @Test

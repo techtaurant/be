@@ -2,13 +2,19 @@ package com.techtaurant.mainserver.post.infrastructure.`in`
 
 import com.techtaurant.mainserver.base.IntegrationTest
 import com.techtaurant.mainserver.common.status.DefaultStatus
+import com.techtaurant.mainserver.organization.enums.OrganizationRole
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.organization.requestAs
+import com.techtaurant.mainserver.organization.saveTestMember
+import com.techtaurant.mainserver.organization.saveTestOrganization
 import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import io.restassured.http.ContentType
 import io.restassured.response.ValidatableResponse
+import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasEntry
 import org.hamcrest.Matchers.hasKey
@@ -25,6 +31,12 @@ class PostSubtitleIntegrationTest : IntegrationTest() {
     private lateinit var userRepository: UserRepository
 
     @Autowired
+    private lateinit var organizationRepository: OrganizationRepository
+
+    @Autowired
+    private lateinit var organizationMemberRepository: OrganizationMemberRepository
+
+    @Autowired
     private lateinit var jwtTokenProvider: JwtTokenProvider
 
     @Test
@@ -38,6 +50,23 @@ class PostSubtitleIntegrationTest : IntegrationTest() {
 
         // Then
         assertSubtitleInDetailAndList(author, postId, "io_method 하나 바꿨을 뿐인데 읽기가 빨라졌다")
+    }
+
+    @Test
+    @DisplayName("조직 글 목록, 사용자 글 목록, 시리즈 상세의 글에도 부제가 보인다")
+    fun createPost_organizationPostInSeries_returnsSubtitleInOtherLists() {
+        // Given
+        val author = userRepository.saveTestUser()
+        val organization = organizationRepository.saveTestOrganization()
+        organizationMemberRepository.saveTestMember(organization, author, OrganizationRole.MEMBER)
+        val postId =
+            createPost(author, mapOf("subtitle" to "부제", "organizationId" to organization.id, "newSeriesTitle" to "시리즈"))
+        val seriesId = requestGet(author, "/open-api/posts/$postId/series-navigation").extract().path<String>("data[0].id")
+
+        // When & Then
+        requestGet(author, "/open-api/organizations/${organization.id}/posts").body("data.content.subtitle", contains("부제"))
+        requestGet(author, "/open-api/users/${author.id}/posts").body("data.content.subtitle", contains("부제"))
+        requestGet(author, "/open-api/series/$seriesId").body("data.posts.subtitle", contains("부제"))
     }
 
     @Test
@@ -125,6 +154,11 @@ class PostSubtitleIntegrationTest : IntegrationTest() {
             .body("status", equalTo(DefaultStatus.BAD_REQUEST.getCustomStatusCode()))
             .body("data.errors", hasKey("subtitle"))
     }
+
+    private fun requestGet(
+        viewer: User,
+        path: String,
+    ): ValidatableResponse = jwtTokenProvider.requestAs(viewer).get(path).then().statusCode(HttpStatus.OK.value())
 
     private fun createPost(
         author: User,

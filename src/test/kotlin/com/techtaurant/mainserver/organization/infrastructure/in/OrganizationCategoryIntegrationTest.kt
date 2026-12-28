@@ -206,6 +206,7 @@ class OrganizationCategoryIntegrationTest : IntegrationTest() {
         // Given
         val categoryId = saveAuthorCategory()
         savePostOfEachStatusIn(categoryId)
+        savePostIn(saveAuthorCategory("kotlin"))
         val viewers = mapOf("비로그인" to null, "글쓴이" to author, "글쓴이를 차단한 사람" to saveViewerWhoBannedAuthor())
 
         // When
@@ -235,8 +236,8 @@ class OrganizationCategoryIntegrationTest : IntegrationTest() {
         listOf(PostStatusEnum.PUBLISHED, PostStatusEnum.DRAFT, PostStatusEnum.PRIVATE).forEach { savePostIn(categoryId, it) }
     }
 
-    private fun saveAuthorCategory(): UUID =
-        requireNotNull(categoryRepository.save(Category(user = author, name = "java", path = "java", depth = 1)).id)
+    private fun saveAuthorCategory(name: String = "java"): UUID =
+        requireNotNull(categoryRepository.save(Category(user = author, name = name, path = name, depth = 1)).id)
 
     private fun saveViewerWhoBannedAuthor(): User {
         val viewer = userRepository.saveTestUser()
@@ -255,6 +256,7 @@ class OrganizationCategoryIntegrationTest : IntegrationTest() {
         viewer: User?,
     ): Int =
         jwtTokenProvider.requestAs(viewer)
+            .queryParam("authorId", author.id)
             .queryParam("categoryId", categoryId)
             .`when`()
             .get("/open-api/posts")

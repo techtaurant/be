@@ -1,8 +1,10 @@
 package com.techtaurant.mainserver.user.infrastructure.`in`
 
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.post.entity.Category
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.post.infrastructure.out.CategoryRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.security.jwt.JwtConstants
@@ -12,6 +14,7 @@ import com.techtaurant.mainserver.user.enums.UserRole
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import io.restassured.RestAssured.given
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers.containsInAnyOrder
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasItem
 import org.hamcrest.Matchers.hasItems
@@ -31,6 +34,9 @@ class UserPostControllerIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var postRepository: PostRepository
+
+    @Autowired
+    private lateinit var categoryRepository: CategoryRepository
 
     @Autowired
     private lateinit var jwtTokenProvider: JwtTokenProvider
@@ -80,6 +86,32 @@ class UserPostControllerIntegrationTest : IntegrationTest() {
             .body("data.content.find { it.id == '${privatePost.id}' }.status", equalTo("PRIVATE"))
             .body("data.content.find { it.id == '${privatePost.id}' }.authorName", equalTo(author.name))
             .body("data.content.find { it.id == '${privatePost.id}' }.viewCount", equalTo(0))
+    }
+
+    @Test
+    @DisplayName("내 글 목록과 사용자 글 목록을 상위 카테고리로 거르면 하위 카테고리 글까지 주고 다른 카테고리 글은 주지 않는다")
+    fun getMyPostsAndUserPosts_parentCategory_includeDescendantCategoryPosts() {
+        // given
+        val javaCategory = categoryRepository.save(Category(user = author, name = "java", path = "java", depth = 1))
+        val springCategory =
+            categoryRepository.save(Category(user = author, name = "spring", path = "java/spring", depth = 2, parent = javaCategory))
+        val categoryPostIds =
+            listOf(javaCategory, springCategory).map {
+                createPost(author, "카테고리 게시물", PostStatusEnum.PUBLISHED, category = it).id.toString()
+            }
+        createPost(author, "카테고리 없는 게시물", PostStatusEnum.PUBLISHED)
+
+        // when & then
+        listOf("/api/users/me/posts", "/open-api/users/${author.id}/posts").forEach { path ->
+            given()
+                .cookie(JwtConstants.ACCESS_TOKEN_COOKIE, authorAccessToken)
+                .queryParam("categoryId", javaCategory.id)
+                .`when`()
+                .get(path)
+                .then()
+                .statusCode(HttpStatus.OK.value())
+                .body("data.content.id", containsInAnyOrder(*categoryPostIds.toTypedArray()))
+        }
     }
 
     @Test
@@ -147,12 +179,14 @@ class UserPostControllerIntegrationTest : IntegrationTest() {
         author: User,
         title: String,
         status: PostStatusEnum,
+        category: Category? = null,
     ): Post =
         postRepository.save(
             Post(
                 title = title,
                 content = "본문",
                 author = author,
+                category = category,
                 status = status,
             ),
         )

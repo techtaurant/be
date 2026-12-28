@@ -356,6 +356,22 @@ class OrganizationFollowIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("팔로우한 조직을 읽는 사이에 지워진 조직은 빠지고 나머지만 돌려준다")
+    fun getMyOrganizationFollows_organizationDeletedWhileReading_excludesDeletedOrganization() {
+        // Given
+        val follower = userRepository.saveTestUser()
+        val remainingOrganizationId = saveOrganization()
+        val deletedOrganizationId = UUID.randomUUID()
+        doReturn(listOf(deletedOrganizationId, remainingOrganizationId))
+            .`when`(organizationFollowRepository).findOrganizationIdsByUserId(follower.id!!)
+
+        // When & Then
+        getMyOrganizationFollows(follower)
+            .statusCode(HttpStatus.OK.value())
+            .body("data.id", contains(remainingOrganizationId.toString()))
+    }
+
+    @Test
     @DisplayName("팔로우한 조직이 하나에서 셋으로 늘어도 내 팔로우 목록의 조회 횟수는 그대로다")
     fun getMyOrganizationFollows_moreFollows_keepsRepositoryCallCount() {
         // Given

@@ -65,9 +65,15 @@ class UserControllerProfileIntegrationTest : IntegrationTest() {
     }
 
     @Test
-    @DisplayName("내 이름 수정이 성공한다")
+    @DisplayName("내 이름 수정이 성공하고 응답에 아이디와 소개가 그대로 담긴다")
     fun updateMe_name_success() {
         // given
+        userRepository.save(
+            testUser.apply {
+                handle = "hana.dev"
+                bio = "백엔드 개발자입니다"
+            },
+        )
 
         // when
         given()
@@ -79,6 +85,8 @@ class UserControllerProfileIntegrationTest : IntegrationTest() {
             .then()
             .statusCode(HttpStatus.OK.value())
             .body("data.name", equalTo("새이름"))
+            .body("data.handle", equalTo("hana.dev"))
+            .body("data.bio", equalTo("백엔드 개발자입니다"))
             .body("data.profileImageUrl", equalTo("https://example.com/default-profile.jpg"))
 
         // then
