@@ -15,7 +15,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse as SwaggerApiResponse
 interface MessageReadOpenApiControllerDocs {
     @Operation(
         summary = "메시지 한 건 조회",
-        description = "메시지나 답글 하나를 조회합니다. 비로그인 사용자도 조회할 수 있습니다. 로그인 사용자가 차단한 사람의 메시지와 그 아래의 답글은 없는 메시지와 같은 404입니다",
+        description =
+            "메시지나 답글 하나를 조회합니다. 비로그인 사용자도 조회할 수 있습니다. " +
+                "로그인 사용자가 차단한 사람의 메시지와 그 아래의 답글은 없는 메시지와 같은 404입니다. " +
+                "지운 메시지나 답글과 그 아래의 모든 답글은 410입니다",
     )
     @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
     @ApiErrorResponses(
