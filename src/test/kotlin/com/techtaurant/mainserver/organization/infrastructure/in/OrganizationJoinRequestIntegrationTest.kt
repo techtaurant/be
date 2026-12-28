@@ -176,6 +176,62 @@ class OrganizationJoinRequestIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("가입을 요청한 사람이 조직을 조회하면 PENDING과 함께 요청이 저장된 시각을 본다")
+    fun getOrganization_withPendingJoinRequest_returnsRequestedAt() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val requester = userRepository.saveTestUser()
+        createJoinRequest(requester, organization).statusCode(HttpStatus.CREATED.value())
+        val joinRequest = findPendingJoinRequest(organization, requester)!!
+
+        // When & Then
+        getOrganization(requester, organization)
+            .body("data.viewerJoinRequestStatus", equalTo("PENDING"))
+            .body("data.viewerJoinRequestedAt", equalTo(joinRequest.createdAt.toString()))
+    }
+
+    @Test
+    @DisplayName("가입 요청을 취소하고 조직을 조회하면 요청 상태와 요청 시각이 모두 null이다")
+    fun getOrganization_afterCancelingJoinRequest_returnsNullStatusAndRequestedAt() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val requester = userRepository.saveTestUser()
+        createJoinRequest(requester, organization).statusCode(HttpStatus.CREATED.value())
+        cancelMyJoinRequest(requester, organization).statusCode(HttpStatus.NO_CONTENT.value())
+
+        // When & Then
+        getOrganization(requester, organization)
+            .body("data", hasEntry<String, Any?>("viewerJoinRequestStatus", null))
+            .body("data", hasEntry<String, Any?>("viewerJoinRequestedAt", null))
+    }
+
+    @Test
+    @DisplayName("30일이 지난 가입 요청만 있으면 조직을 조회할 때 요청 상태와 요청 시각이 모두 null이다")
+    fun getOrganization_withOverdueJoinRequest_returnsNullStatusAndRequestedAt() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val requester = userRepository.saveTestUser()
+        saveJoinRequest(organization, requester, createdAt = Instant.now().minus(PENDING_VALID_DURATION))
+
+        // When & Then
+        getOrganization(requester, organization)
+            .body("data", hasEntry<String, Any?>("viewerJoinRequestStatus", null))
+            .body("data", hasEntry<String, Any?>("viewerJoinRequestedAt", null))
+    }
+
+    @Test
+    @DisplayName("로그인하지 않고 조직을 조회하면 다른 사람의 대기 요청이 있어도 요청 시각은 null이다")
+    fun getOrganization_withoutLogin_returnsNullRequestedAt() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        saveJoinRequest(organization, userRepository.saveTestUser())
+
+        // When & Then
+        getOrganization(null, organization)
+            .body("data", hasEntry<String, Any?>("viewerJoinRequestedAt", null))
+    }
+
+    @Test
     @DisplayName("관리자는 30일 안의 대기 요청만 최근 요청부터 보고, 취소되거나 기한이 지난 요청은 보지 않는다")
     fun getPendingJoinRequests_byAdmin_returnsRecentPendingRequests() {
         // Given

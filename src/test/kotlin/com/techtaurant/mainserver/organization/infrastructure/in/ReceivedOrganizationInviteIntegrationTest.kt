@@ -13,6 +13,7 @@ import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestMember
 import com.techtaurant.mainserver.organization.saveTestOrganization
 import com.techtaurant.mainserver.organization.saveTestUser
+import com.techtaurant.mainserver.organization.userSummaryBodyOf
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
@@ -20,6 +21,7 @@ import io.restassured.response.ValidatableResponse
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.hasEntry
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -68,10 +70,42 @@ class ReceivedOrganizationInviteIntegrationTest : IntegrationTest() {
             .body("data.inviteId", contains(pendingInvite.id.toString()))
             .body("data[0].organizationId", equalTo(organization.id.toString()))
             .body("data[0].organizationName", equalTo(organization.name))
-            .body("data[0].inviterUserId", equalTo(admin.id.toString()))
-            .body("data[0].inviterName", equalTo(admin.name))
+            .body("data[0].inviter.id", equalTo(admin.id.toString()))
+            .body("data[0].inviter.name", equalTo(admin.name))
             .body("data[0].role", equalTo("ADMIN"))
             .body("data[0].expiresAt", equalTo(pendingInvite.expiresAt.toString()))
+    }
+
+    @Test
+    @DisplayName("받은 초대마다 초대한 관리자의 ID·이름·아이디·프로필 이미지가 inviter에 담긴다")
+    fun getReceivedPendingInvites_returnsInviterSummary() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = userRepository.saveTestUser(name = "코틀린김", handle = "kotlin.kim")
+        organizationMemberRepository.saveTestMember(organization = organization, user = admin, role = OrganizationRole.ADMIN)
+        val invitee = userRepository.saveTestUser()
+        saveInvite(organization, invitee = invitee, inviter = admin)
+
+        // When & Then
+        getReceivedPendingInvites(invitee)
+            .statusCode(HttpStatus.OK.value())
+            .body("data.inviter", contains(userSummaryBodyOf(admin)))
+    }
+
+    @Test
+    @DisplayName("초대한 관리자에게 사진이 없으면 프로필 이미지는 기본 이미지가 아니라 null이다")
+    fun getReceivedPendingInvites_inviterWithoutImage_returnsNullProfileImageUrl() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = userRepository.saveTestUser(profileImageUrl = "")
+        organizationMemberRepository.saveTestMember(organization = organization, user = admin, role = OrganizationRole.ADMIN)
+        val invitee = userRepository.saveTestUser()
+        saveInvite(organization, invitee = invitee, inviter = admin)
+
+        // When & Then
+        getReceivedPendingInvites(invitee)
+            .statusCode(HttpStatus.OK.value())
+            .body("data[0].inviter", hasEntry<String, Any?>("profileImageUrl", null))
     }
 
     @Test
@@ -184,6 +218,12 @@ class ReceivedOrganizationInviteIntegrationTest : IntegrationTest() {
                 status = status,
             ),
         )
+
+    private fun getReceivedPendingInvites(invitee: User): ValidatableResponse =
+        jwtTokenProvider.requestAs(invitee)
+            .`when`()
+            .get("/api/users/me/organization-invites")
+            .then()
 
     private fun respondToInvite(
         requester: User,
