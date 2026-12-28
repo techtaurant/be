@@ -107,7 +107,7 @@ class SeriesReadService(
         )
     }
 
-    // 글이 담긴 시리즈마다 보이는 모든 글과 그중 지금 글의 위치, 앞뒤 글을 돌려준다. 글 상세를 볼 수 없는 사람에게는 글 상세와 같은 404를 준다.
+    // 글이 담긴 시리즈마다 보이는 모든 글과 그중 지금 글의 위치, 앞뒤 글을 돌려준다. 글 상세를 볼 수 없는 사람에게는 글 상세와 같은 404나 410을 준다.
     fun getPostSeriesNavigations(
         postId: UUID,
         viewerId: UUID?,

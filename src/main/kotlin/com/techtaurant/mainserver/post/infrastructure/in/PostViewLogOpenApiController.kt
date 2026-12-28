@@ -23,7 +23,7 @@ class PostViewLogOpenApiController(
     private val postDetailReadService: PostDetailReadService,
     private val postViewLogService: PostViewLogService,
 ) : PostViewLogOpenApiControllerDocs {
-    @ApiErrorResponses(posts = [PostStatus.POST_NOT_FOUND])
+    @ApiErrorResponses(posts = [PostStatus.POST_NOT_FOUND, PostStatus.POST_DELETED])
     @PostMapping("/{postId}/view-logs")
     override fun recordPostView(
         @PathVariable postId: UUID,

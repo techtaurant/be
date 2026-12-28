@@ -8,6 +8,7 @@ import com.techtaurant.mainserver.jooq.tables.Attachments
 import com.techtaurant.mainserver.jooq.tables.Categories
 import com.techtaurant.mainserver.jooq.tables.CommentLikeLog
 import com.techtaurant.mainserver.jooq.tables.Comments
+import com.techtaurant.mainserver.jooq.tables.DeletedPosts
 import com.techtaurant.mainserver.jooq.tables.LinkCrawlBatches
 import com.techtaurant.mainserver.jooq.tables.LinkCrawlFailedJobs
 import com.techtaurant.mainserver.jooq.tables.LinkCrawlRuns
@@ -69,6 +70,11 @@ val COMMENT_LIKE_LOG: CommentLikeLog = CommentLikeLog.COMMENT_LIKE_LOG
  * The table <code>public.comments</code>.
  */
 val COMMENTS: Comments = Comments.COMMENTS
+
+/**
+ * 공개된 채로 지운 글의 id. 지운 글과 없는 글을 다르게 응답하는 데 쓴다
+ */
+val DELETED_POSTS: DeletedPosts = DeletedPosts.DELETED_POSTS
 
 /**
  * The table <code>public.link_crawl_batches</code>.
