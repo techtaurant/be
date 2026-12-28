@@ -15,6 +15,8 @@ interface OrganizationFollowRepository {
 
     fun findFollowerIdsByOrganizationId(organizationId: UUID): List<UUID>
 
+    fun findOrganizationIdsByUserId(userId: UUID): List<UUID>
+
     fun existsByOrganizationIdAndUserId(
         organizationId: UUID,
         userId: UUID,
