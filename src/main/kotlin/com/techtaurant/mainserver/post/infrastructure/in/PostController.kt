@@ -3,6 +3,7 @@ package com.techtaurant.mainserver.post.infrastructure.`in`
 import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
+import com.techtaurant.mainserver.organization.enums.OrganizationStatus
 import com.techtaurant.mainserver.post.application.PostDetailReadService
 import com.techtaurant.mainserver.post.application.PostListReadService
 import com.techtaurant.mainserver.post.application.PostWriteService
@@ -13,6 +14,7 @@ import com.techtaurant.mainserver.post.dto.PostResponse
 import com.techtaurant.mainserver.post.dto.UpdatePostRequest
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.post.enums.TagStatus
+import com.techtaurant.mainserver.series.enums.SeriesStatus
 import com.techtaurant.mainserver.user.enums.UserStatus
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
@@ -41,7 +43,16 @@ class PostController(
     private val postDetailReadService: PostDetailReadService,
 ) : PostControllerDocs {
     @ApiErrorResponses(
-        posts = [PostStatus.CATEGORY_DEPTH_EXCEEDED, PostStatus.TITLE_REQUIRED, PostStatus.CONTENT_REQUIRED],
+        organizations = [OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED],
+        posts = [
+            PostStatus.CATEGORY_DEPTH_EXCEEDED,
+            PostStatus.TITLE_REQUIRED,
+            PostStatus.CONTENT_REQUIRED,
+            PostStatus.CANNOT_ADD_SELF_AS_COAUTHOR,
+            PostStatus.COAUTHOR_NOT_MUTUAL_FOLLOW,
+            PostStatus.COAUTHOR_NOT_ORGANIZATION_MEMBER,
+        ],
+        series = [SeriesStatus.CANNOT_MODIFY_OTHERS_SERIES, SeriesStatus.SERIES_POST_NOT_ALLOWED],
         tags = [TagStatus.TAG_NAME_TOO_LONG],
         users = [UserStatus.ID_NOT_FOUND],
         includeAuthenticationErrors = true,
@@ -57,13 +68,19 @@ class PostController(
     }
 
     @ApiErrorResponses(
+        organizations = [OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED],
         posts = [
             PostStatus.POST_NOT_FOUND,
             PostStatus.CANNOT_MODIFY_OTHERS_POST,
             PostStatus.CATEGORY_DEPTH_EXCEEDED,
             PostStatus.TITLE_REQUIRED,
             PostStatus.CONTENT_REQUIRED,
+            PostStatus.CANNOT_MODIFY_COAUTHORS,
+            PostStatus.CANNOT_ADD_SELF_AS_COAUTHOR,
+            PostStatus.COAUTHOR_NOT_MUTUAL_FOLLOW,
+            PostStatus.COAUTHOR_NOT_ORGANIZATION_MEMBER,
         ],
+        series = [SeriesStatus.SERIES_NOT_FOUND, SeriesStatus.CANNOT_MODIFY_OTHERS_SERIES, SeriesStatus.SERIES_POST_NOT_ALLOWED],
         tags = [TagStatus.TAG_NAME_TOO_LONG],
         includeAuthenticationErrors = true,
         includeValidationError = true,
