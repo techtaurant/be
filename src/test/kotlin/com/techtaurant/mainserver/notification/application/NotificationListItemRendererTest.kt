@@ -1,7 +1,10 @@
 package com.techtaurant.mainserver.notification.application
 
+import com.fasterxml.jackson.module.kotlin.convertValue
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.techtaurant.mainserver.comment.entity.Comment
 import com.techtaurant.mainserver.config.MessageSourceConfig
+import com.techtaurant.mainserver.notification.dto.NotificationListItemResponse
 import com.techtaurant.mainserver.notification.entity.Notification
 import com.techtaurant.mainserver.notification.entity.NotificationArgument
 import com.techtaurant.mainserver.notification.entity.NotificationRecipient
@@ -164,6 +167,46 @@ class NotificationListItemRendererTest {
     }
 
     @Test
+    @DisplayName("조직이 서로 다른 글의 알림 10개와 조직 초대 알림을 함께 그려도 조직을 한 번에 모아 조회해 알림마다 자기 조직의 이름을 보여 준다")
+    fun render_postsOfTenOrganizationsWithInvite_loadsOrganizationsOnce() {
+        // Given
+        val organizations = List(11) { createOrganization("조직-$it") }
+        val posts = organizations.take(10).map { createPost("글", organizationId = it.id) }
+        val recipients =
+            posts.map { createRecipient(NotificationType.POST_LIKE, NotificationTargetType.POST to it.id!!) } +
+                createRecipient(NotificationType.ORGANIZATION_INVITE, NotificationTargetType.ORGANIZATION to organizations.last().id!!)
+        stubArguments(recipients)
+        val requestedOrganizationIds = slot<Collection<UUID>>()
+        every { postLoadStrategy.load(any()) } returns posts.associateBy { it.id!! }
+        every { organizationLoadStrategy.load(capture(requestedOrganizationIds)) } returns organizations.associateBy { it.id!! }
+
+        // When
+        val listItems = createRenderer().render(recipients)
+
+        // Then
+        verify(exactly = 1) { organizationLoadStrategy.load(any()) }
+        assertThat(requestedOrganizationIds.captured).containsExactlyInAnyOrderElementsOf(organizations.map { it.id })
+        assertThat(listItems.map { responseBodyOf(it)["placeText"] }).isEqualTo(organizations.map { it.name })
+    }
+
+    @Test
+    @DisplayName("조직 글의 조직을 찾지 못하면 글쓴이 블로그로 바꿔 보여 주지 않고 장소를 null로 준다")
+    fun render_organizationOfPostMissing_returnsNullPlaceText() {
+        // Given
+        val post = createPost("글", organizationId = UUID.randomUUID())
+        val recipients = listOf(createRecipient(NotificationType.POST_LIKE, NotificationTargetType.POST to post.id!!))
+        stubArguments(recipients)
+        every { postLoadStrategy.load(any()) } returns mapOf(post.id!! to post)
+        every { organizationLoadStrategy.load(any()) } returns emptyMap()
+
+        // When
+        val listItems = createRenderer().render(recipients)
+
+        // Then
+        assertThat(responseBodyOf(listItems.single())).containsEntry("placeText", null)
+    }
+
+    @Test
     @DisplayName("행동한 사람의 계정이 없으면 그 알림의 actor만 null이고 나머지 알림은 행동한 사람과 함께 온다")
     fun render_actorAccountMissing_returnsNullActorOnlyForThatNotification() {
         // Given
@@ -233,11 +276,13 @@ class NotificationListItemRendererTest {
     private fun createRenderer(
         loadStrategies: List<NotificationTargetLoadStrategy<*>> =
             listOf(userLoadStrategy, postLoadStrategy, commentLoadStrategy, organizationLoadStrategy),
-    ): NotificationListItemRenderer =
-        NotificationListItemRenderer(
+    ): NotificationListItemRenderer {
+        val notificationPayloadService = NotificationPayloadService(MessageSourceConfig().messageSource())
+        return NotificationListItemRenderer(
             notificationArgumentRepository = notificationArgumentRepository,
             notificationImageUrlResolver = notificationImageUrlResolver,
-            notificationPayloadService = NotificationPayloadService(MessageSourceConfig().messageSource()),
+            notificationPayloadService = notificationPayloadService,
+            notificationPlaceTextResolver = NotificationPlaceTextResolver(notificationPayloadService),
             userSummaryReadService = userSummaryReadService,
             notificationListItemRenderStrategies =
                 listOf(
@@ -254,6 +299,7 @@ class NotificationListItemRendererTest {
                 ),
             notificationTargetLoadStrategies = loadStrategies,
         )
+    }
 
     private fun expectedTextsOf(
         type: NotificationType,
@@ -309,11 +355,18 @@ class NotificationListItemRendererTest {
             profileImageUrl = "https://example.com/$name.png",
         ).apply { id = UUID.randomUUID() }
 
+    private fun responseBodyOf(listItem: NotificationListItemResponse): Map<String, Any?> =
+        jacksonObjectMapper().findAndRegisterModules().convertValue(listItem)
+
     private fun summaryOf(user: User): UserSummaryResponse =
         UserSummaryResponse(id = user.id!!, name = user.name, handle = "${user.name}-handle", profileImageUrl = null)
 
-    private fun createPost(title: String): Post =
-        Post(title = title, content = "<p>본문</p>", author = createUser("author")).apply { id = UUID.randomUUID() }
+    private fun createPost(
+        title: String,
+        organizationId: UUID? = null,
+    ): Post =
+        Post(title = title, content = "<p>본문</p>", author = createUser("author"), organizationId = organizationId)
+            .apply { id = UUID.randomUUID() }
 
     private fun createComment(
         content: String,
