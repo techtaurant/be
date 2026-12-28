@@ -4,7 +4,7 @@ import com.techtaurant.mainserver.post.dto.PostOrganizationResponse
 import io.swagger.v3.oas.annotations.media.Schema
 import java.util.UUID
 
-@Schema(description = "글이 담긴 시리즈 하나에서 지금 글의 위치와 앞뒤 글")
+@Schema(description = "글이 담긴 시리즈 하나의 모든 글과 지금 글의 위치, 앞뒤 글")
 data class SeriesNavigationResponse(
     @field:Schema(description = "시리즈 ID", requiredMode = Schema.RequiredMode.REQUIRED)
     val id: UUID,
@@ -26,6 +26,8 @@ data class SeriesNavigationResponse(
     val position: Int,
     @field:Schema(description = "보는 사람에게 보이는 글 수 (공개 글과 본인의 비공개 글)", example = "8", requiredMode = Schema.RequiredMode.REQUIRED)
     val total: Int,
+    @field:Schema(description = "보는 사람에게 보이는 모든 글 (시리즈 순서대로, 지금 글 포함). 개수는 total과 같습니다", requiredMode = Schema.RequiredMode.REQUIRED)
+    val posts: List<SeriesNavigationPostResponse>,
     @field:Schema(description = "지금 글 바로 앞의 글 최대 2개 (시리즈 순서대로)", requiredMode = Schema.RequiredMode.REQUIRED)
     val previous: List<SeriesNavigationPostResponse>,
     @field:Schema(description = "지금 글 바로 뒤의 글 최대 2개 (시리즈 순서대로)", requiredMode = Schema.RequiredMode.REQUIRED)

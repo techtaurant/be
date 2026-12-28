@@ -105,6 +105,30 @@ class SeriesPostJooqRepository(
             }
     }
 
+    override fun findVisibleNavigationPostsBySeriesIds(
+        seriesIds: Collection<UUID>,
+        viewerId: UUID?,
+    ): List<VisibleSeriesNavigationPostProjection> {
+        if (seriesIds.isEmpty()) {
+            return emptyList()
+        }
+        return dsl.select(SERIES_POSTS.SERIES_ID, SERIES_POSTS.POST_ID, POSTS.TITLE, POSTS.CREATED_AT_UTC, DSL.charLength(POSTS.CONTENT))
+            .from(SERIES_POSTS)
+            .join(POSTS).on(POSTS.ID.eq(SERIES_POSTS.POST_ID))
+            .where(SERIES_POSTS.SERIES_ID.`in`(seriesIds))
+            .and(visibleToViewerCondition(viewerId))
+            .orderBy(SERIES_POSTS.SERIES_ID, SERIES_POSTS.RANK, SERIES_POSTS.POST_ID)
+            .fetch { record ->
+                VisibleSeriesNavigationPostProjection(
+                    seriesId = requireNotNull(record.value1()),
+                    postId = requireNotNull(record.value2()),
+                    title = requireNotNull(record.value3()),
+                    postCreatedAt = requireNotNull(record.value4()).toInstant(),
+                    characterCount = requireNotNull(record.value5()),
+                )
+            }
+    }
+
     override fun deletePost(
         seriesId: UUID,
         postId: UUID,

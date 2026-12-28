@@ -10,7 +10,7 @@ import com.techtaurant.mainserver.post.application.PostDetailReadService
 import com.techtaurant.mainserver.post.application.PostListReadService
 import com.techtaurant.mainserver.post.application.PostOrganizationResolver
 import com.techtaurant.mainserver.post.application.PostThumbnailResolver
-import com.techtaurant.mainserver.post.entity.Post
+import com.techtaurant.mainserver.post.entity.calculateReadingMinutes
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.series.dto.SeriesDetailResponse
 import com.techtaurant.mainserver.series.dto.SeriesListItemResponse
@@ -107,34 +107,26 @@ class SeriesReadService(
         )
     }
 
-    // 글이 담긴 시리즈마다 보이는 글 중 지금 글의 위치와 앞뒤 글을 돌려준다. 글 상세를 볼 수 없는 사람에게는 글 상세와 같은 404를 준다.
+    // 글이 담긴 시리즈마다 보이는 모든 글과 그중 지금 글의 위치, 앞뒤 글을 돌려준다. 글 상세를 볼 수 없는 사람에게는 글 상세와 같은 404를 준다.
     fun getPostSeriesNavigations(
         postId: UUID,
         viewerId: UUID?,
     ): List<SeriesNavigationResponse> {
         postDetailReadService.getAccessiblePostDetailById(postId, viewerId)
         val seriesList = seriesRepository.findAllByPostId(postId)
-        val visiblePostIdsBySeriesId =
-            seriesPostRepository.findVisiblePostsBySeriesIds(seriesList.map { it.id!! }, viewerId)
-                .groupBy({ it.seriesId }, { it.postId })
+        val navigationPostsBySeriesId = getNavigationPostsBySeriesId(seriesList.map { it.id!! }, viewerId)
         // 차단한 작성자의 글처럼 지금 글이 보이는 글에서 빠진 시리즈는 위치를 정할 수 없으므로 내비게이션에서 뺀다.
-        val navigableSeriesList = seriesList.filter { visiblePostIdsBySeriesId[it.id].orEmpty().contains(postId) }
+        val navigableSeriesList =
+            seriesList.filter { series -> navigationPostsBySeriesId[series.id].orEmpty().any { it.postId == postId } }
 
-        val neighborPostIds =
-            navigableSeriesList.flatMap { series ->
-                val seriesPostIds = visiblePostIdsBySeriesId.getValue(series.id!!)
-                val currentIndex = seriesPostIds.indexOf(postId)
-                (getPreviousIndices(currentIndex) + getNextIndices(currentIndex, seriesPostIds.size)).map { seriesPostIds[it] }
-            }.distinct()
-        val postById = postRepository.findAllById(neighborPostIds).associateBy { it.id!! }
         val creatorById = userRepository.findAllById(navigableSeriesList.map { it.creator.id!! }.distinct()).associateBy { it.id!! }
         val creatorProfileImageUrlByUserId = userProfileImageResolver.resolve(creatorById.values.toList())
         val organizationById =
             postOrganizationResolver.resolveByOrganizationIds(navigableSeriesList.mapNotNull { it.organizationId }.distinct())
 
         return navigableSeriesList.map { series ->
-            val seriesPostIds = visiblePostIdsBySeriesId.getValue(series.id!!)
-            val currentIndex = seriesPostIds.indexOf(postId)
+            val navigationPosts = navigationPostsBySeriesId.getValue(series.id!!)
+            val currentIndex = navigationPosts.indexOfFirst { it.postId == postId }
             val creator = creatorById.getValue(series.creator.id!!)
             SeriesNavigationResponse(
                 id = series.id!!,
@@ -144,30 +136,31 @@ class SeriesReadService(
                 creatorName = creator.name,
                 creatorProfileImageUrl = creatorProfileImageUrlByUserId.getValue(creator.id!!),
                 position = currentIndex + 1,
-                total = seriesPostIds.size,
-                previous = toNavigationPosts(seriesPostIds, getPreviousIndices(currentIndex), postById),
-                next = toNavigationPosts(seriesPostIds, getNextIndices(currentIndex, seriesPostIds.size), postById),
+                total = navigationPosts.size,
+                posts = navigationPosts,
+                previous = navigationPosts.take(currentIndex).takeLast(NAVIGATION_NEIGHBOR_COUNT),
+                next = navigationPosts.drop(currentIndex + 1).take(NAVIGATION_NEIGHBOR_COUNT),
             )
         }
     }
 
-    private fun getPreviousIndices(currentIndex: Int): IntRange =
-        (currentIndex - NAVIGATION_NEIGHBOR_COUNT).coerceAtLeast(0) until currentIndex
-
-    private fun getNextIndices(
-        currentIndex: Int,
-        postCount: Int,
-    ): IntRange = (currentIndex + 1)..(currentIndex + NAVIGATION_NEIGHBOR_COUNT).coerceAtMost(postCount - 1)
-
-    private fun toNavigationPosts(
-        seriesPostIds: List<UUID>,
-        indices: IntRange,
-        postById: Map<UUID, Post>,
-    ): List<SeriesNavigationPostResponse> =
-        indices.map { index ->
-            val post = postById.getValue(seriesPostIds[index])
-            SeriesNavigationPostResponse(postId = post.id!!, title = post.title, position = index + 1, createdAt = post.createdAt)
+    private fun getNavigationPostsBySeriesId(
+        seriesIds: List<UUID>,
+        viewerId: UUID?,
+    ): Map<UUID, List<SeriesNavigationPostResponse>> {
+        val visiblePosts = seriesPostRepository.findVisibleNavigationPostsBySeriesIds(seriesIds, viewerId)
+        return visiblePosts.groupBy { it.seriesId }.mapValues { (_, seriesPosts) ->
+            seriesPosts.mapIndexed { index, post ->
+                SeriesNavigationPostResponse(
+                    postId = post.postId,
+                    title = post.title,
+                    position = index + 1,
+                    createdAt = post.postCreatedAt,
+                    readingMinutes = calculateReadingMinutes(post.characterCount),
+                )
+            }
         }
+    }
 
     private fun toSeriesListItems(
         seriesList: List<Series>,
