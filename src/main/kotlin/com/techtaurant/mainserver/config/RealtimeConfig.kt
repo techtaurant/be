@@ -1,0 +1,18 @@
+package com.techtaurant.mainserver.config
+
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler
+
+const val REALTIME_HEARTBEAT_TASK_SCHEDULER = "realtimeHeartbeatTaskScheduler"
+
+@Configuration(proxyBeanMethods = false)
+class RealtimeConfig {
+    // defaultCandidate = false를 빼면 Spring Boot가 기본 스케줄러를 만들지 않아 기존 예약 작업이 이 스레드를 쓴다.
+    @Bean(name = [REALTIME_HEARTBEAT_TASK_SCHEDULER], defaultCandidate = false)
+    fun realtimeHeartbeatTaskScheduler(): ThreadPoolTaskScheduler =
+        ThreadPoolTaskScheduler().apply {
+            poolSize = 1
+            setThreadNamePrefix("realtime-heartbeat-")
+        }
+}

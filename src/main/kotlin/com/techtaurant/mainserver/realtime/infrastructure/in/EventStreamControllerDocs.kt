@@ -18,7 +18,7 @@ interface EventStreamControllerDocs {
     @Operation(
         summary = "실시간 연결 열기",
         description =
-            "로그인한 사용자에게 이벤트를 이어 보내는 SSE 연결을 엽니다. 연결을 등록하면 connected 이벤트를 먼저 보냅니다. " +
+            "로그인한 사용자에게 이벤트를 이어 보내는 SSE 연결을 엽니다. 연결을 등록하면 connected 이벤트를 먼저 보내고, 20초마다 heartbeat를 보냅니다. " +
                 "서버는 30분 안팎이 지나면 연결을 정상 종료하고, 브라우저는 retry로 받은 간격 뒤에 다시 연결합니다.",
     )
     @ApiResponse(
