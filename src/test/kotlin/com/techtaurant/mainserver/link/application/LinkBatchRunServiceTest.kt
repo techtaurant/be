@@ -392,7 +392,7 @@ class LinkBatchRunServiceTest {
         val savedRun = captureSavedRun()
         every { linkCrawlBatchRepository.findById(batchId) } returns Optional.of(batch)
         every { linkCrawlFailedJobRepository.findByBatchIdAndArticleUrl(any(), any()) } returns null
-        every { tagWriteService.resolveTags(any()) } returns emptySet()
+        every { tagWriteService.resolveTags(any(), any()) } returns emptySet()
         every { linkRepository.findByUrl("https://example.com/article/valid") } returns null
         every { linkRepository.save(any<Link>()) } answers {
             (invocation.args[0] as Link).apply { id = UUID.randomUUID() }
