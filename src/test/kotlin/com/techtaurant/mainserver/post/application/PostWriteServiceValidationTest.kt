@@ -87,7 +87,7 @@ class PostWriteServiceValidationTest {
 
         every { userRepository.findById(author.id!!) } returns Optional.of(author)
         every { userFollowRepository.findFollowerIdsByFollowingId(author.id!!) } returns emptyList()
-        every { tagWriteService.resolveTags(any()) } returns emptySet()
+        every { tagWriteService.resolveTags(any(), any()) } returns emptySet()
         every { attachmentService.claimTmpAttachments(any(), any(), any()) } just runs
         every { attachmentService.confirmAttachmentsByIds(any(), any(), any()) } just runs
         every { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) } just runs
@@ -396,7 +396,7 @@ class PostWriteServiceValidationTest {
             assertThat(response.title).isEqualTo("원본 제목")
             assertThat(response.content).isEqualTo("수정된 본문")
             assertThat(response.categoryPath).isEqualTo("java")
-            verify { tagWriteService.resolveTags(listOf("spring")) }
+            verify { tagWriteService.resolveTags(listOf("Spring"), author.id!!) }
         }
     }
 

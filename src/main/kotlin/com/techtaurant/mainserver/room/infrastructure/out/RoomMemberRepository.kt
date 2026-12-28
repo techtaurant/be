@@ -1,0 +1,10 @@
+package com.techtaurant.mainserver.room.infrastructure.out
+
+import com.techtaurant.mainserver.room.entity.RoomMember
+import java.util.UUID
+
+interface RoomMemberRepository {
+    fun insertIfAbsent(roomMembers: List<RoomMember>)
+
+    fun findTagIdsWithMembers(tagIds: Collection<UUID>): Set<UUID>
+}

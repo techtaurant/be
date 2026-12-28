@@ -168,6 +168,7 @@ val jooqCodegenTables =
         "post_tags",
         "post_view_log",
         "posts",
+        "room_members",
         "series",
         "series_posts",
         "tags",

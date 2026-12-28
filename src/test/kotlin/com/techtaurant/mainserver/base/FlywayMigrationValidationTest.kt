@@ -331,6 +331,7 @@ class FlywayMigrationValidationTest : IntegrationTest() {
                 "post_read_log",
                 "post_view_log",
                 "posts",
+                "room_members",
                 "series",
                 "tags",
                 "user_bans",
@@ -354,6 +355,8 @@ class FlywayMigrationValidationTest : IntegrationTest() {
                 TemporalColumn("organization_join_requests", "resolved_at_utc"),
                 TemporalColumn("post_coauthors", "created_at_utc"),
                 TemporalColumn("posts", "stats_updated_at_utc"),
+                TemporalColumn("room_members", "joined_at_utc"),
+                TemporalColumn("room_members", "last_read_at_utc"),
                 TemporalColumn("user_refresh_tokens", "expires_at"),
             )
     }

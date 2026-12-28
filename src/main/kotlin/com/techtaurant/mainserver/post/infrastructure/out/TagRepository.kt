@@ -13,7 +13,10 @@ interface TagRepository {
 
     fun findByName(name: String): Tag?
 
-    fun findByNameIn(names: Collection<String>): List<Tag>
+    fun insertIfAbsent(tags: List<Tag>)
+
+    // 대소문자만 다른 태그를 모두 먼저 만든 순서대로 돌려준다.
+    fun findByNameIgnoreCaseIn(names: Collection<String>): List<Tag>
 
     fun findAllWithPostCount(
         name: String?,

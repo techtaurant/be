@@ -44,6 +44,10 @@ open class TagsRecord() : UpdatableRecordImpl<TagsRecord>(Tags.TAGS) {
         set(value): Unit = set(5, value)
         get(): OffsetDateTime? = get(5) as OffsetDateTime?
 
+    open var description: String?
+        set(value): Unit = set(6, value)
+        get(): String? = get(6) as String?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -53,13 +57,14 @@ open class TagsRecord() : UpdatableRecordImpl<TagsRecord>(Tags.TAGS) {
     /**
      * Create a detached, initialised TagsRecord
      */
-    constructor(id: UUID? = null, name: String? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
+    constructor(id: UUID? = null, name: String? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, description: String? = null): this() {
         this.id = id
         this.name = name
         this.createdAt = createdAt
         this.updatedAt = updatedAt
         this.createdAtUtc = createdAtUtc
         this.updatedAtUtc = updatedAtUtc
+        this.description = description
         resetChangedOnNotNull()
     }
 }

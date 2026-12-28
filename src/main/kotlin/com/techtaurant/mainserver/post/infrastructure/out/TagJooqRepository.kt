@@ -39,8 +39,24 @@ class TagJooqRepository(
 
     override fun findByName(name: String): Tag? = dsl.selectFrom(TAGS).where(TAGS.NAME.eq(name)).fetchOne()?.toTag()
 
-    override fun findByNameIn(names: Collection<String>): List<Tag> =
-        if (names.isEmpty()) emptyList() else dsl.selectFrom(TAGS).where(TAGS.NAME.`in`(names)).fetch().map { it.toTag() }
+    override fun insertIfAbsent(tags: List<Tag>) {
+        tags.forEach { tag ->
+            dsl.insertInto(TAGS)
+                .set(TAGS.ID, tag.id ?: UuidCreator.getTimeOrderedEpoch())
+                .set(TAGS.NAME, tag.name)
+                .set(TAGS.CREATED_AT_UTC, tag.createdAt.atOffset(ZoneOffset.UTC))
+                .set(TAGS.UPDATED_AT_UTC, tag.updatedAt.atOffset(ZoneOffset.UTC))
+                .onConflictDoNothing()
+                .execute()
+        }
+    }
+
+    override fun findByNameIgnoreCaseIn(names: Collection<String>): List<Tag> =
+        dsl.selectFrom(TAGS)
+            .where(DSL.lower(TAGS.NAME).`in`(names.map { DSL.lower(DSL.`val`(it)) }))
+            .orderBy(TAGS.CREATED_AT_UTC, TAGS.ID)
+            .fetch()
+            .map { it.toTag() }
 
     override fun findAllWithPostCount(
         name: String?,
