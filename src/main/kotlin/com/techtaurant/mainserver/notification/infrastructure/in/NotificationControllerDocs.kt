@@ -3,6 +3,7 @@ package com.techtaurant.mainserver.notification.infrastructure.`in`
 import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.common.swagger.ApiCommonBadRequestUnknownAndAuthenticationRequired
+import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.notification.dto.MarkAllNotificationsReadResponse
 import com.techtaurant.mainserver.notification.dto.MarkNotificationsReadRequest
 import com.techtaurant.mainserver.notification.dto.MarkNotificationsReadResponse
@@ -71,6 +72,6 @@ interface NotificationControllerDocs {
         description = "읽음 처리 성공",
         useReturnTypeSchema = true,
     )
-    @ApiCommonBadRequestUnknownAndAuthenticationRequired
+    @ApiErrorResponses(includeAuthenticationErrors = true)
     fun markAllNotificationsRead(userId: UUID): ApiResponse<MarkAllNotificationsReadResponse>
 }
