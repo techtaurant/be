@@ -75,7 +75,20 @@ class MessageJooqRepository(
             .execute()
     }
 
+    override fun addLikeCount(
+        id: UUID,
+        difference: Long,
+    ) {
+        dsl.update(MESSAGES)
+            .set(MESSAGES.LIKE_COUNT, MESSAGES.LIKE_COUNT.plus(difference))
+            .where(MESSAGES.ID.eq(id))
+            .execute()
+    }
+
     override fun findById(id: UUID): Message? = dsl.selectFrom(MESSAGES).where(MESSAGES.ID.eq(id)).fetchOne()?.toMessage()
+
+    override fun findByIdForUpdate(id: UUID): Message? =
+        dsl.selectFrom(MESSAGES).where(MESSAGES.ID.eq(id)).forUpdate().fetchOne()?.toMessage()
 
     override fun findByIds(ids: Collection<UUID>): List<Message> {
         if (ids.isEmpty()) {

@@ -23,7 +23,14 @@ interface MessageRepository {
         rootMessageId: UUID,
     )
 
+    fun addLikeCount(
+        id: UUID,
+        difference: Long,
+    )
+
     fun findById(id: UUID): Message?
+
+    fun findByIdForUpdate(id: UUID): Message?
 
     fun findByIds(ids: Collection<UUID>): List<Message>
 

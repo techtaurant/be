@@ -1,16 +1,43 @@
 package com.techtaurant.mainserver.message.infrastructure.out
 
+import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.jooq.tables.MessageLikeLog.Companion.MESSAGE_LIKE_LOG
 import com.techtaurant.mainserver.jooq.tables.records.MessageLikeLogRecord
 import com.techtaurant.mainserver.message.entity.MessageLikeLog
 import org.jooq.DSLContext
 import org.springframework.stereotype.Repository
+import java.time.ZoneOffset
 import java.util.UUID
 
 @Repository
 class MessageLikeLogJooqRepository(
     private val dsl: DSLContext,
 ) : MessageLikeLogRepository {
+    override fun save(log: MessageLikeLog) {
+        val updatedAtUtc = log.updatedAt.atOffset(ZoneOffset.UTC)
+        dsl.insertInto(MESSAGE_LIKE_LOG)
+            .set(MESSAGE_LIKE_LOG.ID, UuidCreator.getTimeOrderedEpoch())
+            .set(MESSAGE_LIKE_LOG.MESSAGE_ID, log.messageId)
+            .set(MESSAGE_LIKE_LOG.USER_ID, log.userId)
+            .set(MESSAGE_LIKE_LOG.IS_LIKED, log.isLiked)
+            .set(MESSAGE_LIKE_LOG.CREATED_AT_UTC, log.createdAt.atOffset(ZoneOffset.UTC))
+            .set(MESSAGE_LIKE_LOG.UPDATED_AT_UTC, updatedAtUtc)
+            .onConflict(MESSAGE_LIKE_LOG.MESSAGE_ID, MESSAGE_LIKE_LOG.USER_ID)
+            .doUpdate()
+            .set(MESSAGE_LIKE_LOG.IS_LIKED, log.isLiked)
+            .set(MESSAGE_LIKE_LOG.UPDATED_AT_UTC, updatedAtUtc)
+            .execute()
+    }
+
+    override fun deleteByMessageIdAndUserId(
+        messageId: UUID,
+        userId: UUID,
+    ) {
+        dsl.deleteFrom(MESSAGE_LIKE_LOG)
+            .where(MESSAGE_LIKE_LOG.MESSAGE_ID.eq(messageId).and(MESSAGE_LIKE_LOG.USER_ID.eq(userId)))
+            .execute()
+    }
+
     override fun findByMessageIdInAndUserId(
         messageIds: Collection<UUID>,
         userId: UUID,
