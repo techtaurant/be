@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Pattern
 import java.util.UUID
 import io.swagger.v3.oas.annotations.responses.ApiResponse as SwaggerApiResponse
 
@@ -69,7 +70,9 @@ interface OrganizationInviteManagementControllerDocs {
 
     @Operation(
         summary = "조직 초대 후보 검색",
-        description = "조직 관리자가 초대 모달에서 사용자를 이름으로 검색합니다. 사용자마다 이미 멤버인지, 대기 중인 초대가 있는지 알려 줍니다",
+        description =
+            "조직 관리자가 초대 모달에서 사용자를 이름이나 아이디로 검색합니다. 검색어와 비슷한 순서로 20명까지 돌려주고, " +
+                "사용자마다 이미 멤버인지, 대기 중인 초대나 가입 요청이 있는지 알려 줍니다",
     )
     @SwaggerApiResponse(responseCode = "200", description = "검색 성공")
     @ApiErrorResponses(
@@ -80,6 +83,9 @@ interface OrganizationInviteManagementControllerDocs {
     fun getInviteCandidates(
         @Parameter(hidden = true) userId: UUID,
         @Parameter(description = "조직 ID") organizationId: UUID,
-        @Parameter(description = "검색할 사용자 이름. 대소문자를 구분하지 않고 부분 일치로 찾습니다") @NotBlank name: String,
+        @Parameter(description = "이름이나 아이디 검색어. 대소문자를 구분하지 않고 부분 일치로 찾습니다")
+        @NotBlank
+        @Pattern(regexp = "(?sU).*[^\\s\\x1C-\\x1F].*", message = "{jakarta.validation.constraints.NotBlank.message}")
+        keyword: String,
     ): ApiResponse<List<OrganizationInviteCandidateResponse>>
 }

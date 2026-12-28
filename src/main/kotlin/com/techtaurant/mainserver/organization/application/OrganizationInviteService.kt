@@ -119,15 +119,16 @@ class OrganizationInviteService(
     fun getInviteCandidates(
         userId: UUID,
         organizationId: UUID,
-        name: String,
+        keyword: String,
     ): List<OrganizationInviteCandidateResponse> {
         organizationRepository.getOrganization(organizationId)
         organizationMemberRepository.validateAdmin(organizationId, userId)
 
-        val candidateUserIds = userRepository.findByNameContainingIgnoreCaseOrderByNameAsc(name).map { it.id!! }
+        val candidateUserIds = userRepository.findAllByNameOrHandleContaining(keyword, INVITE_CANDIDATE_LIMIT).map { it.id!! }
         val userSummaryByUserId = userSummaryReadService.getUserSummaries(candidateUserIds)
         val memberUserIds = findMemberUserIds(organizationId)
         val pendingInviteeUserIds = findPendingInvites(organizationId).map { it.invitee.id!! }.toSet()
+        val pendingRequesterUserIds = findPendingRequesterUserIds(organizationId)
 
         // 후보를 찾은 뒤 사용자가 삭제되면 사용자 요약을 찾지 못하므로 목록에서 뺀다.
         return candidateUserIds.mapNotNull { candidateUserId ->
@@ -136,6 +137,7 @@ class OrganizationInviteService(
                 when (candidateUserId) {
                     in memberUserIds -> OrganizationInviteCandidateState.ALREADY_MEMBER
                     in pendingInviteeUserIds -> OrganizationInviteCandidateState.ALREADY_INVITED
+                    in pendingRequesterUserIds -> OrganizationInviteCandidateState.ALREADY_REQUESTED
                     else -> OrganizationInviteCandidateState.INVITABLE
                 }
             OrganizationInviteCandidateResponse(user = user, state = state)
@@ -236,6 +238,9 @@ class OrganizationInviteService(
     private fun findMemberUserIds(organizationId: UUID): Set<UUID> =
         organizationMemberRepository.findAllByOrganizationId(organizationId).map { it.user.id!! }.toSet()
 
+    private fun findPendingRequesterUserIds(organizationId: UUID): Set<UUID> =
+        organizationJoinRequestRepository.findAllPendingByOrganizationId(organizationId, Instant.now()).map { it.requester.id!! }.toSet()
+
     private fun findPendingInvites(organizationId: UUID): List<OrganizationInvite> {
         val now = Instant.now()
         return organizationInviteRepository.findAllByOrganizationIdAndStatus(organizationId, OrganizationInviteStatus.PENDING)
@@ -289,5 +294,6 @@ class OrganizationInviteService(
 
     companion object {
         private val INVITE_VALID_DURATION: Duration = Duration.ofDays(7)
+        private const val INVITE_CANDIDATE_LIMIT = 20
     }
 }

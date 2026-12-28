@@ -9,4 +9,7 @@ enum class OrganizationInviteCandidateState {
 
     /** 이미 대기 중인 초대가 있는 사용자 */
     ALREADY_INVITED,
+
+    /** 대기 중인 가입 요청이 있는 사용자 */
+    ALREADY_REQUESTED,
 }
