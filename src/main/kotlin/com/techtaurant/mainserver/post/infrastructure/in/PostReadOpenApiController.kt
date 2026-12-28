@@ -61,7 +61,7 @@ class PostReadOpenApiController(
         )
     }
 
-    @ApiErrorResponses(posts = [PostStatus.POST_NOT_FOUND])
+    @ApiErrorResponses(posts = [PostStatus.POST_NOT_FOUND, PostStatus.POST_DELETED])
     @GetMapping("/{postId}")
     override fun getPostDetail(
         @PathVariable postId: UUID,

@@ -68,6 +68,7 @@ class PostWriteServiceValidationTest {
             organizationFollowRepository = mockk(),
             postPermissionPolicy = PostPermissionPolicy(mockk(), emptyPostCoauthorRepository()),
             postCoauthorRepository = emptyPostCoauthorRepository(),
+            deletedPostRepository = mockk(relaxed = true),
             seriesPostService = mockk(),
         )
 

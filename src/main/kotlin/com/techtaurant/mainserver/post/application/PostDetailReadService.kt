@@ -9,6 +9,7 @@ import com.techtaurant.mainserver.post.dto.PostDetailResponse
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.post.infrastructure.out.DeletedPostRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostCoauthorRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostLikeLogRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostReadLogRepository
@@ -34,6 +35,7 @@ class PostDetailReadService(
     private val postOrganizationResolver: PostOrganizationResolver,
     private val postCoauthorResolver: PostCoauthorResolver,
     private val postCoauthorRepository: PostCoauthorRepository,
+    private val deletedPostRepository: DeletedPostRepository,
 ) {
     /**
      * 게시물 상세 정보를 조회합니다.
@@ -43,7 +45,7 @@ class PostDetailReadService(
      * @param postId 게시물 ID
      * @param userId 조회한 사용자 ID (비회원인 경우 null)
      * @return 게시물 상세 응답 DTO
-     * @throws ApiException 게시물이 존재하지 않거나 권한이 없는 경우 POST_NOT_FOUND
+     * @throws ApiException 게시물이 존재하지 않거나 권한이 없는 경우 POST_NOT_FOUND, 공개된 채로 지운 게시물이면 POST_DELETED
      */
     @Transactional(readOnly = true)
     fun getPostDetail(
@@ -81,7 +83,7 @@ class PostDetailReadService(
     ): Post {
         val post =
             postRepository.findPostDetailByIdForViewer(postId, userId)
-                ?: throw ApiException(PostStatus.POST_NOT_FOUND)
+                ?: throw ApiException(resolveMissingPostStatus(postId))
 
         if (post.status != PostStatusEnum.PUBLISHED) {
             if (userId == null || !isWriter(post, userId)) {
@@ -91,6 +93,9 @@ class PostDetailReadService(
 
         return post
     }
+
+    private fun resolveMissingPostStatus(postId: UUID): PostStatus =
+        if (deletedPostRepository.existsByPostId(postId)) PostStatus.POST_DELETED else PostStatus.POST_NOT_FOUND
 
     // 공동 저자는 글을 고칠 수 있으므로 비공개·임시 저장 글도 작성자처럼 읽을 수 있어야 한다.
     private fun isWriter(

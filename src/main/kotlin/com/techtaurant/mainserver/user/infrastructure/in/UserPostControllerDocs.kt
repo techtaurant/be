@@ -59,7 +59,7 @@ interface UserPostControllerDocs {
     @ApiErrorCodeResponses(
         [
             ApiErrorCodeResponse(JwtStatus::class, ["AUTHENTICATION_REQUIRED"]),
-            ApiErrorCodeResponse(PostStatus::class, ["POST_NOT_FOUND"]),
+            ApiErrorCodeResponse(PostStatus::class, ["POST_NOT_FOUND", "POST_DELETED"]),
             ApiErrorCodeResponse(DefaultStatus::class, ["UNKNOWN_EXCEPTION"]),
         ],
     )

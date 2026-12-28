@@ -20,6 +20,7 @@ import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.post.infrastructure.out.CategoryRepository
+import com.techtaurant.mainserver.post.infrastructure.out.DeletedPostRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostCoauthorRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.series.application.SeriesPostService
@@ -29,6 +30,7 @@ import com.techtaurant.mainserver.user.infrastructure.out.UserFollowRepository
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
 import java.util.UUID
 
 @Service
@@ -46,6 +48,7 @@ class PostWriteService(
     private val organizationFollowRepository: OrganizationFollowRepository,
     private val postPermissionPolicy: PostPermissionPolicy,
     private val postCoauthorRepository: PostCoauthorRepository,
+    private val deletedPostRepository: DeletedPostRepository,
     private val seriesPostService: SeriesPostService,
 ) {
     companion object {
@@ -279,6 +282,7 @@ class PostWriteService(
     /**
      * 게시물을 삭제합니다.
      * 연관된 S3 첨부파일과 DB 레코드를 함께 삭제합니다.
+     * 공개 글이면 지운 글과 없는 글을 구분해 응답하도록 ID와 지운 시각을 남깁니다.
      * 조직 관리자는 다른 멤버의 조직 글도 지울 수 있고, 그때는 작성자에게 관리자 삭제 알림을 보냅니다.
      *
      * @param postId 게시물 ID
@@ -300,6 +304,9 @@ class PostWriteService(
 
         post.thumbnailImage = null
         attachmentService.deleteAttachmentsByReference(postId, AttachmentReferenceType.POST)
+        if (post.status == PostStatusEnum.PUBLISHED) {
+            deletedPostRepository.save(postId, Instant.now())
+        }
         postRepository.delete(post)
 
         val authorId = post.author.id!!

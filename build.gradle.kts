@@ -144,6 +144,7 @@ val jooqCodegenTables =
         "categories",
         "comment_like_log",
         "comments",
+        "deleted_posts",
         "link_crawl_batches",
         "link_crawl_failed_jobs",
         "link_crawl_runs",

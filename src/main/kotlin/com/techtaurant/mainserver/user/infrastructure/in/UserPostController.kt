@@ -52,7 +52,7 @@ class UserPostController(
         )
     }
 
-    @ApiErrorResponses(posts = [PostStatus.POST_NOT_FOUND], includeAuthenticationErrors = true)
+    @ApiErrorResponses(posts = [PostStatus.POST_NOT_FOUND, PostStatus.POST_DELETED], includeAuthenticationErrors = true)
     @GetMapping("/{postId}")
     override fun getMyPostDetail(
         @AuthenticationPrincipal userId: UUID,

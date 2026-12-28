@@ -85,7 +85,7 @@ class PostController(
         return ApiResponse.ok(postListReadService.getMyDrafts(userId, cursor, size))
     }
 
-    @ApiErrorResponses(posts = [PostStatus.POST_NOT_FOUND], includeAuthenticationErrors = true)
+    @ApiErrorResponses(posts = [PostStatus.POST_NOT_FOUND, PostStatus.POST_DELETED], includeAuthenticationErrors = true)
     @GetMapping("/drafts/{postId}")
     override fun getDraftDetail(
         @PathVariable postId: UUID,

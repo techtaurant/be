@@ -8,6 +8,7 @@ import com.techtaurant.mainserver.jooq.tables.Attachments
 import com.techtaurant.mainserver.jooq.tables.Categories
 import com.techtaurant.mainserver.jooq.tables.CommentLikeLog
 import com.techtaurant.mainserver.jooq.tables.Comments
+import com.techtaurant.mainserver.jooq.tables.DeletedPosts
 import com.techtaurant.mainserver.jooq.tables.LinkCrawlBatches
 import com.techtaurant.mainserver.jooq.tables.LinkCrawlFailedJobs
 import com.techtaurant.mainserver.jooq.tables.LinkCrawlRuns
@@ -51,6 +52,7 @@ import com.techtaurant.mainserver.jooq.tables.records.AttachmentsRecord
 import com.techtaurant.mainserver.jooq.tables.records.CategoriesRecord
 import com.techtaurant.mainserver.jooq.tables.records.CommentLikeLogRecord
 import com.techtaurant.mainserver.jooq.tables.records.CommentsRecord
+import com.techtaurant.mainserver.jooq.tables.records.DeletedPostsRecord
 import com.techtaurant.mainserver.jooq.tables.records.LinkCrawlBatchesRecord
 import com.techtaurant.mainserver.jooq.tables.records.LinkCrawlFailedJobsRecord
 import com.techtaurant.mainserver.jooq.tables.records.LinkCrawlRunsRecord
@@ -108,6 +110,7 @@ val CATEGORIES_USER_PATH_UNIQUE: UniqueKey<CategoriesRecord> = Internal.createUn
 val COMMENT_LIKE_LOG_COMMENT_ID_USER_ID_KEY: UniqueKey<CommentLikeLogRecord> = Internal.createUniqueKey(CommentLikeLog.COMMENT_LIKE_LOG, DSL.name("comment_like_log_comment_id_user_id_key"), arrayOf(CommentLikeLog.COMMENT_LIKE_LOG.COMMENT_ID, CommentLikeLog.COMMENT_LIKE_LOG.USER_ID), true)
 val COMMENT_LIKE_LOG_PKEY: UniqueKey<CommentLikeLogRecord> = Internal.createUniqueKey(CommentLikeLog.COMMENT_LIKE_LOG, DSL.name("comment_like_log_pkey"), arrayOf(CommentLikeLog.COMMENT_LIKE_LOG.ID), true)
 val COMMENTS_PKEY: UniqueKey<CommentsRecord> = Internal.createUniqueKey(Comments.COMMENTS, DSL.name("comments_pkey"), arrayOf(Comments.COMMENTS.ID), true)
+val DELETED_POSTS_PKEY: UniqueKey<DeletedPostsRecord> = Internal.createUniqueKey(DeletedPosts.DELETED_POSTS, DSL.name("deleted_posts_pkey"), arrayOf(DeletedPosts.DELETED_POSTS.POST_ID), true)
 val LINK_CRAWL_BATCHES_PKEY: UniqueKey<LinkCrawlBatchesRecord> = Internal.createUniqueKey(LinkCrawlBatches.LINK_CRAWL_BATCHES, DSL.name("link_crawl_batches_pkey"), arrayOf(LinkCrawlBatches.LINK_CRAWL_BATCHES.ID), true)
 val LINK_CRAWL_FAILED_JOBS_PKEY: UniqueKey<LinkCrawlFailedJobsRecord> = Internal.createUniqueKey(LinkCrawlFailedJobs.LINK_CRAWL_FAILED_JOBS, DSL.name("link_crawl_failed_jobs_pkey"), arrayOf(LinkCrawlFailedJobs.LINK_CRAWL_FAILED_JOBS.ID), true)
 val UK_LINK_CRAWL_FAILED_JOBS_BATCH_ARTICLE_URL: UniqueKey<LinkCrawlFailedJobsRecord> = Internal.createUniqueKey(LinkCrawlFailedJobs.LINK_CRAWL_FAILED_JOBS, DSL.name("uk_link_crawl_failed_jobs_batch_article_url"), arrayOf(LinkCrawlFailedJobs.LINK_CRAWL_FAILED_JOBS.BATCH_ID, LinkCrawlFailedJobs.LINK_CRAWL_FAILED_JOBS.ARTICLE_URL), true)
