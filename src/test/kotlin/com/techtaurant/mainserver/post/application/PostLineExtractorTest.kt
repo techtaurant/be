@@ -231,6 +231,61 @@ class PostLineExtractorTest {
                     "> ~~~js\n> const count = 1\n뒤의 문단이다.",
                     listOf(2 to true, 3 to false),
                 ),
+                arguments(
+                    "네 칸 들여 쓴 울타리 줄은 바깥 코드를 닫지 않는다",
+                    "~~~md\n1. 단계\n\n    ~~~js\n    run()\n    ~~~\n~~~\n\n뒤의 문단이다.\n\n## 제목",
+                    listOf(2 to true, 4 to true, 5 to true, 6 to true, 9 to false),
+                ),
+                arguments(
+                    "탭으로 들여 쓴 울타리 줄은 바깥 코드를 닫지 않는다",
+                    "~~~md\n\t~~~\n~~~\n\n뒤의 문단이다.",
+                    listOf(2 to true, 5 to false),
+                ),
+                arguments(
+                    "인용 안에서 네 칸 들여 쓴 울타리 줄은 바깥 코드를 닫지 않는다",
+                    "> ~~~md\n>     ~~~\n> ~~~\n\n뒤의 문단이다.",
+                    listOf(2 to true, 5 to false),
+                ),
+                arguments(
+                    "목록 안에서 네 칸 더 들여 쓴 울타리 줄은 바깥 코드를 닫지 않는다",
+                    "- 항목\n  ~~~md\n      ~~~\n  ~~~\n\n뒤의 문단이다.",
+                    listOf(1 to false, 3 to true, 6 to false),
+                ),
+                arguments(
+                    "세 칸 들여 쓴 울타리 줄은 코드를 닫는다",
+                    "~~~js\nconst count = 1\n   ~~~\n\n뒤의 문단이다.",
+                    listOf(2 to true, 5 to false),
+                ),
+                arguments(
+                    "목록 안에서 네 칸 들여 써서 연 울타리는 같은 자리의 울타리 줄이 닫는다",
+                    "1. 단계\n\n    ~~~js\n    run()\n    ~~~\n\n뒤의 문단이다.",
+                    listOf(1 to false, 4 to true, 7 to false),
+                ),
+                arguments(
+                    "인용 표시 뒤의 한 칸은 들여쓰기로 세지 않는다",
+                    ">~~~js\n> run()\n>    ~~~\n\n뒤의 문단이다.",
+                    listOf(2 to true, 5 to false),
+                ),
+                arguments(
+                    "인용 안의 목록에서 연 울타리",
+                    "> - ~~~js\n>   run()\n>   ~~~\n\n뒤의 문단이다.",
+                    listOf(2 to true, 5 to false),
+                ),
+                arguments(
+                    "여는 줄보다 짧은 백틱은 코드를 닫지 않는다",
+                    "````md\n```js\nrun()\n```\n````\n\n뒤의 문단이다.",
+                    listOf(2 to true, 3 to true, 4 to true, 7 to false),
+                ),
+                arguments(
+                    "여는 줄과 다른 글자의 울타리는 코드를 닫지 않는다",
+                    "~~~md\n```\nrun()\n```\n~~~\n\n뒤의 문단이다.",
+                    listOf(2 to true, 3 to true, 4 to true, 7 to false),
+                ),
+                arguments(
+                    "코드 안에서 제목, 표, 이미지처럼 생긴 줄",
+                    "~~~md\n# 주석\n| 항목 | 값 |\n![구조](https://example.com/a.png)\n~~~",
+                    listOf(2 to true, 3 to true, 4 to true),
+                ),
             )
     }
 }
