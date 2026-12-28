@@ -4,8 +4,10 @@ import com.techtaurant.mainserver.common.jooq.containsIgnoreCase
 import com.techtaurant.mainserver.jooq.tables.Organizations.Companion.ORGANIZATIONS
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
 import com.techtaurant.mainserver.jooq.tables.UserBans.Companion.USER_BANS
+import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import org.jooq.Condition
+import org.jooq.Field
 import org.jooq.impl.DSL
 import java.util.UUID
 
@@ -30,13 +32,28 @@ object SearchTargets {
             visibilityCondition = DSL.noCondition(),
         )
 
-    private fun postVisibilityCondition(viewerId: UUID?): Condition {
-        val publishedCondition = POSTS.STATUS.eq(PostStatusEnum.PUBLISHED)
+    fun user(viewerId: UUID?): SearchTarget =
+        SearchTarget(
+            table = USERS,
+            idField = USERS.ID,
+            createdAtField = USERS.CREATED_AT_UTC,
+            nameFields = listOf(USERS.NAME),
+            otherMatchCondition = { DSL.falseCondition() },
+            visibilityCondition = notBannedCondition(viewerId, USERS.ID),
+        )
+
+    private fun postVisibilityCondition(viewerId: UUID?): Condition =
+        POSTS.STATUS.eq(PostStatusEnum.PUBLISHED).and(notBannedCondition(viewerId, POSTS.AUTHOR_ID))
+
+    private fun notBannedCondition(
+        viewerId: UUID?,
+        userIdField: Field<UUID?>,
+    ): Condition {
         if (viewerId == null) {
-            return publishedCondition
+            return DSL.noCondition()
         }
-        return publishedCondition.andNotExists(
-            DSL.selectOne().from(USER_BANS).where(USER_BANS.USER_ID.eq(viewerId)).and(USER_BANS.BANNED_USER_ID.eq(POSTS.AUTHOR_ID)),
+        return DSL.notExists(
+            DSL.selectOne().from(USER_BANS).where(USER_BANS.USER_ID.eq(viewerId)).and(USER_BANS.BANNED_USER_ID.eq(userIdField)),
         )
     }
 }

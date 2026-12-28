@@ -11,9 +11,13 @@ import com.techtaurant.mainserver.search.dto.SearchExcerptResponse
 import com.techtaurant.mainserver.search.dto.SearchKeyword
 import com.techtaurant.mainserver.search.dto.SearchOrganizationResponse
 import com.techtaurant.mainserver.search.dto.SearchPostResponse
+import com.techtaurant.mainserver.search.dto.SearchUserResponse
 import com.techtaurant.mainserver.search.infrastructure.out.SearchMatchRepository
 import com.techtaurant.mainserver.search.infrastructure.out.SearchTarget
 import com.techtaurant.mainserver.search.infrastructure.out.SearchTargets
+import com.techtaurant.mainserver.user.application.UserSummaryReadService
+import com.techtaurant.mainserver.user.infrastructure.out.UserFollowRepository
+import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -27,6 +31,9 @@ class SearchReadService(
     private val organizationMemberRepository: OrganizationMemberRepository,
     private val organizationFollowRepository: OrganizationFollowRepository,
     private val postOrganizationResolver: PostOrganizationResolver,
+    private val userRepository: UserRepository,
+    private val userFollowRepository: UserFollowRepository,
+    private val userSummaryReadService: UserSummaryReadService,
     private val searchExcerptExtractor: SearchExcerptExtractor,
 ) {
     fun getSearchPosts(
@@ -42,6 +49,13 @@ class SearchReadService(
         size: Int,
     ): CursorPageResponse<SearchOrganizationResponse> =
         getSearchPage(SearchTargets.organization(), keyword, cursor, size, ::getOrganizationResponses)
+
+    fun getSearchUsers(
+        keyword: String,
+        cursor: String?,
+        size: Int,
+        viewerId: UUID?,
+    ): CursorPageResponse<SearchUserResponse> = getSearchPage(SearchTargets.user(viewerId), keyword, cursor, size, ::getUserResponses)
 
     private fun <T> getSearchPage(
         target: SearchTarget,
@@ -106,6 +120,23 @@ class SearchReadService(
                 logoUrl = organizationSummaryById[organizationId]?.logoUrl,
                 memberCount = memberCountById[organizationId] ?: 0,
                 followerCount = followerCountById[organizationId] ?: 0,
+            )
+        }
+    }
+
+    private fun getUserResponses(
+        userIds: List<UUID>,
+        keyword: SearchKeyword,
+    ): List<SearchUserResponse> {
+        val userSummaryById = userSummaryReadService.getUserSummaries(userIds)
+        val bioById = userRepository.findAllById(userIds).associate { it.id!! to it.bio }
+        val followerCountById = userFollowRepository.countByFollowingIds(userIds)
+
+        return userIds.mapNotNull { userSummaryById[it] }.map { user ->
+            SearchUserResponse(
+                user = user,
+                excerpt = getIntroductionExcerpt(bioById[user.id], keyword),
+                followerCount = followerCountById[user.id] ?: 0,
             )
         }
     }
