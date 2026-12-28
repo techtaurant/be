@@ -30,6 +30,48 @@ class MessageJooqRepository(
         return message
     }
 
+    override fun saveReply(message: Message): Message {
+        val messageId = message.id ?: UuidCreator.getTimeOrderedEpoch().also { message.id = it }
+        insertMessage(messageId, message)
+        return message
+    }
+
+    override fun incrementRootReplyCount(rootMessageId: UUID): Message? =
+        dsl.update(MESSAGES)
+            .set(MESSAGES.REPLY_COUNT, MESSAGES.REPLY_COUNT.plus(1L))
+            .where(MESSAGES.ID.eq(rootMessageId))
+            .and(MESSAGES.DELETED_AT_UTC.isNull)
+            .returning()
+            .fetchOne()
+            ?.toMessage()
+
+    override fun incrementAncestorReplyCounts(
+        parentMessageId: UUID,
+        rootMessageId: UUID,
+    ) {
+        val ancestors = DSL.table(DSL.name("ancestors"))
+        val ancestorId = DSL.field(DSL.name("ancestors", "id"), MESSAGES.ID.dataType)
+        val ancestorParentId = DSL.field(DSL.name("ancestors", "parent_message_id"), MESSAGES.PARENT_MESSAGE_ID.dataType)
+        val ancestorsQuery =
+            DSL.name("ancestors").fields("id", "parent_message_id").`as`(
+                DSL.select(MESSAGES.ID, MESSAGES.PARENT_MESSAGE_ID)
+                    .from(MESSAGES)
+                    .where(MESSAGES.ID.eq(parentMessageId))
+                    .unionAll(
+                        DSL.select(MESSAGES.ID, MESSAGES.PARENT_MESSAGE_ID)
+                            .from(MESSAGES)
+                            .join(ancestors).on(MESSAGES.ID.eq(ancestorParentId)),
+                    ),
+            )
+
+        dsl.withRecursive(ancestorsQuery)
+            .update(MESSAGES)
+            .set(MESSAGES.REPLY_COUNT, MESSAGES.REPLY_COUNT.plus(1L))
+            .where(MESSAGES.ID.`in`(DSL.select(ancestorId).from(ancestors)))
+            .and(MESSAGES.ID.ne(rootMessageId))
+            .execute()
+    }
+
     override fun findById(id: UUID): Message? = dsl.selectFrom(MESSAGES).where(MESSAGES.ID.eq(id)).fetchOne()?.toMessage()
 
     override fun findByIds(ids: Collection<UUID>): List<Message> {

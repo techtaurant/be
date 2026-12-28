@@ -10,6 +10,17 @@ interface MessageRepository {
         tagIds: List<UUID>,
     ): Message
 
+    fun saveReply(message: Message): Message
+
+    /** 맨 위 메시지를 잠그며 답글 수를 올린다. 지웠으면 바꾸지 않고 null을 돌려준다. */
+    fun incrementRootReplyCount(rootMessageId: UUID): Message?
+
+    /** 부모부터 맨 위 메시지 바로 아래까지 답글 수를 올린다. */
+    fun incrementAncestorReplyCounts(
+        parentMessageId: UUID,
+        rootMessageId: UUID,
+    )
+
     fun findById(id: UUID): Message?
 
     fun findByIds(ids: Collection<UUID>): List<Message>
