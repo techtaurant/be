@@ -17,6 +17,11 @@ import com.techtaurant.mainserver.jooq.tables.LinkReadLog
 import com.techtaurant.mainserver.jooq.tables.LinkTags
 import com.techtaurant.mainserver.jooq.tables.LinkViewLog
 import com.techtaurant.mainserver.jooq.tables.Links
+import com.techtaurant.mainserver.jooq.tables.MessageLikeLog
+import com.techtaurant.mainserver.jooq.tables.MessageMentions
+import com.techtaurant.mainserver.jooq.tables.MessageReposts
+import com.techtaurant.mainserver.jooq.tables.MessageRooms
+import com.techtaurant.mainserver.jooq.tables.Messages
 import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
@@ -127,6 +132,31 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
      * The table <code>public.links</code>.
      */
     val LINKS: Links get() = Links.LINKS
+
+    /**
+     * The table <code>public.message_like_log</code>.
+     */
+    val MESSAGE_LIKE_LOG: MessageLikeLog get() = MessageLikeLog.MESSAGE_LIKE_LOG
+
+    /**
+     * The table <code>public.message_mentions</code>.
+     */
+    val MESSAGE_MENTIONS: MessageMentions get() = MessageMentions.MESSAGE_MENTIONS
+
+    /**
+     * The table <code>public.message_reposts</code>.
+     */
+    val MESSAGE_REPOSTS: MessageReposts get() = MessageReposts.MESSAGE_REPOSTS
+
+    /**
+     * 맨 위 메시지가 보이는 방. 답글은 행을 갖지 않는다
+     */
+    val MESSAGE_ROOMS: MessageRooms get() = MessageRooms.MESSAGE_ROOMS
+
+    /**
+     * 방에 올라가는 메시지와 답글
+     */
+    val MESSAGES: Messages get() = Messages.MESSAGES
 
     /**
      * The table <code>public.notification_arguments</code>.
@@ -269,6 +299,11 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
         LinkTags.LINK_TAGS,
         LinkViewLog.LINK_VIEW_LOG,
         Links.LINKS,
+        MessageLikeLog.MESSAGE_LIKE_LOG,
+        MessageMentions.MESSAGE_MENTIONS,
+        MessageReposts.MESSAGE_REPOSTS,
+        MessageRooms.MESSAGE_ROOMS,
+        Messages.MESSAGES,
         NotificationArguments.NOTIFICATION_ARGUMENTS,
         NotificationRecipients.NOTIFICATION_RECIPIENTS,
         Notifications.NOTIFICATIONS,
