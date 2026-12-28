@@ -4,6 +4,7 @@ import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.jooq.tables.RoomMembers.Companion.ROOM_MEMBERS
 import com.techtaurant.mainserver.room.entity.RoomMember
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import java.time.ZoneOffset
 import java.util.UUID
@@ -36,4 +37,18 @@ class RoomMemberJooqRepository(
             .fetch(ROOM_MEMBERS.TAG_ID)
             .filterNotNull()
             .toSet()
+
+    override fun countMembersByRoomIds(roomIds: Collection<UUID>): Map<UUID, Long> {
+        if (roomIds.isEmpty()) return emptyMap()
+
+        val memberCountByRoomId =
+            dsl.select(ROOM_MEMBERS.TAG_ID, DSL.count())
+                .from(ROOM_MEMBERS)
+                .where(ROOM_MEMBERS.TAG_ID.`in`(roomIds))
+                .and(ROOM_MEMBERS.JOINED_AT_UTC.isNotNull)
+                .groupBy(ROOM_MEMBERS.TAG_ID)
+                .fetch()
+                .associate { requireNotNull(it.value1()) to it.value2().toLong() }
+        return roomIds.associateWith { memberCountByRoomId[it] ?: 0L }
+    }
 }
