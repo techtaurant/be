@@ -52,6 +52,7 @@ class UserWriteServiceTest {
                 identifier = "google-${UUID.randomUUID()}",
                 role = UserRole.USER,
                 profileImageUrl = "https://example.com/default-profile.jpg",
+                handle = "hana.dev",
             ).apply { id = UUID.randomUUID() }
 
         every { userRepository.findById(user.id!!) } returns Optional.of(user)
