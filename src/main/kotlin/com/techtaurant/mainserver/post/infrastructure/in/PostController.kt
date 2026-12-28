@@ -53,7 +53,7 @@ class PostController(
             PostStatus.COAUTHOR_NOT_ORGANIZATION_MEMBER,
         ],
         series = [SeriesStatus.SERIES_NOT_FOUND, SeriesStatus.CANNOT_MODIFY_OTHERS_SERIES, SeriesStatus.SERIES_POST_NOT_ALLOWED],
-        tags = [TagStatus.TAG_NAME_TOO_LONG],
+        tags = [TagStatus.TAG_COUNT_EXCEEDED, TagStatus.TAG_NAME_TOO_LONG],
         users = [UserStatus.ID_NOT_FOUND],
         includeAuthenticationErrors = true,
         includeValidationError = true,
@@ -81,7 +81,7 @@ class PostController(
             PostStatus.COAUTHOR_NOT_ORGANIZATION_MEMBER,
         ],
         series = [SeriesStatus.SERIES_NOT_FOUND, SeriesStatus.CANNOT_MODIFY_OTHERS_SERIES, SeriesStatus.SERIES_POST_NOT_ALLOWED],
-        tags = [TagStatus.TAG_NAME_TOO_LONG],
+        tags = [TagStatus.TAG_COUNT_EXCEEDED, TagStatus.TAG_NAME_TOO_LONG],
         includeAuthenticationErrors = true,
         includeValidationError = true,
     )

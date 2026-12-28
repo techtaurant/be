@@ -1,7 +1,6 @@
 package com.techtaurant.mainserver.post.dto
 
 import com.techtaurant.mainserver.post.entity.Post
-import com.techtaurant.mainserver.post.entity.TaggedContent
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.series.dto.SeriesTitleLength
 import io.swagger.v3.oas.annotations.media.ArraySchema
@@ -43,8 +42,10 @@ data class CreatePostRequest(
     val content: String? = null,
     @field:Schema(description = "카테고리 경로 (슬래시로 구분, 최대 5단계)", example = "java/spring/deepdive")
     val categoryPath: String? = null,
-    @field:Size(max = TaggedContent.MAX_TAG_COUNT, message = "태그는 최대 10개까지 설정할 수 있습니다")
-    @field:ArraySchema(maxItems = TaggedContent.MAX_TAG_COUNT, schema = Schema(description = "태그명", example = "spring"))
+    @field:ArraySchema(
+        schema = Schema(description = "태그명", example = "spring"),
+        arraySchema = Schema(description = "태그 목록 (대소문자, 앞의 #, 앞뒤 공백만 다른 이름은 하나로 세어 최대 10개)"),
+    )
     val tags: List<String>? = null,
     @field:Schema(description = "게시물에 연결할 attachment ID 목록", example = "[\"01234567-89ab-cdef-0123-456789abcdef\"]")
     val attachmentIds: List<UUID>? = null,
