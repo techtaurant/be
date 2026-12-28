@@ -1,0 +1,40 @@
+package com.techtaurant.mainserver.search.infrastructure.`in`
+
+import com.techtaurant.mainserver.common.dto.ApiResponse
+import com.techtaurant.mainserver.common.dto.CursorPageResponse
+import com.techtaurant.mainserver.search.application.SearchReadService
+import com.techtaurant.mainserver.search.dto.SearchPostResponse
+import com.techtaurant.mainserver.security.SecurityConstants
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Pattern
+import jakarta.validation.constraints.Size
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.validation.annotation.Validated
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
+
+@RestController
+@RequestMapping("${SecurityConstants.OPEN_API_PREFIX}/search")
+@Validated
+class SearchOpenApiController(
+    private val searchReadService: SearchReadService,
+) : SearchOpenApiControllerDocs {
+    @GetMapping("/posts")
+    override fun getSearchPosts(
+        @RequestParam(required = false)
+        @NotBlank
+        // @NotBlank는 전각 공백을, \s는 U+001C~U+001F를 공백으로 보지 않아 섞어 쓰면 빈 검색어가 된다.
+        @Pattern(regexp = "(?sU).*[^\\s\\x1C-\\x1F].*", message = "{jakarta.validation.constraints.NotBlank.message}")
+        @Size(max = 100)
+        keyword: String?,
+        @RequestParam(required = false) cursor: String?,
+        @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
+        @AuthenticationPrincipal viewerId: UUID?,
+    ): ApiResponse<CursorPageResponse<SearchPostResponse>> =
+        ApiResponse.ok(searchReadService.getSearchPosts(requireNotNull(keyword), cursor, size, viewerId))
+}
