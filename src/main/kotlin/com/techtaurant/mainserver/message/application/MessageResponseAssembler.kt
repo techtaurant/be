@@ -21,7 +21,9 @@ class MessageResponseAssembler(
     private val userSummaryReadService: UserSummaryReadService,
     private val userBanService: UserBanService,
     private val bannedUserMaskingService: BannedUserMaskingService,
+    private val messagePostSummaryReadService: MessagePostSummaryReadService,
 ) {
+    /** 볼 수 있는 메시지와 글인지는 확인하지 않는다. 그 확인은 메시지를 고르는 쪽이 한다. */
     fun assemble(
         messages: List<Message>,
         viewerId: UUID?,
@@ -36,6 +38,7 @@ class MessageResponseAssembler(
         val roomsByMessageId = messageRepository.findRoomsByMessageIds(messages.map { it.topMessageId() }.distinct())
         val likeStatusByMessageId = findLikeStatuses(messages, viewerId)
         val mentionsByMessageId = messageMentionRepository.findByMessageIds(messages.map { it.id!! })
+        val postSummaryById = messagePostSummaryReadService.getPostSummaries(messages.mapNotNull { it.postId }.distinct())
 
         return messages.map { message ->
             MessageResponse(
@@ -53,6 +56,7 @@ class MessageResponseAssembler(
                 parentMessageId = message.parentMessageId,
                 rootMessageId = message.rootMessageId,
                 parentAuthor = parentAuthorIdByReplyId[message.parentMessageId]?.let { userById.getValue(it) },
+                post = message.postId?.let { postSummaryById[it] },
                 createdAt = message.createdAt,
             )
         }.map { if (it.author.id in bannedUserIds) maskBannedReply(it) else it }

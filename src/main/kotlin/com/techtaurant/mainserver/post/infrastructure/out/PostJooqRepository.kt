@@ -15,6 +15,7 @@ import com.techtaurant.mainserver.jooq.tables.records.PostsRecord
 import com.techtaurant.mainserver.jooq.tables.records.TagsRecord
 import com.techtaurant.mainserver.post.application.PostWithSortValue
 import com.techtaurant.mainserver.post.dto.PostCursor
+import com.techtaurant.mainserver.post.dto.PostForMessageSummary
 import com.techtaurant.mainserver.post.dto.PostForSitemap
 import com.techtaurant.mainserver.post.entity.Category
 import com.techtaurant.mainserver.post.entity.Post
@@ -31,6 +32,7 @@ import org.jooq.Field
 import org.jooq.Record
 import org.jooq.TableField
 import org.jooq.impl.DSL
+import org.jooq.impl.SQLDataType
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.LocalDate
@@ -39,6 +41,8 @@ import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import java.util.Optional
 import java.util.UUID
+
+private const val MESSAGE_SUMMARY_PREVIEW_LENGTH = 300
 
 /** 게시물 목록/상세 read model을 jOOQ로 조립한다. */
 @Repository
@@ -346,6 +350,37 @@ class PostJooqRepository(
             .orderBy(POSTS.ID)
             .limit(limit)
             .fetch { PostForSitemap(requireNotNull(it.value1()), requireNotNull(it.value2()).toInstant()) }
+
+    override fun findPostsForMessageSummary(postIds: Collection<UUID>): List<PostForMessageSummary> {
+        val contentPreview = DSL.left(POSTS.CONTENT, MESSAGE_SUMMARY_PREVIEW_LENGTH)
+        val characterCount = DSL.charLength(POSTS.CONTENT)
+        val referencedAttachmentIds =
+            DSL.field(
+                "ARRAY(SELECT (regexp_matches({0}, {1}, 'g'))[1])",
+                SQLDataType.CLOB.array(),
+                POSTS.CONTENT,
+                DSL.value(Post.ATTACHMENT_ID_PATTERN.pattern),
+            )
+
+        return dsl.select(POSTS.ID, POSTS.TITLE, POSTS.SUBTITLE, POSTS.ORGANIZATION_ID, POSTS.THUMBNAIL_IMAGE, CATEGORIES.PATH)
+            .select(contentPreview, characterCount, referencedAttachmentIds)
+            .from(POSTS)
+            .leftJoin(CATEGORIES).on(CATEGORIES.ID.eq(POSTS.CATEGORY_ID))
+            .where(POSTS.ID.`in`(postIds))
+            .fetch { record ->
+                PostForMessageSummary(
+                    id = requireNotNull(record[POSTS.ID]),
+                    title = requireNotNull(record[POSTS.TITLE]),
+                    subtitle = record[POSTS.SUBTITLE],
+                    organizationId = record[POSTS.ORGANIZATION_ID],
+                    categoryPath = record[CATEGORIES.PATH],
+                    thumbnailImage = record[POSTS.THUMBNAIL_IMAGE],
+                    contentPreview = requireNotNull(record[contentPreview]),
+                    characterCount = requireNotNull(record[characterCount]),
+                    referencedAttachmentIds = requireNotNull(record[referencedAttachmentIds]).map { UUID.fromString(it) },
+                )
+            }
+    }
 
     override fun findPublishedPostsByIdIn(postIds: List<UUID>): List<Post> =
         fetchPosts(fetchPostIds(POSTS.ID.`in`(postIds).and(POSTS.STATUS.eq(PostStatusEnum.PUBLISHED))))
