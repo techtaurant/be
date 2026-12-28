@@ -31,6 +31,7 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
+private const val TAG_COUNT_EXCEEDED_STATUS = 2010
 private const val TAG_NAME_TOO_LONG_STATUS = 2015
 
 @DisplayName("태그 이름 규칙과 방을 연 사람의 참여 통합 테스트")
@@ -134,6 +135,50 @@ class TagResolutionIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("서로 다른 태그가 10개를 넘으면 글을 쓸 때도 고칠 때도 태그 개수 오류로 거절한다")
+    fun createAndUpdatePost_moreThan10Tags_returnsTagCountExceeded() {
+        // Given
+        val elevenTagNames = (1..11).map { "tag$it" }
+        val postId = createPost(author, listOf("kotlin")).extract().path<String>("data.id")
+
+        // When
+        val createResponse = createPost(author, elevenTagNames, expectedStatusCode = HttpStatus.BAD_REQUEST)
+        val updateResponse = updatePost(author, postId, mapOf("tags" to elevenTagNames), expectedStatusCode = HttpStatus.BAD_REQUEST)
+
+        // Then
+        createResponse.body("status", equalTo(TAG_COUNT_EXCEEDED_STATUS))
+        updateResponse.body("status", equalTo(TAG_COUNT_EXCEEDED_STATUS))
+        assertThat(findTagNames()).containsExactly("kotlin")
+    }
+
+    @Test
+    @DisplayName("보낸 이름이 10개를 넘어도 중복을 빼고 10개면 글을 쓸 수 있다")
+    fun createPost_10TagsAfterRemovingDuplicates_succeeds() {
+        // Given
+        val tenTagNames = (1..10).map { "tag$it" }
+
+        // When
+        val response = createPost(author, tenTagNames + "#TAG1")
+
+        // Then
+        response.body("data.tags", equalTo(tenTagNames))
+    }
+
+    @Test
+    @DisplayName("보낸 이름이 10개를 넘어도 중복을 빼고 10개면 글을 고칠 수 있다")
+    fun updatePost_10TagsAfterRemovingDuplicates_succeeds() {
+        // Given
+        val tenTagNames = (1..10).map { "tag$it" }
+        val postId = createPost(author, listOf("kotlin")).extract().path<String>("data.id")
+
+        // When
+        val response = updatePost(author, postId, mapOf("tags" to tenTagNames + "#TAG1"))
+
+        // Then
+        response.body("data.tags", equalTo(tenTagNames))
+    }
+
+    @Test
     @DisplayName("같은 새 태그로 두 글을 동시에 발행하면 둘 다 성공하고 태그는 하나만 생긴다")
     fun createPost_concurrentlyWithSameNewTag_createsOneTag() {
         // Given
@@ -151,6 +196,30 @@ class TagResolutionIntegrationTest : IntegrationTest() {
         // Then
         assertThat(otherRequest).succeedsWithin(10, TimeUnit.SECONDS)
         assertThat(findTagNames()).containsExactly("Kotlin")
+    }
+
+    @Test
+    @DisplayName("같은 새 태그 둘을 반대 순서로 적은 두 글을 동시에 발행해도 둘 다 성공한다")
+    fun createPost_concurrentlyWithSameNewTagsInReverseOrder_succeeds() {
+        // Given
+        val otherAuthor = userRepository.saveTestUser()
+
+        // When
+        val otherRequest =
+            TransactionTemplate(transactionManager).execute {
+                // 첫 태그만 넣은 순간에 다른 요청이 끼어들게 한다.
+                tagRepository.insertIfAbsent(listOf(Tag("a")))
+                val waitingRequest =
+                    CompletableFuture
+                        .supplyAsync { createPost(otherAuthor, listOf("b", "a")) }
+                        .also { awaitRequestWaitingForThisTransaction() }
+                postWriteService.createPost(author.id!!, CreatePostRequest(title = "글", content = "본문", tags = listOf("a", "b")))
+                waitingRequest
+            }
+
+        // Then
+        assertThat(otherRequest).succeedsWithin(10, TimeUnit.SECONDS)
+        assertThat(findTagNames()).containsExactlyInAnyOrder("a", "b")
     }
 
     @Test
@@ -182,6 +251,19 @@ class TagResolutionIntegrationTest : IntegrationTest() {
 
         // Then
         assertThat(findRoomMemberIds("kotlin")).containsExactly(author.id)
+    }
+
+    @Test
+    @DisplayName("발행한 글을 비공개로 바꾸면서 새 태그를 넣으면 그 방에 참여하지 않는다")
+    fun updatePost_publishedToPrivateWithNewTag_doesNotJoin() {
+        // Given
+        val postId = createPost(author, emptyList()).extract().path<String>("data.id")
+
+        // When
+        updatePost(author, postId, mapOf("status" to PostStatusEnum.PRIVATE, "tags" to listOf("kotlin")))
+
+        // Then
+        assertThat(findRoomMemberIds("kotlin")).isEmpty()
     }
 
     @Test
@@ -227,6 +309,21 @@ class TagResolutionIntegrationTest : IntegrationTest() {
             )
     }
 
+    @Test
+    @DisplayName("글 쓰기와 글 고치기 API 문서의 400 예시에 태그 개수 오류가 있다")
+    fun apiDocs_createAndUpdatePost_documentTagCountExceeded() {
+        // When
+        val response = given().get("/v3/api-docs").then().statusCode(HttpStatus.OK.value())
+
+        // Then
+        listOf("'/api/posts'.post", "'/api/posts/{postId}'.patch").forEach { operation ->
+            response.body(
+                "paths.$operation.responses.'400'.content.'application/json'.examples.collect { it.value.value.status }",
+                hasItem(TAG_COUNT_EXCEEDED_STATUS),
+            )
+        }
+    }
+
     private fun createPost(
         author: User,
         tagNames: List<String>,
@@ -237,6 +334,19 @@ class TagResolutionIntegrationTest : IntegrationTest() {
             .contentType(ContentType.JSON)
             .body(mapOf("title" to "글", "content" to "본문", "tags" to tagNames, "status" to status))
             .post("/api/posts")
+            .then()
+            .statusCode(expectedStatusCode.value())
+
+    private fun updatePost(
+        author: User,
+        postId: String,
+        request: Map<String, Any>,
+        expectedStatusCode: HttpStatus = HttpStatus.OK,
+    ): ValidatableResponse =
+        jwtTokenProvider.requestAs(author)
+            .contentType(ContentType.JSON)
+            .body(request)
+            .patch("/api/posts/{postId}", postId)
             .then()
             .statusCode(expectedStatusCode.value())
 
