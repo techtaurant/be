@@ -49,11 +49,17 @@ data class MessageResponse(
     )
     val rootMessageId: UUID?,
     @field:Schema(
-        description = "부모 답글을 쓴 사람. 부모가 답글일 때만 있고, 맨 위 메시지와 거기에 바로 단 답글은 null입니다",
+        description = "부모 답글을 쓴 사람. 부모가 답글일 때만 있고, 맨 위 메시지와 거기에 바로 단 답글, 차단한 사람의 답글에 단 답글은 null입니다",
         requiredMode = Schema.RequiredMode.NOT_REQUIRED,
         nullable = true,
     )
     val parentAuthor: UserSummaryResponse? = null,
+    @field:Schema(
+        description = "내가 차단한 사람의 답글인지. true이면 쓴 사람과 내용이 가려집니다",
+        example = "false",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val isBanned: Boolean = false,
     @field:Schema(description = "작성 시각", example = "2026-12-25T00:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED)
     val createdAt: Instant,
 )

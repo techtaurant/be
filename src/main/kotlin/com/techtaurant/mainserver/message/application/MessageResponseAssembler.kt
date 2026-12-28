@@ -5,7 +5,10 @@ import com.techtaurant.mainserver.message.dto.MessageResponse
 import com.techtaurant.mainserver.message.entity.Message
 import com.techtaurant.mainserver.message.infrastructure.out.MessageLikeLogRepository
 import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
+import com.techtaurant.mainserver.user.application.BannedUserMaskingService
+import com.techtaurant.mainserver.user.application.UserBanService
 import com.techtaurant.mainserver.user.application.UserSummaryReadService
+import com.techtaurant.mainserver.user.dto.UserSummaryResponse
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -14,6 +17,8 @@ class MessageResponseAssembler(
     private val messageRepository: MessageRepository,
     private val messageLikeLogRepository: MessageLikeLogRepository,
     private val userSummaryReadService: UserSummaryReadService,
+    private val userBanService: UserBanService,
+    private val bannedUserMaskingService: BannedUserMaskingService,
 ) {
     fun assemble(
         messages: List<Message>,
@@ -23,7 +28,8 @@ class MessageResponseAssembler(
             return emptyList()
         }
 
-        val parentAuthorIdByReplyId = findParentAuthorIds(messages)
+        val bannedUserIds = userBanService.getBannedUserIds(viewerId)
+        val parentAuthorIdByReplyId = findParentAuthorIds(messages).filterValues { it !in bannedUserIds }
         val userById = userSummaryReadService.getUserSummaries(messages.map { it.authorId } + parentAuthorIdByReplyId.values)
         val roomsByMessageId = messageRepository.findRoomsByMessageIds(messages.map { it.topMessageId() }.distinct())
         val likeStatusByMessageId = findLikeStatuses(messages, viewerId)
@@ -45,7 +51,25 @@ class MessageResponseAssembler(
                 parentAuthor = parentAuthorIdByReplyId[message.parentMessageId]?.let { userById.getValue(it) },
                 createdAt = message.createdAt,
             )
-        }
+        }.map { if (it.author.id in bannedUserIds) maskBannedReply(it) else it }
+    }
+
+    // 차단한 사람의 맨 위 메시지는 목록과 한 건 조회에서 빠지므로 여기서 가려지는 것은 답글뿐이다.
+    private fun maskBannedReply(reply: MessageResponse): MessageResponse {
+        val maskedName = bannedUserMaskingService.maskAuthorName(reply.author.id)
+        val maskedAuthor =
+            UserSummaryResponse(
+                id = bannedUserMaskingService.maskAuthorId(reply.author.id),
+                name = maskedName,
+                handle = maskedName,
+                profileImageUrl = null,
+            )
+        return reply.copy(
+            author = maskedAuthor,
+            content = "",
+            continuedContents = emptyList(),
+            isBanned = true,
+        )
     }
 
     // 부모가 답글일 때만 부모를 쓴 사람을 준다. 맨 위 메시지와 거기에 바로 단 답글뿐이면 조회하지 않는다.

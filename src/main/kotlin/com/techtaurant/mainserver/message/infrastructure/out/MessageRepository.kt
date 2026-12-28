@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.message.infrastructure.out
 
+import com.techtaurant.mainserver.message.application.MessageReplyNode
 import com.techtaurant.mainserver.message.dto.MessageRoomResponse
 import com.techtaurant.mainserver.message.entity.Message
 import java.util.UUID
@@ -27,6 +28,9 @@ interface MessageRepository {
 
     // 메시지와, 부모를 따라 맨 위 메시지까지 올라가며 만나는 모든 조상을 함께 준다. 순서는 정하지 않는다.
     fun findWithAncestorsById(id: UUID): List<Message>
+
+    /** 대화 하나의 답글을 지운 것까지 모두, 순서를 정하는 데 필요한 값만 읽는다. */
+    fun findReplyNodes(rootMessageId: UUID): List<MessageReplyNode>
 
     fun findRoomsByMessageIds(messageIds: Collection<UUID>): Map<UUID, List<MessageRoomResponse>>
 }

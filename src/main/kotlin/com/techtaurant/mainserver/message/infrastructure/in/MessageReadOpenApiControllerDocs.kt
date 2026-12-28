@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.message.infrastructure.`in`
 
 import com.techtaurant.mainserver.common.dto.ApiResponse
+import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.message.dto.MessageResponse
 import com.techtaurant.mainserver.message.enums.MessageStatus
@@ -8,6 +9,8 @@ import com.techtaurant.mainserver.security.jwt.JwtStatus
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 import java.util.UUID
 import io.swagger.v3.oas.annotations.responses.ApiResponse as SwaggerApiResponse
 
@@ -30,4 +33,24 @@ interface MessageReadOpenApiControllerDocs {
         @Parameter(description = "메시지나 답글의 ID") messageId: UUID,
         @Parameter(hidden = true) viewerId: UUID?,
     ): ApiResponse<MessageResponse>
+
+    @Operation(
+        summary = "답글 목록 조회",
+        description =
+            "맨 위 메시지면 대화의 답글 전부를, 답글이면 그 아래 답글만 조회합니다. " +
+                "부모 바로 뒤에 그 아래 답글이 오고, 부모가 같으면 오래된 답글이 앞입니다. " +
+                "차단한 사람의 답글은 자리만 남고 내용이 가려집니다. 알 수 없는 커서를 보내면 빈 쪽을 돌려줍니다",
+    )
+    @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
+    @ApiErrorResponses(
+        jwts = [JwtStatus.ACCESS_TOKEN_EXPIRED],
+        messages = [MessageStatus.MESSAGE_NOT_FOUND, MessageStatus.MESSAGE_ALREADY_DELETED],
+        includeValidationError = true,
+    )
+    fun getMessageReplies(
+        @Parameter(description = "메시지나 답글의 ID") messageId: UUID,
+        @Parameter(hidden = true) viewerId: UUID?,
+        @Parameter(description = "이전 응답의 nextCursor. 첫 쪽은 생략합니다") cursor: String?,
+        @Parameter(description = "쪽 크기. 1부터 100까지이고 기본값은 20입니다") @Min(1) @Max(100) size: Int,
+    ): ApiResponse<CursorPageResponse<MessageResponse>>
 }
