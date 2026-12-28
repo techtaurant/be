@@ -1,6 +1,8 @@
 package com.techtaurant.mainserver.notification.infrastructure.out
 
+import com.techtaurant.mainserver.notification.dto.NotificationCursor
 import com.techtaurant.mainserver.notification.entity.NotificationRecipient
+import com.techtaurant.mainserver.notification.enums.NotificationType
 import org.springframework.data.domain.Pageable
 import java.time.Instant
 import java.util.UUID
@@ -14,15 +16,10 @@ interface NotificationRecipientRepository {
 
     fun findAllByNotificationIdOrderByCreatedAtAsc(notificationId: UUID): List<NotificationRecipient>
 
-    fun findAllByRecipientUserIdOrderByCreatedAtDescIdDesc(
+    fun findPageByUserIdAndTypesAndCursor(
         userId: UUID,
-        pageable: Pageable,
-    ): List<NotificationRecipient>
-
-    fun findPageByUserIdAndCursor(
-        userId: UUID,
-        cursorCreatedAt: Instant,
-        cursorId: UUID,
+        types: Collection<NotificationType>,
+        cursor: NotificationCursor?,
         pageable: Pageable,
     ): List<NotificationRecipient>
 
@@ -32,4 +29,9 @@ interface NotificationRecipientRepository {
     ): List<NotificationRecipient>
 
     fun countByRecipientUserIdAndReadAtIsNull(userId: UUID): Long
+
+    fun markAllAsReadByUserId(
+        userId: UUID,
+        readAt: Instant,
+    )
 }

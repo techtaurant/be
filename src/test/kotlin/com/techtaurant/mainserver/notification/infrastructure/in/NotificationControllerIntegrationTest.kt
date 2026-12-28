@@ -10,6 +10,7 @@ import com.techtaurant.mainserver.notification.enums.NotificationType
 import com.techtaurant.mainserver.notification.infrastructure.out.NotificationRecipientRepository
 import com.techtaurant.mainserver.notification.infrastructure.out.NotificationRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
+import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestOrganization
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
@@ -21,6 +22,7 @@ import com.techtaurant.mainserver.user.enums.UserRole
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import io.restassured.RestAssured
 import io.restassured.http.ContentType
+import io.restassured.path.json.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -189,6 +191,65 @@ class NotificationControllerIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("내 알림 목록 조회 성공 - category를 고르면 그 분류의 알림만 분류 이름과 함께 반환된다")
+    fun getMyNotifications_withCategory_returnsOnlyNotificationsInCategory() {
+        // Given
+        createUnreadNotification(currentUser, NotificationType.POST_COMMENT)
+        val postLikeNotification = createUnreadNotification(currentUser, NotificationType.POST_LIKE)
+        createUnreadNotification(currentUser, NotificationType.FOLLOW)
+
+        // When
+        val response = requestMyNotifications("category" to "LIKE")
+
+        // Then
+        assertThat(response.getList<String>("data.content.id")).containsExactly(postLikeNotification.notificationId.toString())
+        assertThat(response.getList<String>("data.content.category")).containsExactly("LIKE")
+    }
+
+    @Test
+    @DisplayName("내 알림 목록 조회 성공 - 고른 분류를 nextCursor로 이어 조회해도 알림이 빠지거나 겹치지 않는다")
+    fun getMyNotifications_withCategoryAndCursor_returnsEveryNotificationInCategoryOnce() {
+        // Given
+        val createdNotifications =
+            (1..30).map { order ->
+                val type = if (order % 6 == 0) NotificationType.POST_LIKE else NotificationType.FOLLOW
+                type to createUnreadNotification(currentUser, type)
+            }
+        val latestFollowNotificationIds =
+            createdNotifications
+                .filter { (type, _) -> type == NotificationType.FOLLOW }
+                .map { (_, notification) -> notification.notificationId.toString() }
+                .reversed()
+
+        // When
+        val firstPage = requestMyNotifications("category" to "FOLLOW", "size" to 20)
+        val secondPage =
+            requestMyNotifications("category" to "FOLLOW", "size" to 20, "cursor" to firstPage.getString("data.nextCursor"))
+
+        // Then
+        assertThat(latestFollowNotificationIds).hasSize(25)
+        assertThat(firstPage.getList<String>("data.content.id")).isEqualTo(latestFollowNotificationIds.take(20))
+        assertThat(firstPage.getBoolean("data.hasNext")).isTrue()
+        assertThat(secondPage.getList<String>("data.content.id")).isEqualTo(latestFollowNotificationIds.drop(20))
+        assertThat(secondPage.getBoolean("data.hasNext")).isFalse()
+    }
+
+    @Test
+    @DisplayName("내 알림 목록 조회 성공 - 아직 속한 알림 종류가 없는 분류를 고르면 빈 목록을 반환한다")
+    fun getMyNotifications_withCategoryWithoutTypes_returnsEmptyPage() {
+        // Given
+        createUnreadNotification(currentUser, NotificationType.POST_LIKE)
+        createUnreadNotification(currentUser, NotificationType.FOLLOW)
+
+        // When
+        val response = requestMyNotifications("category" to "REPOST")
+
+        // Then
+        assertThat(response.getList<Any>("data.content")).isEmpty()
+        assertThat(response.getBoolean("data.hasNext")).isFalse()
+    }
+
+    @Test
     @DisplayName("내 안읽은 알림 수 조회 성공 - 내 미읽음 알림만 카운트한다")
     fun getMyUnreadNotificationCount_returnsOnlyMyUnreadCount() {
         createNotification(
@@ -296,6 +357,53 @@ class NotificationControllerIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("알림 모두 읽음 처리 성공 - 안읽은 알림이 모두 응답의 readAt으로 읽음 처리되고 이미 읽은 알림의 읽음 시각은 그대로다")
+    fun markAllNotificationsRead_withUnreadAndReadNotifications_marksOnlyUnreadNotifications() {
+        // Given
+        val alreadyReadAt = "2026-04-24T02:10:00Z"
+        val alreadyReadNotification =
+            createNotification(
+                recipient = currentUser,
+                actor = actorUser,
+                type = NotificationType.POST_COMMENT,
+                createdAt = Instant.parse("2026-04-24T02:00:00Z"),
+                readAt = Instant.parse(alreadyReadAt),
+            )
+        val unreadNotifications = (1..25).map { createUnreadNotification(currentUser, NotificationType.FOLLOW) }
+
+        // When
+        val response = requestMarkAllNotificationsRead()
+
+        // Then
+        val readAt = response.getString("data.readAt")
+        val notifications = requestMyNotifications("size" to 100)
+        val readAtByNotificationId =
+            notifications.getList<String>("data.content.id").zip(notifications.getList<String?>("data.content.readAt")).toMap()
+        val expectedReadAtByNotificationId =
+            unreadNotifications.associate { it.notificationId.toString() to readAt } +
+                (alreadyReadNotification.notificationId.toString() to alreadyReadAt)
+
+        assertThat(readAt).isNotNull()
+        assertThat(requestUnreadCount(currentUser)).isZero()
+        assertThat(readAtByNotificationId).isEqualTo(expectedReadAtByNotificationId)
+    }
+
+    @Test
+    @DisplayName("알림 모두 읽음 처리 성공 - 다른 사용자의 안읽은 알림 수는 그대로다")
+    fun markAllNotificationsRead_withOtherUsersUnreadNotifications_keepsOtherUsersUnreadCount() {
+        // Given
+        createUnreadNotification(currentUser, NotificationType.FOLLOW)
+        repeat(2) { createUnreadNotification(otherUser, NotificationType.FOLLOW) }
+
+        // When
+        requestMarkAllNotificationsRead()
+
+        // Then
+        assertThat(requestUnreadCount(currentUser)).isZero()
+        assertThat(requestUnreadCount(otherUser)).isEqualTo(2)
+    }
+
+    @Test
     @DisplayName("내 알림 목록 조회 성공 - 관리자 삭제 알림은 삭제된 콘텐츠가 글인지 시리즈인지에 따라 조직 이름과 관리자 이름이 담긴 문구로 보인다")
     fun getMyNotifications_rendersContentDeletedByAdminNotifications() {
         val organization = organizationRepository.saveTestOrganization()
@@ -371,6 +479,40 @@ class NotificationControllerIntegrationTest : IntegrationTest() {
             .then()
             .statusCode(401)
     }
+
+    @Test
+    @DisplayName("알림 모두 읽음 처리 실패 - 인증 없이 요청하면 401과 업무 코드 3008을 반환한다")
+    fun markAllNotificationsRead_withoutAuthentication_returnsAuthenticationRequired() {
+        // When
+        val response = jwtTokenProvider.requestAs(null).patch("/api/notifications/read-all")
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(401)
+        assertThat(response.jsonPath().getInt("status")).isEqualTo(3008)
+    }
+
+    private fun requestMyNotifications(vararg queryParams: Pair<String, Any>): JsonPath {
+        val response = jwtTokenProvider.requestAs(currentUser).queryParams(queryParams.toMap()).get("/api/notifications")
+        assertThat(response.statusCode).isEqualTo(200)
+        return response.jsonPath()
+    }
+
+    private fun requestMarkAllNotificationsRead(): JsonPath {
+        val response = jwtTokenProvider.requestAs(currentUser).patch("/api/notifications/read-all")
+        assertThat(response.statusCode).isEqualTo(200)
+        return response.jsonPath()
+    }
+
+    private fun requestUnreadCount(user: User): Int {
+        val response = jwtTokenProvider.requestAs(user).get("/api/notifications/unread-count")
+        assertThat(response.statusCode).isEqualTo(200)
+        return response.jsonPath().getInt("data.unreadCount")
+    }
+
+    private fun createUnreadNotification(
+        recipient: User,
+        type: NotificationType,
+    ): CreatedNotification = createNotification(recipient = recipient, actor = actorUser, type = type, createdAt = Instant.now())
 
     private fun createUser(namePrefix: String): User =
         userRepository.save(

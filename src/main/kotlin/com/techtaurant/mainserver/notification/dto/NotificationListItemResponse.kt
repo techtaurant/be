@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.notification.dto
 
 import com.techtaurant.mainserver.notification.entity.NotificationArgument
 import com.techtaurant.mainserver.notification.entity.NotificationRecipient
+import com.techtaurant.mainserver.notification.enums.NotificationCategory
 import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.notification.enums.NotificationType
 import io.swagger.v3.oas.annotations.media.Schema
@@ -14,6 +15,8 @@ data class NotificationListItemResponse(
     val id: UUID,
     @field:Schema(description = "알림 타입", example = "FOLLOW")
     val type: NotificationType,
+    @field:Schema(description = "알림 분류", example = "FOLLOW")
+    val category: NotificationCategory,
     @field:Schema(description = "알림 HTML payload")
     val payloadHtml: String,
     @field:Schema(description = "알림 썸네일 URL")
@@ -39,6 +42,7 @@ data class NotificationListItemResponse(
             return NotificationListItemResponse(
                 id = notification.id!!,
                 type = notification.type,
+                category = notification.type.category,
                 payloadHtml = payloadHtml,
                 thumbnailUrl = thumbnailUrl,
                 isRead = recipient.readAt != null,
