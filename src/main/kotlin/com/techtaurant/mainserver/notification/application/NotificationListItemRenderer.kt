@@ -3,9 +3,12 @@ package com.techtaurant.mainserver.notification.application
 import com.techtaurant.mainserver.notification.dto.NotificationListItemResponse
 import com.techtaurant.mainserver.notification.entity.NotificationArgument
 import com.techtaurant.mainserver.notification.entity.NotificationRecipient
+import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.notification.enums.NotificationType
 import com.techtaurant.mainserver.notification.infrastructure.out.NotificationArgumentRepository
+import com.techtaurant.mainserver.user.application.UserSummaryReadService
 import org.springframework.stereotype.Component
+import java.util.UUID
 
 // 알림 목록을 타입별 렌더 전략으로 렌더링한다. 렌더 전략을 고른 뒤 전략들이 선언한 대상 키를 목록 전체에서 모아
 // 키마다 담당 로드 전략으로 한 번씩 조회하고, 렌더 전략이 돌려준 문구 재료로 썸네일 URL 해석과 다국어 문구 조립을 마친다.
@@ -15,6 +18,7 @@ class NotificationListItemRenderer(
     private val notificationArgumentRepository: NotificationArgumentRepository,
     private val notificationImageUrlResolver: NotificationImageUrlResolver,
     private val notificationPayloadService: NotificationPayloadService,
+    private val userSummaryReadService: UserSummaryReadService,
     notificationListItemRenderStrategies: List<NotificationListItemRenderStrategy>,
     notificationTargetLoadStrategies: List<NotificationTargetLoadStrategy<*>>,
 ) {
@@ -38,17 +42,22 @@ class NotificationListItemRenderer(
                 plan.strategy.buildMessage(
                     NotificationListItemRenderCommand(
                         arguments = plan.arguments,
+                        recipientUserId = plan.recipient.recipientUser.id!!,
                         requiredTargets = plan.strategy.requiredTargets,
                         loadedTargets = loadedTargets,
                     ),
                 )
             }
         val thumbnailUrls = resolveThumbnailUrls(messages.map { it.thumbnailSource })
+        val actorSummaryByUserId = userSummaryReadService.getUserSummaries(renderPlans.mapNotNull { it.actorUserId })
 
         return renderPlans.mapIndexed { index, plan ->
             val message = messages[index]
             NotificationListItemResponse.from(
                 recipient = plan.recipient,
+                actor = plan.actorUserId?.let(actorSummaryByUserId::get),
+                actionText = notificationPayloadService.buildPlainText(message.actionMessageKey, message.actionMessageArguments),
+                contentPreview = message.contentPreview?.let(::buildContentPreview),
                 payloadHtml =
                     notificationPayloadService.buildPayload(
                         messageKey = message.messageKey,
@@ -121,6 +130,15 @@ class NotificationListItemRenderer(
         }
     }
 
+    private fun buildContentPreview(contentPreview: NotificationContentPreview): String =
+        when (contentPreview) {
+            is NotificationContentPreview.Text -> truncateText(contentPreview.text)
+            is NotificationContentPreview.LocalizedMessage -> notificationPayloadService.buildPlainText(contentPreview.messageKey)
+        }
+
+    private fun truncateText(text: String): String =
+        if (text.length > MAX_CONTENT_PREVIEW_LENGTH) text.take(MAX_CONTENT_PREVIEW_LENGTH) + "..." else text
+
     private fun selectNotificationListItemRenderStrategy(type: NotificationType): NotificationListItemRenderStrategy =
         notificationListItemRenderStrategyByType.getValue(type)
 
@@ -128,5 +146,11 @@ class NotificationListItemRenderer(
         val recipient: NotificationRecipient,
         val strategy: NotificationListItemRenderStrategy,
         val arguments: List<NotificationArgument>,
-    )
+    ) {
+        val actorUserId: UUID? = arguments.findTargetId(NotificationTargetType.USER)
+    }
+
+    private companion object {
+        const val MAX_CONTENT_PREVIEW_LENGTH = 100
+    }
 }
