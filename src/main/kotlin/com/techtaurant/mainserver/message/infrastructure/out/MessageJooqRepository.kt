@@ -39,6 +39,28 @@ class MessageJooqRepository(
         return dsl.selectFrom(MESSAGES).where(MESSAGES.ID.`in`(ids)).fetch().map { it.toMessage() }
     }
 
+    override fun findWithAncestorsById(id: UUID): List<Message> {
+        val lineage = DSL.name("lineage")
+        val lineageId = DSL.field(lineage.append(MESSAGES.ID.unqualifiedName), MESSAGES.ID.dataType)
+        val lineageParentId = DSL.field(lineage.append(MESSAGES.PARENT_MESSAGE_ID.unqualifiedName), MESSAGES.PARENT_MESSAGE_ID.dataType)
+        val lineageQuery =
+            lineage.`as`(
+                dsl.select(MESSAGES.ID, MESSAGES.PARENT_MESSAGE_ID)
+                    .from(MESSAGES)
+                    .where(MESSAGES.ID.eq(id))
+                    .unionAll(
+                        dsl.select(MESSAGES.ID, MESSAGES.PARENT_MESSAGE_ID)
+                            .from(MESSAGES)
+                            .join(DSL.table(lineage)).on(MESSAGES.ID.eq(lineageParentId)),
+                    ),
+            )
+        return dsl.withRecursive(lineageQuery)
+            .selectFrom(MESSAGES)
+            .where(MESSAGES.ID.`in`(DSL.select(lineageId).from(lineageQuery)))
+            .fetch()
+            .map { it.toMessage() }
+    }
+
     override fun findRoomsByMessageIds(messageIds: Collection<UUID>): Map<UUID, List<MessageRoomResponse>> {
         if (messageIds.isEmpty()) {
             return emptyMap()
