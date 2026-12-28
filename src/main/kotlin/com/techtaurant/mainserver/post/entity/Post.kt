@@ -33,6 +33,9 @@ class Post(
     var status: PostStatusEnum = PostStatusEnum.PUBLISHED,
     val organizationId: UUID? = null,
 ) : EntityBase(), TaggedContent {
+    val readingMinutes: Int
+        get() = calculateReadingMinutes(content.length)
+
     init {
         validateTagCount()
     }

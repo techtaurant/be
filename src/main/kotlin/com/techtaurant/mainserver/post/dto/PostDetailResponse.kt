@@ -14,6 +14,7 @@ import java.util.UUID
  * @property id 게시물 ID
  * @property title 게시물 제목
  * @property content 게시물 본문
+ * @property readingMinutes 읽는 데 걸리는 시간(분)
  * @property author 작성자 정보
  * @property organization 게시물이 발행된 조직 정보 (개인 글이면 null)
  * @property coauthors 공동 저자 목록 (지정된 순서, 없으면 빈 배열)
@@ -40,6 +41,8 @@ data class PostDetailResponse(
     val title: String,
     @field:Schema(description = "게시물 본문")
     val content: String,
+    @field:Schema(description = "읽는 데 걸리는 시간(분). 전체 본문 500자마다 1분으로 올림하며 빈 본문은 0", example = "7")
+    val readingMinutes: Int,
     @field:Schema(description = "작성자 정보")
     val author: AuthorResponse,
     @field:Schema(description = "게시물이 발행된 조직 정보 (개인 글이면 null)", nullable = true)
@@ -111,6 +114,7 @@ data class PostDetailResponse(
                 id = post.id!!,
                 title = post.title,
                 content = content,
+                readingMinutes = post.readingMinutes,
                 author = AuthorResponse.from(post.author, authorProfileImageUrl),
                 organization = organization,
                 coauthors = coauthors,
