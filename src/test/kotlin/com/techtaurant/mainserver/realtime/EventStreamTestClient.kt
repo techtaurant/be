@@ -58,6 +58,11 @@ class TestEventStream(response: HttpResponse<InputStream>) : AutoCloseable {
     /** 스트림이 오류로 끊기면 예외가 나고, 정상으로 끝나면 남은 본문을 돌려준다. */
     fun readUntilEnd(): String = withinTimeLimit { reader.readText() }
 
+    /** 느린 브라우저처럼 본문의 일부만 읽고 버린다. */
+    fun skip(charCount: Long) {
+        withinTimeLimit { reader.skip(charCount) }
+    }
+
     // reader를 닫으면 읽던 스레드의 잠금을 기다리므로 본문을 바로 닫는다.
     override fun close() = body.close()
 
