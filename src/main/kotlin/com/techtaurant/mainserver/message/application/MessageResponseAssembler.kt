@@ -1,7 +1,9 @@
 package com.techtaurant.mainserver.message.application
 
+import com.techtaurant.mainserver.common.enums.LikeStatus
 import com.techtaurant.mainserver.message.dto.MessageResponse
 import com.techtaurant.mainserver.message.entity.Message
+import com.techtaurant.mainserver.message.infrastructure.out.MessageLikeLogRepository
 import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.user.application.UserSummaryReadService
 import org.springframework.stereotype.Component
@@ -10,6 +12,7 @@ import java.util.UUID
 @Component
 class MessageResponseAssembler(
     private val messageRepository: MessageRepository,
+    private val messageLikeLogRepository: MessageLikeLogRepository,
     private val userSummaryReadService: UserSummaryReadService,
 ) {
     fun assemble(
@@ -23,6 +26,7 @@ class MessageResponseAssembler(
         val parentAuthorIdByReplyId = findParentAuthorIds(messages)
         val userById = userSummaryReadService.getUserSummaries(messages.map { it.authorId } + parentAuthorIdByReplyId.values)
         val roomsByMessageId = messageRepository.findRoomsByMessageIds(messages.map { it.topMessageId() }.distinct())
+        val likeStatusByMessageId = findLikeStatuses(messages, viewerId)
 
         return messages.map { message ->
             MessageResponse(
@@ -33,6 +37,7 @@ class MessageResponseAssembler(
                 content = message.content,
                 continuedContents = message.continuedContents,
                 likeCount = message.likeCount,
+                likeStatus = likeStatusByMessageId[message.id] ?: LikeStatus.NONE,
                 replyCount = message.replyCount,
                 repostCount = message.repostCount,
                 parentMessageId = message.parentMessageId,
@@ -47,6 +52,17 @@ class MessageResponseAssembler(
     private fun findParentAuthorIds(messages: List<Message>): Map<UUID?, UUID> {
         val parentReplyIds = messages.filter { it.parentMessageId != it.rootMessageId }.mapNotNull { it.parentMessageId }
         return messageRepository.findByIds(parentReplyIds.distinct()).associate { it.id to it.authorId }
+    }
+
+    private fun findLikeStatuses(
+        messages: List<Message>,
+        viewerId: UUID?,
+    ): Map<UUID, LikeStatus> {
+        if (viewerId == null) {
+            return emptyMap()
+        }
+        return messageLikeLogRepository.findByMessageIdInAndUserId(messages.map { it.id!! }, viewerId)
+            .associate { it.messageId to if (it.isLiked) LikeStatus.LIKE else LikeStatus.DISLIKE }
     }
 
     private fun Message.topMessageId(): UUID = rootMessageId ?: id!!
