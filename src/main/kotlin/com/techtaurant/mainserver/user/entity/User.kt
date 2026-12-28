@@ -13,6 +13,8 @@ class User(
     var role: UserRole,
     var profileImageUrl: String,
     var serviceProfileImageAttachmentId: UUID? = null,
+    var handle: String? = null,
+    var bio: String? = null,
 ) : EntityBase() {
     fun getProfileImageSource(): UserProfileImageSource =
         serviceProfileImageAttachmentId?.let(UserProfileImageSource::ServiceAttachment)

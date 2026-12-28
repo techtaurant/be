@@ -8,6 +8,7 @@ import com.techtaurant.mainserver.jooq.Public
 import com.techtaurant.mainserver.jooq.enums.UserProvider
 import com.techtaurant.mainserver.jooq.enums.UserRole
 import com.techtaurant.mainserver.jooq.indexes.IDX_USERS_NAME_TRGM
+import com.techtaurant.mainserver.jooq.indexes.UK_USERS_HANDLE
 import com.techtaurant.mainserver.jooq.keys.UK_USERS_NAME
 import com.techtaurant.mainserver.jooq.keys.USERS_IDENTIFIER_PROVIDER_KEY
 import com.techtaurant.mainserver.jooq.keys.USERS_PKEY
@@ -22,6 +23,7 @@ import java.util.UUID
 import kotlin.collections.Collection
 import kotlin.collections.List
 
+import org.jooq.Check
 import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.ForeignKey
@@ -41,6 +43,7 @@ import org.jooq.TableOptions
 import org.jooq.UniqueKey
 import org.jooq.impl.DSL
 import org.jooq.impl.EnumConverter
+import org.jooq.impl.Internal
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 
@@ -142,6 +145,17 @@ open class Users(
      */
     val UPDATED_AT_UTC: TableField<UsersRecord, OffsetDateTime?> = createField(DSL.name("updated_at_utc"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "")
 
+    /**
+     * The column <code>public.users.handle</code>. 골뱅이표로 부르는 아이디. 소문자만 저장하고, 값을
+     * 주지 않으면 user-로 시작하는 임의 아이디를 받는다
+     */
+    val HANDLE: TableField<UsersRecord, String?> = createField(DSL.name("handle"), SQLDataType.VARCHAR(30).defaultValue(DSL.field(DSL.raw("('user-'::text || substr(replace((gen_random_uuid())::text, '-'::text, ''::text), 1, 12))"), SQLDataType.VARCHAR)), this, "골뱅이표로 부르는 아이디. 소문자만 저장하고, 값을 주지 않으면 user-로 시작하는 임의 아이디를 받는다")
+
+    /**
+     * The column <code>public.users.bio</code>. 프로필 소개. 비어 있으면 NULL
+     */
+    val BIO: TableField<UsersRecord, String?> = createField(DSL.name("bio"), SQLDataType.VARCHAR(160), this, "프로필 소개. 비어 있으면 NULL")
+
     private constructor(alias: Name, aliased: Table<UsersRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<UsersRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<UsersRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)
@@ -161,10 +175,13 @@ open class Users(
      */
     constructor(): this(DSL.name("users"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
-    override fun getIndexes(): List<Index> = listOf(IDX_USERS_NAME_TRGM)
+    override fun getIndexes(): List<Index> = listOf(IDX_USERS_NAME_TRGM, UK_USERS_HANDLE)
     override fun getPrimaryKey(): UniqueKey<UsersRecord> = USERS_PKEY
     override fun getUniqueKeys(): List<UniqueKey<UsersRecord>> = listOf(UK_USERS_NAME, USERS_IDENTIFIER_PROVIDER_KEY)
     override fun getReferences(): List<ForeignKey<UsersRecord, *>> = listOf(USERS__FK_USERS_SERVICE_PROFILE_IMAGE_ATTACHMENT)
+    override fun getChecks(): List<Check<UsersRecord>> = listOf(
+        Internal.createCheck(this, DSL.name("ck_users_handle_format"), "(((handle)::text ~ '^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9_-]\$'::text)) NOT VALID", true)
+    )
     override fun `as`(alias: String): Users = Users(DSL.name(alias), this)
     override fun `as`(alias: Name): Users = Users(alias, this)
     override fun `as`(alias: Table<*>): Users = Users(alias.qualifiedName, this)

@@ -70,6 +70,14 @@ open class UsersRecord() : UpdatableRecordImpl<UsersRecord>(Users.USERS) {
         set(value): Unit = set(11, value)
         get(): OffsetDateTime? = get(11) as OffsetDateTime?
 
+    open var handle: String?
+        set(value): Unit = set(12, value)
+        get(): String? = get(12) as String?
+
+    open var bio: String?
+        set(value): Unit = set(13, value)
+        get(): String? = get(13) as String?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -79,7 +87,7 @@ open class UsersRecord() : UpdatableRecordImpl<UsersRecord>(Users.USERS) {
     /**
      * Create a detached, initialised UsersRecord
      */
-    constructor(id: UUID? = null, name: String? = null, email: String? = null, provider: OAuthProvider? = null, identifier: String? = null, role: UserRole? = null, profileImageUrl: String? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, serviceProfileImageAttachmentId: UUID? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
+    constructor(id: UUID? = null, name: String? = null, email: String? = null, provider: OAuthProvider? = null, identifier: String? = null, role: UserRole? = null, profileImageUrl: String? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, serviceProfileImageAttachmentId: UUID? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, handle: String? = null, bio: String? = null): this() {
         this.id = id
         this.name = name
         this.email = email
@@ -92,6 +100,8 @@ open class UsersRecord() : UpdatableRecordImpl<UsersRecord>(Users.USERS) {
         this.serviceProfileImageAttachmentId = serviceProfileImageAttachmentId
         this.createdAtUtc = createdAtUtc
         this.updatedAtUtc = updatedAtUtc
+        this.handle = handle
+        this.bio = bio
         resetChangedOnNotNull()
     }
 }

@@ -3,8 +3,6 @@ package com.techtaurant.mainserver.user.infrastructure.out
 import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.jooq.tables.UserFollows.Companion.USER_FOLLOWS
 import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
-import com.techtaurant.mainserver.jooq.tables.records.UsersRecord
-import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.entity.UserFollow
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -130,19 +128,4 @@ class UserFollowJooqRepository(
             updatedAt = requireNotNull(followRecord.updatedAtUtc).toInstant()
         }
     }
-
-    private fun UsersRecord.toUser(): User =
-        User(
-            name = requireNotNull(name),
-            email = requireNotNull(email),
-            provider = requireNotNull(provider),
-            identifier = requireNotNull(identifier),
-            role = requireNotNull(role),
-            profileImageUrl = profileImageUrl.orEmpty(),
-            serviceProfileImageAttachmentId = serviceProfileImageAttachmentId,
-        ).apply {
-            id = requireNotNull(this@toUser.id)
-            createdAt = requireNotNull(createdAtUtc).toInstant()
-            updatedAt = requireNotNull(updatedAtUtc).toInstant()
-        }
 }

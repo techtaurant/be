@@ -2,7 +2,6 @@ package com.techtaurant.mainserver.user.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
-import com.techtaurant.mainserver.jooq.tables.records.UsersRecord
 import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserRole
@@ -45,18 +44,22 @@ class UserJooqRepository(
         } else {
             user.createdAt = now
             user.updatedAt = now
-            dsl.insertInto(USERS)
-                .set(USERS.ID, userId)
-                .set(USERS.NAME, user.name)
-                .set(USERS.EMAIL, user.email)
-                .set(USERS.PROVIDER, user.provider)
-                .set(USERS.IDENTIFIER, user.identifier)
-                .set(USERS.ROLE, user.role)
-                .set(USERS.PROFILE_IMAGE_URL, user.profileImageUrl)
-                .set(USERS.SERVICE_PROFILE_IMAGE_ATTACHMENT_ID, user.serviceProfileImageAttachmentId)
-                .set(USERS.CREATED_AT_UTC, now.toUtcOffsetDateTime())
-                .set(USERS.UPDATED_AT_UTC, now.toUtcOffsetDateTime())
-                .execute()
+            user.handle =
+                dsl.insertInto(USERS)
+                    .set(USERS.ID, userId)
+                    .set(USERS.NAME, user.name)
+                    .set(USERS.EMAIL, user.email)
+                    .set(USERS.PROVIDER, user.provider)
+                    .set(USERS.IDENTIFIER, user.identifier)
+                    .set(USERS.ROLE, user.role)
+                    .set(USERS.PROFILE_IMAGE_URL, user.profileImageUrl)
+                    .set(USERS.SERVICE_PROFILE_IMAGE_ATTACHMENT_ID, user.serviceProfileImageAttachmentId)
+                    .set(USERS.CREATED_AT_UTC, now.toUtcOffsetDateTime())
+                    .set(USERS.UPDATED_AT_UTC, now.toUtcOffsetDateTime())
+                    .set(USERS.BIO, user.bio)
+                    .apply { user.handle?.let { set(USERS.HANDLE, it) } }
+                    .returning(USERS.HANDLE)
+                    .fetchOne(USERS.HANDLE)
         }
         return user
     }
@@ -98,21 +101,6 @@ class UserJooqRepository(
             .fetch()
             .map { record -> record.toUser() }
 
-    private fun UsersRecord.toUser(): User =
-        User(
-            name = requireNotNull(name),
-            email = requireNotNull(email),
-            provider = requireNotNull(provider),
-            identifier = requireNotNull(identifier),
-            role = requireNotNull(role),
-            profileImageUrl = profileImageUrl.orEmpty(),
-            serviceProfileImageAttachmentId = serviceProfileImageAttachmentId,
-        ).apply {
-            id = requireNotNull(this@toUser.id)
-            createdAt = requireNotNull(createdAtUtc).toInstant()
-            updatedAt = requireNotNull(updatedAtUtc).toInstant()
-        }
-
     private fun update(
         user: User,
         now: Instant,
@@ -127,6 +115,8 @@ class UserJooqRepository(
             .set(USERS.PROFILE_IMAGE_URL, user.profileImageUrl)
             .set(USERS.SERVICE_PROFILE_IMAGE_ATTACHMENT_ID, user.serviceProfileImageAttachmentId)
             .set(USERS.UPDATED_AT_UTC, now.toUtcOffsetDateTime())
+            .set(USERS.BIO, user.bio)
+            .apply { user.handle?.let { set(USERS.HANDLE, it) } }
             .where(USERS.ID.eq(userId))
             .execute()
         user.updatedAt = now
