@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.notification.application
 
+import com.techtaurant.mainserver.comment.entity.Comment
 import com.techtaurant.mainserver.config.MessageSourceConfig
 import com.techtaurant.mainserver.notification.entity.Notification
 import com.techtaurant.mainserver.notification.entity.NotificationArgument
@@ -10,6 +11,8 @@ import com.techtaurant.mainserver.notification.infrastructure.out.NotificationAr
 import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.security.enums.OAuthProvider
+import com.techtaurant.mainserver.user.application.UserSummaryReadService
+import com.techtaurant.mainserver.user.dto.UserSummaryResponse
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserRole
 import io.mockk.every
@@ -28,8 +31,10 @@ import java.util.UUID
 class NotificationListItemRendererTest {
     private val notificationArgumentRepository = mockk<NotificationArgumentRepository>()
     private val notificationImageUrlResolver = mockk<NotificationImageUrlResolver>()
+    private val userSummaryReadService = mockk<UserSummaryReadService>()
     private val userLoadStrategy = mockLoadStrategy(NotificationTargetKeys.USER)
     private val postLoadStrategy = mockLoadStrategy(NotificationTargetKeys.POST)
+    private val commentLoadStrategy = mockLoadStrategy(NotificationTargetKeys.COMMENT)
     private val organizationLoadStrategy = mockLoadStrategy(NotificationTargetKeys.ORGANIZATION)
 
     private val recipientUser = createUser("recipient")
@@ -41,6 +46,7 @@ class NotificationListItemRendererTest {
         every { notificationImageUrlResolver.resolveActorProfileImageUrl(any(), any()) } returns "https://cdn.example.com/profile.png"
         every { notificationImageUrlResolver.resolvePostThumbnailUrlByPostId(any()) } returns emptyMap()
         every { notificationImageUrlResolver.defaultPostThumbnailUrl() } returns "https://cdn.example.com/default-post.png"
+        every { userSummaryReadService.getUserSummaries(any()) } returns emptyMap()
     }
 
     @Test
@@ -114,16 +120,76 @@ class NotificationListItemRendererTest {
     }
 
     @Test
+    @DisplayName("종류가 다른 알림 20개를 그려도 사람, 글, 댓글, 조직을 한 번씩만 조회해 행동한 사람과 문구와 본문 일부를 채운다")
+    fun render_twentyNotificationsOfEveryType_fillsActorAndTextsWithSingleLoads() {
+        // Given
+        val actors = List(20) { createUser("actor-$it") }
+        val posts = List(20) { createPost("글-$it") }
+        val comments = List(20) { createComment("댓글-$it", posts[it]) }
+        val organizations = List(20) { createOrganization("조직-$it") }
+        val types = List(20) { NotificationType.entries[it % NotificationType.entries.size] }
+        val recipients =
+            types.mapIndexed { index, type ->
+                createRecipient(
+                    type,
+                    *listOfNotNull(
+                        (NotificationTargetType.USER to recipientUser.id!!).takeIf { type == NotificationType.FOLLOW },
+                        NotificationTargetType.USER to actors[index].id!!,
+                        NotificationTargetType.POST to posts[index].id!!,
+                        NotificationTargetType.COMMENT to comments[index].id!!,
+                        NotificationTargetType.ORGANIZATION to organizations[index].id!!,
+                        (NotificationTargetType.SERIES to UUID.randomUUID()).takeIf { isSeriesDeletion(index) },
+                    ).toTypedArray(),
+                )
+            }
+        stubArguments(recipients)
+        every { userLoadStrategy.load(any()) } returns actors.associateBy { it.id!! }
+        every { postLoadStrategy.load(any()) } returns posts.associateBy { it.id!! }
+        every { commentLoadStrategy.load(any()) } returns comments.associateBy { it.id!! }
+        every { organizationLoadStrategy.load(any()) } returns organizations.associateBy { it.id!! }
+        every { userSummaryReadService.getUserSummaries(any()) } returns (actors + recipientUser).associate { it.id!! to summaryOf(it) }
+
+        // When
+        val listItems = createRenderer().render(recipients)
+
+        // Then
+        verify(exactly = 1) { userSummaryReadService.getUserSummaries(any()) }
+        verify(exactly = 1) { userLoadStrategy.load(any()) }
+        verify(exactly = 1) { postLoadStrategy.load(any()) }
+        verify(exactly = 1) { commentLoadStrategy.load(any()) }
+        verify(exactly = 1) { organizationLoadStrategy.load(any()) }
+        assertThat(listItems.map { it.actor }).isEqualTo(actors.map(::summaryOf))
+        assertThat(listItems.map { it.actionText to it.contentPreview })
+            .isEqualTo(types.mapIndexed { index, type -> expectedTextsOf(type, index) })
+    }
+
+    @Test
+    @DisplayName("행동한 사람의 계정이 없으면 그 알림의 actor만 null이고 나머지 알림은 행동한 사람과 함께 온다")
+    fun render_actorAccountMissing_returnsNullActorOnlyForThatNotification() {
+        // Given
+        val actor = createUser("actor")
+        val recipients =
+            listOf(
+                createRecipient(NotificationType.FOLLOW, NotificationTargetType.USER to UUID.randomUUID()),
+                createRecipient(NotificationType.FOLLOW, NotificationTargetType.USER to actor.id!!),
+            )
+        stubArguments(recipients)
+        every { userLoadStrategy.load(any()) } returns mapOf(actor.id!! to actor)
+        every { userSummaryReadService.getUserSummaries(any()) } returns mapOf(actor.id!! to summaryOf(actor))
+
+        // When
+        val listItems = createRenderer().render(recipients)
+
+        // Then
+        assertThat(listItems.map { it.actor }).containsExactly(null, summaryOf(actor))
+    }
+
+    @Test
     @DisplayName("렌더 전략이 선언하지 않은 대상 키는 인자에 있어도 조회하지 않는다")
     fun render_undeclaredTargetKey_isNotLoaded() {
         val actor = createUser("actor")
         val recipients =
             listOf(
-                createRecipient(
-                    NotificationType.COMMENT_LIKE,
-                    NotificationTargetType.USER to actor.id!!,
-                    NotificationTargetType.POST to UUID.randomUUID(),
-                ),
                 createRecipient(
                     NotificationType.CONTENT_DELETED_BY_ADMIN,
                     NotificationTargetType.USER to actor.id!!,
@@ -138,13 +204,13 @@ class NotificationListItemRendererTest {
         verify(exactly = 1) { userLoadStrategy.load(any()) }
         verify(exactly = 0) { postLoadStrategy.load(any()) }
         verify(exactly = 0) { organizationLoadStrategy.load(any()) }
-        assertThat(listItems[1].payloadHtml).contains("글을 삭제했습니다")
+        assertThat(listItems.single().payloadHtml).contains("글을 삭제했습니다")
     }
 
     @Test
     @DisplayName("렌더 전략이 선언한 대상 키의 로드 전략이 없으면 생성에 실패한다")
     fun create_missingLoadStrategy_fails() {
-        assertThatThrownBy { createRenderer(listOf(userLoadStrategy, postLoadStrategy)) }
+        assertThatThrownBy { createRenderer(listOf(userLoadStrategy, postLoadStrategy, commentLoadStrategy)) }
             .isInstanceOf(IllegalArgumentException::class.java)
             .hasMessageContaining("누락")
             .hasMessageContaining("ORGANIZATION")
@@ -156,19 +222,23 @@ class NotificationListItemRendererTest {
         val anotherUserLoadStrategy = mockLoadStrategy(NotificationTargetKeys.USER)
 
         assertThatThrownBy {
-            createRenderer(listOf(userLoadStrategy, anotherUserLoadStrategy, postLoadStrategy, organizationLoadStrategy))
+            createRenderer(
+                listOf(userLoadStrategy, anotherUserLoadStrategy, postLoadStrategy, commentLoadStrategy, organizationLoadStrategy),
+            )
         }.isInstanceOf(IllegalArgumentException::class.java)
             .hasMessageContaining("중복")
             .hasMessageContaining("USER")
     }
 
     private fun createRenderer(
-        loadStrategies: List<NotificationTargetLoadStrategy<*>> = listOf(userLoadStrategy, postLoadStrategy, organizationLoadStrategy),
+        loadStrategies: List<NotificationTargetLoadStrategy<*>> =
+            listOf(userLoadStrategy, postLoadStrategy, commentLoadStrategy, organizationLoadStrategy),
     ): NotificationListItemRenderer =
         NotificationListItemRenderer(
             notificationArgumentRepository = notificationArgumentRepository,
             notificationImageUrlResolver = notificationImageUrlResolver,
             notificationPayloadService = NotificationPayloadService(MessageSourceConfig().messageSource()),
+            userSummaryReadService = userSummaryReadService,
             notificationListItemRenderStrategies =
                 listOf(
                     PostCommentNotificationListItemRenderStrategy(),
@@ -184,6 +254,26 @@ class NotificationListItemRendererTest {
                 ),
             notificationTargetLoadStrategies = loadStrategies,
         )
+
+    private fun expectedTextsOf(
+        type: NotificationType,
+        index: Int,
+    ): Pair<String, String?> =
+        when (type) {
+            NotificationType.POST_COMMENT -> "내 글에 댓글을 남겼어요" to "댓글-$index"
+            NotificationType.COMMENT_REPLY -> "내 댓글에 답글을 달았어요" to "댓글-$index"
+            NotificationType.POST_LIKE -> "내 글을 추천했어요" to "글-$index"
+            NotificationType.COMMENT_LIKE -> "내 댓글을 추천했어요" to "댓글-$index"
+            NotificationType.FOLLOW -> "나를 팔로우하기 시작했어요" to null
+            NotificationType.FOLLOWER_POST -> "새 글을 올렸어요" to "글-$index"
+            NotificationType.ORGANIZATION_INVITE -> "조직-$index 조직에 초대했어요" to "수락하면 멤버로 글을 쓸 수 있어요."
+            NotificationType.ORGANIZATION_JOIN_REQUESTED -> "조직-${index}에 가입을 요청했어요" to null
+            NotificationType.ORGANIZATION_JOIN_APPROVED -> "조직-$index 가입 요청을 승인했어요" to null
+            NotificationType.CONTENT_DELETED_BY_ADMIN -> "조직-$index 관리자로 내 ${if (isSeriesDeletion(index)) "시리즈를" else "글을"} 삭제했어요" to null
+        }
+
+    // 알림 20개 가운데 뒤쪽 10개의 관리자 삭제 알림만 시리즈 삭제로 만들어 두 문구를 모두 확인한다.
+    private fun isSeriesDeletion(index: Int): Boolean = index >= NotificationType.entries.size
 
     private fun <T : Any> mockLoadStrategy(key: NotificationTargetKey<T>): NotificationTargetLoadStrategy<T> =
         mockk<NotificationTargetLoadStrategy<T>>().also { every { it.key } returns key }
@@ -219,8 +309,16 @@ class NotificationListItemRendererTest {
             profileImageUrl = "https://example.com/$name.png",
         ).apply { id = UUID.randomUUID() }
 
+    private fun summaryOf(user: User): UserSummaryResponse =
+        UserSummaryResponse(id = user.id!!, name = user.name, handle = "${user.name}-handle", profileImageUrl = null)
+
     private fun createPost(title: String): Post =
         Post(title = title, content = "<p>본문</p>", author = createUser("author")).apply { id = UUID.randomUUID() }
+
+    private fun createComment(
+        content: String,
+        post: Post,
+    ): Comment = Comment(content = content, post = post, author = createUser("commenter")).apply { id = UUID.randomUUID() }
 
     private fun createOrganization(name: String): Organization =
         Organization(name = name, description = null, logoAttachmentId = null).apply { id = UUID.randomUUID() }
