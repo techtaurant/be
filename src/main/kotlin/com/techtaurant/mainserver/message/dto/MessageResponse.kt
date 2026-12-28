@@ -1,0 +1,46 @@
+package com.techtaurant.mainserver.message.dto
+
+import com.techtaurant.mainserver.message.enums.MessageKind
+import com.techtaurant.mainserver.user.dto.UserSummaryResponse
+import io.swagger.v3.oas.annotations.media.Schema
+import java.time.Instant
+import java.util.UUID
+
+@Schema(description = "메시지 정보")
+data class MessageResponse(
+    @field:Schema(description = "메시지 ID", requiredMode = Schema.RequiredMode.REQUIRED)
+    val id: UUID,
+    @field:Schema(
+        description = "메시지 종류. MESSAGE 보통 메시지, POST 글의 대표 메시지, LINE 줄 댓글, LINK 링크 공유, REPLY 답글",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val kind: MessageKind,
+    @field:Schema(description = "작성자", requiredMode = Schema.RequiredMode.REQUIRED)
+    val author: UserSummaryResponse,
+    @field:Schema(description = "고른 순서의 방 목록. 답글은 맨 위 메시지의 방입니다", requiredMode = Schema.RequiredMode.REQUIRED)
+    val rooms: List<MessageRoomResponse>,
+    @field:Schema(description = "일반 글자 본문", requiredMode = Schema.RequiredMode.REQUIRED)
+    val content: String,
+    @field:Schema(description = "같은 사람이 이어 쓴 문단", requiredMode = Schema.RequiredMode.REQUIRED)
+    val continuedContents: List<String>,
+    @field:Schema(description = "추천 수", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
+    val likeCount: Long,
+    @field:Schema(description = "답글 수", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
+    val replyCount: Long,
+    @field:Schema(description = "리포스트 수", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
+    val repostCount: Long,
+    @field:Schema(
+        description = "답글이 달린 부모 메시지 ID. 맨 위 메시지는 null입니다",
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+        nullable = true,
+    )
+    val parentMessageId: UUID?,
+    @field:Schema(
+        description = "대화의 맨 위 메시지 ID. 맨 위 메시지는 null입니다",
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+        nullable = true,
+    )
+    val rootMessageId: UUID?,
+    @field:Schema(description = "작성 시각", example = "2026-12-25T00:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED)
+    val createdAt: Instant,
+)

@@ -1,0 +1,121 @@
+package com.techtaurant.mainserver.message.infrastructure.out
+
+import com.github.f4b6a3.uuid.UuidCreator
+import com.techtaurant.mainserver.jooq.tables.MessageRooms.Companion.MESSAGE_ROOMS
+import com.techtaurant.mainserver.jooq.tables.Messages.Companion.MESSAGES
+import com.techtaurant.mainserver.jooq.tables.Tags.Companion.TAGS
+import com.techtaurant.mainserver.jooq.tables.records.MessagesRecord
+import com.techtaurant.mainserver.message.dto.MessageRoomResponse
+import com.techtaurant.mainserver.message.entity.Message
+import org.jooq.DSLContext
+import org.jooq.impl.DSL
+import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.UUID
+
+@Repository
+class MessageJooqRepository(
+    private val dsl: DSLContext,
+) : MessageRepository {
+    @Transactional
+    override fun saveRootMessage(
+        message: Message,
+        tagIds: List<UUID>,
+    ): Message {
+        val messageId = message.id ?: UuidCreator.getTimeOrderedEpoch().also { message.id = it }
+        insertMessage(messageId, message)
+        insertMessageRooms(messageId, tagIds, message.createdAt)
+        return message
+    }
+
+    override fun findById(id: UUID): Message? = dsl.selectFrom(MESSAGES).where(MESSAGES.ID.eq(id)).fetchOne()?.toMessage()
+
+    override fun findByIds(ids: Collection<UUID>): List<Message> {
+        if (ids.isEmpty()) {
+            return emptyList()
+        }
+        return dsl.selectFrom(MESSAGES).where(MESSAGES.ID.`in`(ids)).fetch().map { it.toMessage() }
+    }
+
+    override fun findRoomsByMessageIds(messageIds: Collection<UUID>): Map<UUID, List<MessageRoomResponse>> {
+        if (messageIds.isEmpty()) {
+            return emptyMap()
+        }
+        return dsl.select(MESSAGE_ROOMS.MESSAGE_ID, TAGS.ID, TAGS.NAME)
+            .from(MESSAGE_ROOMS)
+            .join(TAGS).on(TAGS.ID.eq(MESSAGE_ROOMS.TAG_ID))
+            .where(MESSAGE_ROOMS.MESSAGE_ID.`in`(messageIds))
+            .orderBy(MESSAGE_ROOMS.MESSAGE_ID, MESSAGE_ROOMS.POSITION)
+            .fetch()
+            .groupBy({ it.value1()!! }, { MessageRoomResponse(id = it.value2()!!, name = it.value3()!!) })
+    }
+
+    private fun insertMessage(
+        messageId: UUID,
+        message: Message,
+    ) {
+        dsl.insertInto(MESSAGES)
+            .set(MESSAGES.ID, messageId)
+            .set(MESSAGES.KIND, message.kind)
+            .set(MESSAGES.AUTHOR_ID, message.authorId)
+            .set(MESSAGES.PARENT_MESSAGE_ID, message.parentMessageId)
+            .set(MESSAGES.ROOT_MESSAGE_ID, message.rootMessageId)
+            .set(MESSAGES.POST_ID, message.postId)
+            .set(MESSAGES.LINK_ID, message.linkId)
+            .set(MESSAGES.CONTENT, message.content)
+            .set(MESSAGES.CONTINUED_CONTENTS, message.continuedContents.toTypedArray<String?>())
+            .set(MESSAGES.SEARCH_TEXT, message.searchText)
+            .set(MESSAGES.LIKE_COUNT, message.likeCount)
+            .set(MESSAGES.REPLY_COUNT, message.replyCount)
+            .set(MESSAGES.REPOST_COUNT, message.repostCount)
+            .set(MESSAGES.VIEW_COUNT, message.viewCount)
+            .set(MESSAGES.DELETED_AT_UTC, message.deletedAt?.atOffset(ZoneOffset.UTC))
+            .set(MESSAGES.CREATED_AT_UTC, message.createdAt.atOffset(ZoneOffset.UTC))
+            .set(MESSAGES.UPDATED_AT_UTC, message.updatedAt.atOffset(ZoneOffset.UTC))
+            .execute()
+    }
+
+    private fun insertMessageRooms(
+        messageId: UUID,
+        tagIds: List<UUID>,
+        createdAt: Instant,
+    ) {
+        if (tagIds.isEmpty()) {
+            return
+        }
+        val createdAtUtc = createdAt.atOffset(ZoneOffset.UTC)
+        dsl.insertInto(
+            MESSAGE_ROOMS,
+            MESSAGE_ROOMS.MESSAGE_ID,
+            MESSAGE_ROOMS.TAG_ID,
+            MESSAGE_ROOMS.POSITION,
+            MESSAGE_ROOMS.CREATED_AT_UTC,
+        )
+            .valuesOfRows(tagIds.mapIndexed { position, tagId -> DSL.row(messageId, tagId, position.toShort(), createdAtUtc) })
+            .execute()
+    }
+
+    private fun MessagesRecord.toMessage(): Message =
+        Message(
+            kind = requireNotNull(kind),
+            authorId = requireNotNull(authorId),
+            content = requireNotNull(content),
+            continuedContents = requireNotNull(continuedContents).filterNotNull(),
+            parentMessageId = parentMessageId,
+            rootMessageId = rootMessageId,
+            postId = postId,
+            linkId = linkId,
+            searchText = requireNotNull(searchText),
+            likeCount = requireNotNull(likeCount),
+            replyCount = requireNotNull(replyCount),
+            repostCount = requireNotNull(repostCount),
+            viewCount = requireNotNull(viewCount),
+            deletedAt = deletedAtUtc?.toInstant(),
+            createdAt = requireNotNull(createdAtUtc).toInstant(),
+        ).also {
+            it.id = id
+            it.updatedAt = requireNotNull(updatedAtUtc).toInstant()
+        }
+}
