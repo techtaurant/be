@@ -347,6 +347,7 @@ class FlywayMigrationValidationTest : IntegrationTest() {
         private val extraInstantColumns =
             listOf(
                 TemporalColumn("comments", "deleted_at_utc"),
+                TemporalColumn("deleted_posts", "deleted_at_utc"),
                 TemporalColumn("link_crawl_batches", "last_triggered_at_utc"),
                 TemporalColumn("link_crawl_failed_jobs", "last_failed_at_utc"),
                 TemporalColumn("link_crawl_failed_jobs", "resolved_at_utc"),
