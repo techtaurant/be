@@ -1,9 +1,30 @@
+import org.flywaydb.core.Flyway
+import org.flywaydb.core.api.FlywayException
+import org.jooq.codegen.gradle.CodegenTask
 import org.jooq.meta.jaxb.ForcedType
+import org.testcontainers.containers.PostgreSQLContainer
+import org.testcontainers.images.builder.ImageFromDockerfile
+import org.testcontainers.utility.DockerImageName
+import java.util.zip.ZipFile
+
+buildscript {
+    repositories {
+        mavenCentral()
+    }
+
+    dependencies {
+        // jooqCodegen이 앱과 같은 버전의 Flyway와 드라이버로 마이그레이션을 적용하게 한다.
+        classpath(platform("org.springframework.boot:spring-boot-dependencies:${libs.versions.springBoot.get()}"))
+        classpath("org.flywaydb:flyway-database-postgresql")
+        classpath("org.postgresql:postgresql")
+        classpath("org.testcontainers:postgresql:1.21.4")
+    }
+}
 
 plugins {
     kotlin("jvm") version "1.9.25"
     kotlin("plugin.spring") version "1.9.25"
-    id("org.springframework.boot") version "3.5.7"
+    id("org.springframework.boot") version libs.versions.springBoot
     id("io.spring.dependency-management") version "1.1.7"
     id("org.jooq.jooq-codegen-gradle") version "3.19.27"
     id("com.diffplug.spotless") version "6.25.0"
@@ -100,7 +121,7 @@ dependencies {
     implementation("io.opentelemetry.instrumentation:opentelemetry-spring-boot-starter")
 
     // AWS SDK v2
-    implementation(platform("software.amazon.awssdk:bom:2.25.0"))
+    implementation(platform("software.amazon.awssdk:bom:2.29.52"))
     implementation("software.amazon.awssdk:s3")
 }
 
@@ -114,36 +135,79 @@ kotlin {
     }
 }
 
-val jooqCodegenUrl = providers.gradleProperty("jooqCodegenUrl").orElse("jdbc:postgresql://localhost:5432/techtaurant")
-val jooqCodegenUser = providers.gradleProperty("jooqCodegenUser").orElse("root")
-val jooqCodegenPassword = providers.gradleProperty("jooqCodegenPassword").orElse("1234")
+val jooqCodegenTables =
+    listOf(
+        "attachments",
+        "categories",
+        "comment_like_log",
+        "comments",
+        "link_crawl_batches",
+        "link_crawl_failed_jobs",
+        "link_crawl_runs",
+        "link_daily_stats",
+        "link_like_log",
+        "link_read_log",
+        "link_tags",
+        "link_view_log",
+        "links",
+        "notification_arguments",
+        "notification_recipients",
+        "notifications",
+        "organization_follows",
+        "organization_invites",
+        "organization_join_requests",
+        "organization_members",
+        "organizations",
+        "post_coauthors",
+        "post_daily_stats",
+        "post_like_log",
+        "post_read_log",
+        "post_tags",
+        "post_view_log",
+        "posts",
+        "series",
+        "series_posts",
+        "tags",
+        "user_bans",
+        "user_follows",
+        "user_links",
+        "user_refresh_tokens",
+        "user_tokens",
+        "users",
+    )
+
+// DB ENUM도 생성 대상에 포함해야 jOOQ가 네이티브 바인딩을 유지하면서 도메인 enum으로 변환한다.
+val postgresEnumTypes =
+    mapOf(
+        "attachment_reference_type" to "attachment.enums.AttachmentReferenceType",
+        "attachment_status" to "attachment.enums.AttachmentStatus",
+        "notification_target_type" to "notification.enums.NotificationTargetType",
+        "notification_type" to "notification.enums.NotificationType",
+        "organization_invite_status" to "organization.enums.OrganizationInviteStatus",
+        "organization_join_request_status" to "organization.enums.OrganizationJoinRequestStatus",
+        "organization_role" to "organization.enums.OrganizationRole",
+        "user_role" to "user.enums.UserRole",
+        "user_provider" to "security.enums.OAuthProvider",
+        "post_status" to "post.enums.PostStatusEnum",
+        "link_crawl_run_trigger_type" to "link.enums.LinkCrawlRunTriggerType",
+        "link_crawl_run_status" to "link.enums.LinkCrawlRunStatus",
+    )
 
 jooq {
     configuration {
-        jdbc {
-            driver = "org.postgresql.Driver"
-            url = jooqCodegenUrl.get()
-            user = jooqCodegenUser.get()
-            password = jooqCodegenPassword.get()
-        }
         generator {
             name = "org.jooq.codegen.KotlinGenerator"
             database {
                 name = "org.jooq.meta.postgres.PostgresDatabase"
                 inputSchema = "public"
-                includes =
-                    "attachments|categories|comment_like_log|comments|link_crawl_batches|link_crawl_failed_jobs|" +
-                    "link_crawl_runs|link_daily_stats|link_like_log|link_read_log|link_tags|link_view_log|links|" +
-                    "notification_arguments|notification_recipients|notifications|post_daily_stats|post_like_log|" +
-                    "post_read_log|post_tags|post_view_log|posts|tags|user_bans|user_follows|user_links|user_refresh_tokens|user_tokens|users"
+                includes = (jooqCodegenTables + postgresEnumTypes.keys).joinToString("|")
                 forcedTypes =
-                    listOf(
+                    postgresEnumTypes.map { (type, domainEnum) ->
                         ForcedType()
-                            .withName("VARCHAR")
-                            .withIncludeTypes(
-                                "attachment_reference_type|attachment_status|notification_target_type|notification_type",
-                            ),
-                    )
+                            .withIncludeTypes(type)
+                            .withUserType("com.techtaurant.mainserver.$domainEnum")
+                            .withEnumConverter(true)
+                    }
             }
             generate {
                 isImplicitJoinPathsToOne = false
@@ -155,6 +219,119 @@ jooq {
             }
         }
     }
+}
+
+// 생성자가 실패하면 Gradle이 close()를 부르지 않으므로, 실패할 수 있는 일은 start()에서 한다.
+abstract class CodegenPostgres : BuildService<BuildServiceParameters.None>, AutoCloseable {
+    private var container: PostgreSQLContainer<*>? = null
+
+    fun start(dockerfile: File): PostgreSQLContainer<*> {
+        val image =
+            ImageFromDockerfile("techtaurant/postgres-bigm-test:15-alpine", false)
+                .withDockerfile(dockerfile.toPath())
+                .withBuildArg("POSTGRES_VERSION", "15-alpine")
+                .get()
+        val postgres =
+            PostgreSQLContainer(DockerImageName.parse(image).asCompatibleSubstituteFor("postgres"))
+                .withCommand("postgres", "-c", "shared_preload_libraries=pg_bigm")
+        container = postgres
+        postgres.start()
+        return postgres
+    }
+
+    override fun close() {
+        container?.stop()
+    }
+}
+
+val codegenPostgres = gradle.sharedServices.registerIfAbsent("codegenPostgres", CodegenPostgres::class)
+val migrationPath = "src/main/resources/db/migration"
+
+fun extractDevMigrations(): File {
+    val directory = layout.buildDirectory.dir("tmp/jooqCodegen").get().asFile
+    val archive = directory.resolve("dev.zip")
+    directory.mkdirs()
+    val gitArchive =
+        providers.exec {
+            commandLine("git", "archive", "--format=zip", "--output=$archive", "origin/dev", migrationPath)
+            isIgnoreExitValue = true
+        }
+    if (gitArchive.result.get().exitValue != 0) {
+        val gitError = gitArchive.standardError.asText.get()
+        throw GradleException("origin/dev의 마이그레이션을 읽지 못했습니다. `git fetch origin dev`를 먼저 실행하세요.\n$gitError")
+    }
+    // git archive는 zip의 주석에 커밋 해시를 남긴다.
+    val devCommit = ZipFile(archive).use { it.comment }
+    logger.lifecycle("origin/dev($devCommit)의 마이그레이션을 먼저 적용합니다.")
+
+    val devDirectory = directory.resolve("dev")
+    sync {
+        from(zipTree(archive))
+        into(devDirectory)
+    }
+    return devDirectory.resolve(migrationPath)
+}
+
+fun createFlyway(
+    postgres: PostgreSQLContainer<*>,
+    migrationDirectory: File,
+): Flyway =
+    Flyway.configure(Flyway::class.java.classLoader)
+        .dataSource(postgres.jdbcUrl, postgres.username, postgres.password)
+        .locations("filesystem:$migrationDirectory")
+        .validateMigrationNaming(true)
+        // 기본값 *:future를 두면 dev의 마지막 마이그레이션을 지워도 통과한다.
+        .ignoreMigrationPatterns("*:pending")
+        .configuration(mapOf("flyway.postgresql.transactional.lock" to "false"))
+        .load()
+
+fun validateAgainstDev(flyway: Flyway) {
+    try {
+        flyway.validate()
+    } catch (exception: FlywayException) {
+        throw GradleException(
+            """
+            |마이그레이션이 origin/dev와 맞지 않습니다.
+            |- 브랜치가 dev보다 뒤처졌으면 최신 dev를 합칩니다.
+            |- 새 파일의 번호는 dev의 가장 큰 번호 + 1로 바꿉니다.
+            |- dev에 있는 파일은 고치거나 지우지 않습니다. 고칠 것은 새 마이그레이션으로 더합니다.
+            |- 아래 메시지가 권하는 repair, outOfOrder, ignoreMigrationPatterns는 쓰지 않습니다.
+            |
+            |${exception.message}
+            """.trimMargin(),
+            exception,
+        )
+    }
+}
+
+// Gradle은 jooqCodegen을 실행하기 직전에 지난번에 생성한 파일을 지운다. 실패해도 그 파일이 남도록 검사를 먼저 끝낸다.
+val migrateCodegenPostgres by tasks.registering {
+    usesService(codegenPostgres)
+    doLast {
+        val devMigrationDirectory = extractDevMigrations()
+        val postgres = codegenPostgres.get().start(file("docker/postgres/Dockerfile"))
+        createFlyway(postgres, devMigrationDirectory).migrate()
+
+        val flyway = createFlyway(postgres, file(migrationPath))
+        validateAgainstDev(flyway)
+        flyway.migrate()
+
+        jooq.configuration {
+            jdbc {
+                driver = "org.postgresql.Driver"
+                url = postgres.jdbcUrl
+                user = postgres.username
+                password = postgres.password
+            }
+        }
+    }
+}
+
+tasks.named<CodegenTask>("jooqCodegen") {
+    dependsOn(migrateCodegenPostgres)
+    usesService(codegenPostgres)
+    // 마이그레이션은 이 작업의 입력으로 선언되어 있지 않으므로 늘 다시 생성한다.
+    outputs.upToDateWhen { false }
 }
 
 // JaCoCo Configuration

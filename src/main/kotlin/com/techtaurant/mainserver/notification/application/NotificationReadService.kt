@@ -4,9 +4,6 @@ import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.notification.dto.NotificationCursor
 import com.techtaurant.mainserver.notification.dto.NotificationListItemResponse
 import com.techtaurant.mainserver.notification.dto.NotificationUnreadCountResponse
-import com.techtaurant.mainserver.notification.entity.NotificationRecipient
-import com.techtaurant.mainserver.notification.enums.NotificationType
-import com.techtaurant.mainserver.notification.infrastructure.out.NotificationArgumentRepository
 import com.techtaurant.mainserver.notification.infrastructure.out.NotificationRecipientRepository
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
@@ -17,12 +14,8 @@ import java.util.UUID
 @Service
 class NotificationReadService(
     private val notificationRecipientRepository: NotificationRecipientRepository,
-    private val notificationArgumentRepository: NotificationArgumentRepository,
-    notificationListItemRenderStrategies: List<NotificationListItemRenderStrategy>,
+    private val notificationListItemRenderer: NotificationListItemRenderer,
 ) {
-    private val notificationListItemRenderStrategyByType =
-        createNotificationListItemRenderStrategyByType(notificationListItemRenderStrategies)
-
     @Transactional(readOnly = true)
     fun getMyNotifications(
         userId: UUID,
@@ -65,7 +58,7 @@ class NotificationReadService(
             }
 
         return CursorPageResponse(
-            content = buildNotificationListItems(content),
+            content = notificationListItemRenderer.render(content),
             nextCursor = nextCursor,
             hasNext = hasNext,
             size = content.size,
@@ -107,56 +100,6 @@ class NotificationReadService(
         }
         notificationRecipientRepository.saveAll(updatedRecipients)
 
-        return buildNotificationListItems(updatedRecipients)
+        return notificationListItemRenderer.render(updatedRecipients)
     }
-
-    private fun buildNotificationListItems(recipients: List<NotificationRecipient>): List<NotificationListItemResponse> {
-        if (recipients.isEmpty()) {
-            return emptyList()
-        }
-
-        val notificationIds = recipients.map { it.notification.id!! }
-        val argumentsByNotificationId =
-            notificationArgumentRepository.findAllByNotificationIdInOrderByCreatedAtAsc(notificationIds)
-                .groupBy { it.notification.id!! }
-        val listItemsByNotificationId =
-            recipients.groupBy { it.notification.type }
-                .flatMap { (type, recipientsByType) ->
-                    selectNotificationListItemRenderStrategy(type)
-                        .render(
-                            commands =
-                                recipientsByType.map { recipient ->
-                                    val notificationId = recipient.notification.id!!
-                                    NotificationListItemRenderCommand(
-                                        recipient = recipient,
-                                        arguments = argumentsByNotificationId[notificationId].orEmpty(),
-                                    )
-                                },
-                        ).entries
-                }.associate { it.key to it.value }
-
-        return recipients.mapNotNull { recipient ->
-            listItemsByNotificationId[recipient.notification.id!!]
-        }
-    }
-
-    private fun createNotificationListItemRenderStrategyByType(
-        strategies: List<NotificationListItemRenderStrategy>,
-    ): Map<NotificationType, NotificationListItemRenderStrategy> {
-        val strategiesByType = strategies.groupBy { it.type }
-        val duplicatedTypes = strategiesByType.filterValues { it.size > 1 }.keys
-        require(duplicatedTypes.isEmpty()) {
-            "알림 목록 아이템 렌더 전략이 중복 등록되었습니다: ${duplicatedTypes.joinToString()}"
-        }
-
-        val missingTypes = NotificationType.entries.filterNot { strategiesByType.containsKey(it) }
-        require(missingTypes.isEmpty()) {
-            "알림 목록 아이템 렌더 전략이 누락되었습니다: ${missingTypes.joinToString()}"
-        }
-
-        return strategiesByType.mapValues { (_, strategyGroup) -> strategyGroup.single() }
-    }
-
-    private fun selectNotificationListItemRenderStrategy(type: NotificationType): NotificationListItemRenderStrategy =
-        notificationListItemRenderStrategyByType.getValue(type)
 }

@@ -1,17 +1,17 @@
 package com.techtaurant.mainserver.post.application
 
 import com.techtaurant.mainserver.common.dto.CursorPageResponse
-import com.techtaurant.mainserver.post.dto.CategoryResponse
+import com.techtaurant.mainserver.organization.application.getOrganization
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.post.dto.DraftListItemResponse
 import com.techtaurant.mainserver.post.dto.PostCursor
+import com.techtaurant.mainserver.post.dto.PostListData
 import com.techtaurant.mainserver.post.dto.PostListItemResponse
-import com.techtaurant.mainserver.post.dto.PostListTagResponse
-import com.techtaurant.mainserver.post.dto.PostMetadataResponse
-import com.techtaurant.mainserver.post.dto.PostViewerStateResponse
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.PostPeriod
 import com.techtaurant.mainserver.post.entity.PostSortType
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
+import com.techtaurant.mainserver.series.infrastructure.out.SeriesPostRepository
 import com.techtaurant.mainserver.user.application.UserProfileImageResolver
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -31,12 +31,15 @@ class PostListReadService(
     private val postViewerStateReadService: PostViewerStateReadService,
     private val userProfileImageResolver: UserProfileImageResolver,
     private val expiredDraftCleanupService: ExpiredDraftCleanupService,
+    private val postPermissionPolicy: PostPermissionPolicy,
+    private val postOrganizationResolver: PostOrganizationResolver,
+    private val postCoauthorResolver: PostCoauthorResolver,
+    private val seriesPostRepository: SeriesPostRepository,
+    private val organizationRepository: OrganizationRepository,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     companion object {
-        private const val POST_LIST_CONTENT_MAX_LENGTH = 2000
-
         // 목록 조회가 정리까지 떠안으므로, 밀린 물량이 많은 사용자의 응답이 그만큼 느려지지 않도록 상한을 둔다.
         // 이 상한을 넘긴 나머지는 정리 배치가 회수한다.
         private const val MAX_EXPIRED_DRAFT_DELETE_COUNT_PER_REQUEST = 100
@@ -70,57 +73,96 @@ class PostListReadService(
         tagIds: List<UUID>? = null,
         keyword: String? = null,
     ): CursorPageResponse<PostListItemResponse> {
+        val visibilityScope = PostVisibilityScope.from(currentUserId = currentUserId, authorId = authorId)
         val postPage =
             getPostPage(
                 cursor = cursor,
                 size = size,
                 period = period,
                 sortType = sortType,
-                currentUserId = currentUserId,
-                authorId = authorId,
+                visibilityScope = visibilityScope,
                 categoryId = categoryId,
                 tagIds = tagIds,
                 keyword = keyword,
             )
-        val content = postPage.content
 
-        val metadataByPostId =
-            postMetadataReadService
-                .getPostMetadataForPosts(content)
-                .associateBy { it.postId }
-        val viewerStateByPostId =
-            currentUserId
-                ?.let { postViewerStateReadService.getPostViewerStatesForPosts(it, content) }
-                ?.associateBy { it.postId }
-                .orEmpty()
-        val authorProfileImageUrlByUserId =
-            userProfileImageResolver.resolve(content.map { it.author }.distinctBy { it.id })
-
-        return CursorPageResponse(
-            content =
-                content.map { post ->
-                    val postId = post.id!!
-                    convertToResponse(
-                        post = post,
-                        metadata = metadataByPostId.getValue(postId),
-                        viewerState = viewerStateByPostId[postId],
-                        authorProfileImageUrl =
-                            authorProfileImageUrlByUserId[post.author.id] ?: post.author.getFallbackProfileImageUrl(),
-                    )
-                },
-            nextCursor = postPage.nextCursor,
-            hasNext = postPage.hasNext,
-            size = postPage.size,
-        )
+        return PostListItemResponse.fromPage(postPage, loadPostListData(postPage.content, currentUserId))
     }
+
+    /**
+     * 조직에 발행된 게시물 목록을 커서 기반 페이지네이션으로 조회
+     *
+     * 공개 글과 보는 사람 본인의 비공개 글을 반환하며, 보는 사람이 차단한 작성자의 글은 제외합니다.
+     * 조직이 없으면 ORGANIZATION_NOT_FOUND 예외를 던집니다.
+     *
+     * @param organizationId 조직 ID
+     * @param categoryId 조직 카테고리 필터 (null이면 전체)
+     */
+    fun getOrganizationPosts(
+        organizationId: UUID,
+        cursor: String?,
+        size: Int,
+        period: PostPeriod,
+        sortType: PostSortType,
+        categoryId: UUID?,
+        currentUserId: UUID?,
+    ): CursorPageResponse<PostListItemResponse> {
+        organizationRepository.getOrganization(organizationId)
+
+        val visibilityScope = OrganizationVisible(organizationId = organizationId, currentUserId = currentUserId)
+        val postPage =
+            getPostPage(
+                cursor = cursor,
+                size = size,
+                period = period,
+                sortType = sortType,
+                visibilityScope = visibilityScope,
+                categoryId = categoryId,
+                tagIds = null,
+                keyword = null,
+            )
+
+        return PostListItemResponse.fromPage(postPage, loadPostListData(postPage.content, currentUserId))
+    }
+
+    /**
+     * 이미 골라 온 게시물을 받은 순서 그대로 목록 아이템으로 바꿉니다.
+     * 시리즈 상세처럼 글 목록을 다른 기준으로 고른 화면도 글 목록과 같은 응답을 쓰도록 공개합니다.
+     *
+     * @param content 응답 순서대로 정렬된 게시물
+     * @param currentUserId 현재 로그인 사용자 ID (비회원이면 null)
+     */
+    fun getPostListItems(
+        content: List<Post>,
+        currentUserId: UUID?,
+    ): List<PostListItemResponse> {
+        return PostListItemResponse.fromPosts(content, loadPostListData(content, currentUserId))
+    }
+
+    private fun loadPostListData(
+        content: List<Post>,
+        currentUserId: UUID?,
+    ): PostListData =
+        PostListData(
+            metadataByPostId = postMetadataReadService.getPostMetadataForPosts(content).associateBy { it.postId },
+            viewerStateByPostId =
+                currentUserId
+                    ?.let { postViewerStateReadService.getPostViewerStatesForPosts(it, content) }
+                    ?.associateBy { it.postId }
+                    .orEmpty(),
+            permissionByPostId = postPermissionPolicy.getPostPermissions(content, currentUserId),
+            authorProfileImageUrlByUserId = userProfileImageResolver.resolve(content.map { it.author }.distinctBy { it.id }),
+            organizationByOrganizationId = postOrganizationResolver.resolve(content),
+            coauthorsByPostId = postCoauthorResolver.resolve(content),
+            seriesCountByPostId = seriesPostRepository.countSeriesByPostIds(content.map { it.id!! }),
+        )
 
     private fun getPostPage(
         cursor: String?,
         size: Int,
         period: PostPeriod,
         sortType: PostSortType,
-        currentUserId: UUID?,
-        authorId: UUID?,
+        visibilityScope: PostVisibilityScope,
         categoryId: UUID?,
         tagIds: List<UUID>?,
         keyword: String?,
@@ -132,7 +174,6 @@ class PostListReadService(
             return emptyPostPage()
         }
 
-        val visibilityScope = PostVisibilityScope.from(currentUserId = currentUserId, authorId = authorId)
         val sortedPosts =
             postRepository.findPostsWithConditions(
                 cursor = postCursor,
@@ -146,6 +187,7 @@ class PostListReadService(
                 tagIds = normalizedTagIds,
                 viewerId = visibilityScope.viewerId,
                 keyword = keyword,
+                organizationId = visibilityScope.organizationId,
             )
         val hasNext = sortedPosts.size > size
         val contentWithSortValues = sortedPosts.take(size)
@@ -263,38 +305,5 @@ class PostListReadService(
         id: UUID,
     ): String {
         return "${updatedAt}_$id"
-    }
-
-    /**
-     * Post 엔티티를 PostListItemResponse DTO로 변환합니다.
-     * 썸네일 URL과 읽음 여부를 계산하여 포함합니다.
-     *
-     * @param post 게시물 엔티티
-     * @return 응답 DTO
-     */
-    private fun convertToResponse(
-        post: Post,
-        metadata: PostMetadataResponse,
-        viewerState: PostViewerStateResponse?,
-        authorProfileImageUrl: String,
-    ): PostListItemResponse {
-        return PostListItemResponse(
-            id = post.id!!,
-            title = post.title,
-            content = post.content.take(POST_LIST_CONTENT_MAX_LENGTH),
-            authorId = post.author.id!!,
-            authorName = post.author.name,
-            authorProfileImageUrl = authorProfileImageUrl,
-            thumbnailUrl = metadata.thumbnailUrl,
-            category = post.category?.let(CategoryResponse::from),
-            isRead = viewerState?.isRead ?: false,
-            tags = post.tags.map { PostListTagResponse.from(it) },
-            viewCount = metadata.viewCount,
-            likeCount = metadata.likeCount,
-            commentCount = metadata.commentCount,
-            status = metadata.status,
-            createdAt = post.createdAt,
-            updatedAt = post.updatedAt,
-        )
     }
 }

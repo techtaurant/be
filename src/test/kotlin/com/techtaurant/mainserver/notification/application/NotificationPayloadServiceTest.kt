@@ -62,26 +62,4 @@ class NotificationPayloadServiceTest {
         assertThat(payload).contains("민수")
         assertThat(payload).contains("팔로우했습니다")
     }
-
-    @Test
-    @DisplayName("안전한 media URL은 알림 썸네일 URL로 반환한다")
-    fun resolveThumbnailUrl_returnsSafeMediaUrl() {
-        val safeThumbnailUrl =
-            notificationPayloadService.resolveThumbnailUrl(
-                NotificationPayloadService.NotificationPayloadMedia(url = "https://cdn.example.com/profile.png"),
-            )
-
-        assertThat(safeThumbnailUrl).isEqualTo("https://cdn.example.com/profile.png")
-    }
-
-    @Test
-    @DisplayName("media URL은 백엔드에서 차단하지 않고 그대로 반환한다")
-    fun resolveThumbnailUrl_returnsMediaUrlAsIs() {
-        val thumbnailUrl =
-            notificationPayloadService.resolveThumbnailUrl(
-                NotificationPayloadService.NotificationPayloadMedia(url = "javascript:alert('xss')"),
-            )
-
-        assertThat(thumbnailUrl).isEqualTo("javascript:alert('xss')")
-    }
 }

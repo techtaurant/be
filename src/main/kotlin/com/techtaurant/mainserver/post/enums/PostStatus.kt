@@ -14,6 +14,10 @@ enum class PostStatus(
     CANNOT_MODIFY_OTHERS_POST(HttpStatus.FORBIDDEN.value(), 2006, "다른 사용자의 게시물을 수정할 수 없습니다"),
     TITLE_REQUIRED(HttpStatus.BAD_REQUEST.value(), 2008, "제목은 필수입니다"),
     CONTENT_REQUIRED(HttpStatus.BAD_REQUEST.value(), 2009, "본문은 필수입니다"),
+    CANNOT_ADD_SELF_AS_COAUTHOR(HttpStatus.BAD_REQUEST.value(), 2011, "작성자 본인은 공동 저자로 지정할 수 없습니다"),
+    COAUTHOR_NOT_MUTUAL_FOLLOW(HttpStatus.BAD_REQUEST.value(), 2012, "서로 팔로우하는 사용자만 공동 저자로 지정할 수 있습니다"),
+    COAUTHOR_NOT_ORGANIZATION_MEMBER(HttpStatus.BAD_REQUEST.value(), 2013, "조직 글의 공동 저자는 그 조직 멤버여야 합니다"),
+    CANNOT_MODIFY_COAUTHORS(HttpStatus.FORBIDDEN.value(), 2014, "공동 저자 목록은 작성자만 바꿀 수 있습니다"),
     ;
 
     override fun getHttpStatusCode(): Int {

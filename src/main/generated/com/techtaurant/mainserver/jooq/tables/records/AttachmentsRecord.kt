@@ -4,6 +4,8 @@
 package com.techtaurant.mainserver.jooq.tables.records
 
 
+import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
+import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
 import com.techtaurant.mainserver.jooq.tables.Attachments
 
 import java.time.LocalDateTime
@@ -28,17 +30,17 @@ open class AttachmentsRecord() : UpdatableRecordImpl<AttachmentsRecord>(Attachme
         set(value): Unit = set(1, value)
         get(): UUID? = get(1) as UUID?
 
-    open var referenceType: String?
+    open var referenceType: AttachmentReferenceType?
         set(value): Unit = set(2, value)
-        get(): String? = get(2) as String?
+        get(): AttachmentReferenceType? = get(2) as AttachmentReferenceType?
 
     open var objectKey: String?
         set(value): Unit = set(3, value)
         get(): String? = get(3) as String?
 
-    open var status: String?
+    open var status: AttachmentStatus?
         set(value): Unit = set(4, value)
-        get(): String? = get(4) as String?
+        get(): AttachmentStatus? = get(4) as AttachmentStatus?
 
     open var originalFileName: String?
         set(value): Unit = set(5, value)
@@ -77,7 +79,7 @@ open class AttachmentsRecord() : UpdatableRecordImpl<AttachmentsRecord>(Attachme
     /**
      * Create a detached, initialised AttachmentsRecord
      */
-    constructor(id: UUID? = null, referenceId: UUID? = null, referenceType: String? = null, objectKey: String? = null, status: String? = null, originalFileName: String? = null, contentType: String? = null, fileSize: Long? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
+    constructor(id: UUID? = null, referenceId: UUID? = null, referenceType: AttachmentReferenceType? = null, objectKey: String? = null, status: AttachmentStatus? = null, originalFileName: String? = null, contentType: String? = null, fileSize: Long? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
         this.id = id
         this.referenceId = referenceId
         this.referenceType = referenceType

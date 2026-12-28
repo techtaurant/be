@@ -5,6 +5,8 @@ package com.techtaurant.mainserver.jooq.tables
 
 
 import com.techtaurant.mainserver.jooq.Public
+import com.techtaurant.mainserver.jooq.enums.AttachmentReferenceType
+import com.techtaurant.mainserver.jooq.enums.AttachmentStatus
 import com.techtaurant.mainserver.jooq.indexes.IDX_ATTACHMENTS_REFERENCE
 import com.techtaurant.mainserver.jooq.indexes.IDX_ATTACHMENTS_STATUS
 import com.techtaurant.mainserver.jooq.indexes.IDX_ATTACHMENTS_UNCLAIMED_STATUS_CREATED_AT
@@ -36,6 +38,7 @@ import org.jooq.TableField
 import org.jooq.TableOptions
 import org.jooq.UniqueKey
 import org.jooq.impl.DSL
+import org.jooq.impl.EnumConverter
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 
@@ -90,7 +93,7 @@ open class Attachments(
     /**
      * The column <code>public.attachments.reference_type</code>.
      */
-    val REFERENCE_TYPE: TableField<AttachmentsRecord, String?> = createField(DSL.name("reference_type"), SQLDataType.VARCHAR.nullable(false), this, "")
+    val REFERENCE_TYPE: TableField<AttachmentsRecord, com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType?> = createField(DSL.name("reference_type"), SQLDataType.VARCHAR.nullable(false).asEnumDataType(AttachmentReferenceType::class.java), this, "", EnumConverter<AttachmentReferenceType, com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType>(AttachmentReferenceType::class.java, com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType::class.java))
 
     /**
      * The column <code>public.attachments.object_key</code>.
@@ -100,7 +103,7 @@ open class Attachments(
     /**
      * The column <code>public.attachments.status</code>.
      */
-    val STATUS: TableField<AttachmentsRecord, String?> = createField(DSL.name("status"), SQLDataType.VARCHAR.nullable(false), this, "")
+    val STATUS: TableField<AttachmentsRecord, com.techtaurant.mainserver.attachment.enums.AttachmentStatus?> = createField(DSL.name("status"), SQLDataType.VARCHAR.nullable(false).asEnumDataType(AttachmentStatus::class.java), this, "", EnumConverter<AttachmentStatus, com.techtaurant.mainserver.attachment.enums.AttachmentStatus>(AttachmentStatus::class.java, com.techtaurant.mainserver.attachment.enums.AttachmentStatus::class.java))
 
     /**
      * The column <code>public.attachments.original_file_name</code>.

@@ -9,6 +9,7 @@ internal sealed class PostVisibilityScope {
     abstract val visibleToUserId: UUID?
     abstract val viewerId: UUID?
     abstract val appliesCategoryFilter: Boolean
+    open val organizationId: UUID? = null
 
     fun categoryIdOrNull(categoryId: UUID?): UUID? = categoryId.takeIf { appliesCategoryFilter }
 

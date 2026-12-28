@@ -5,6 +5,8 @@ import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
 import com.techtaurant.mainserver.attachment.infrastructure.out.AttachmentRepository
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.organization.entity.Organization
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
@@ -33,6 +35,9 @@ class PersistenceRowLockIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var attachmentRepository: AttachmentRepository
+
+    @Autowired
+    private lateinit var organizationRepository: OrganizationRepository
 
     @Autowired
     private lateinit var userRepository: UserRepository
@@ -84,6 +89,18 @@ class PersistenceRowLockIntegrationTest : IntegrationTest() {
         // when & then
         assertSecondTransactionTimesOutWhileLockIsHeld {
             attachmentRepository.findAllByIdForUpdate(listOf(attachmentId))
+        }
+    }
+
+    @Test
+    @DisplayName("조직 잠금 조회는 다른 트랜잭션의 같은 조직 잠금 조회를 대기시킨다")
+    fun findByIdForUpdate_sameOrganization_waitsForExistingLock() {
+        // given
+        val organizationId = organizationRepository.save(Organization(name = "잠금 대상 조직", description = null, logoAttachmentId = null)).id!!
+
+        // when & then
+        assertSecondTransactionTimesOutWhileLockIsHeld {
+            organizationRepository.findByIdForUpdate(organizationId)
         }
     }
 

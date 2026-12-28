@@ -20,12 +20,20 @@ import com.techtaurant.mainserver.jooq.tables.Links
 import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
+import com.techtaurant.mainserver.jooq.tables.OrganizationFollows
+import com.techtaurant.mainserver.jooq.tables.OrganizationInvites
+import com.techtaurant.mainserver.jooq.tables.OrganizationJoinRequests
+import com.techtaurant.mainserver.jooq.tables.OrganizationMembers
+import com.techtaurant.mainserver.jooq.tables.Organizations
+import com.techtaurant.mainserver.jooq.tables.PostCoauthors
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
 import com.techtaurant.mainserver.jooq.tables.PostLikeLog
 import com.techtaurant.mainserver.jooq.tables.PostReadLog
 import com.techtaurant.mainserver.jooq.tables.PostTags
 import com.techtaurant.mainserver.jooq.tables.PostViewLog
 import com.techtaurant.mainserver.jooq.tables.Posts
+import com.techtaurant.mainserver.jooq.tables.Series
+import com.techtaurant.mainserver.jooq.tables.SeriesPosts
 import com.techtaurant.mainserver.jooq.tables.Tags
 import com.techtaurant.mainserver.jooq.tables.UserBans
 import com.techtaurant.mainserver.jooq.tables.UserFollows
@@ -135,6 +143,36 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
     val NOTIFICATIONS: Notifications get() = Notifications.NOTIFICATIONS
 
     /**
+     * 조직 팔로우
+     */
+    val ORGANIZATION_FOLLOWS: OrganizationFollows get() = OrganizationFollows.ORGANIZATION_FOLLOWS
+
+    /**
+     * 조직 초대
+     */
+    val ORGANIZATION_INVITES: OrganizationInvites get() = OrganizationInvites.ORGANIZATION_INVITES
+
+    /**
+     * 조직 가입 요청
+     */
+    val ORGANIZATION_JOIN_REQUESTS: OrganizationJoinRequests get() = OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS
+
+    /**
+     * 조직 멤버
+     */
+    val ORGANIZATION_MEMBERS: OrganizationMembers get() = OrganizationMembers.ORGANIZATION_MEMBERS
+
+    /**
+     * 조직
+     */
+    val ORGANIZATIONS: Organizations get() = Organizations.ORGANIZATIONS
+
+    /**
+     * 글의 공동 저자
+     */
+    val POST_COAUTHORS: PostCoauthors get() = PostCoauthors.POST_COAUTHORS
+
+    /**
      * The table <code>public.post_daily_stats</code>.
      */
     val POST_DAILY_STATS: PostDailyStats get() = PostDailyStats.POST_DAILY_STATS
@@ -163,6 +201,16 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
      * The table <code>public.posts</code>.
      */
     val POSTS: Posts get() = Posts.POSTS
+
+    /**
+     * 시리즈(글의 순서 있는 묶음)
+     */
+    val SERIES: Series get() = Series.SERIES
+
+    /**
+     * 시리즈에 담긴 글과 순서
+     */
+    val SERIES_POSTS: SeriesPosts get() = SeriesPosts.SERIES_POSTS
 
     /**
      * The table <code>public.tags</code>.
@@ -218,12 +266,20 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
         NotificationArguments.NOTIFICATION_ARGUMENTS,
         NotificationRecipients.NOTIFICATION_RECIPIENTS,
         Notifications.NOTIFICATIONS,
+        OrganizationFollows.ORGANIZATION_FOLLOWS,
+        OrganizationInvites.ORGANIZATION_INVITES,
+        OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS,
+        OrganizationMembers.ORGANIZATION_MEMBERS,
+        Organizations.ORGANIZATIONS,
+        PostCoauthors.POST_COAUTHORS,
         PostDailyStats.POST_DAILY_STATS,
         PostLikeLog.POST_LIKE_LOG,
         PostReadLog.POST_READ_LOG,
         PostTags.POST_TAGS,
         PostViewLog.POST_VIEW_LOG,
         Posts.POSTS,
+        Series.SERIES,
+        SeriesPosts.SERIES_POSTS,
         Tags.TAGS,
         UserBans.USER_BANS,
         UserFollows.USER_FOLLOWS,

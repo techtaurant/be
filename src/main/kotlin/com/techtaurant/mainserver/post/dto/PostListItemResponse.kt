@@ -1,5 +1,7 @@
 package com.techtaurant.mainserver.post.dto
 
+import com.techtaurant.mainserver.common.dto.CursorPageResponse
+import com.techtaurant.mainserver.organization.application.ContentPermission
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import io.swagger.v3.oas.annotations.media.Schema
@@ -20,6 +22,10 @@ data class PostListItemResponse(
     val authorName: String,
     @field:Schema(description = "작성자 프로필 이미지 URL")
     val authorProfileImageUrl: String,
+    @field:Schema(description = "게시물이 발행된 조직 (개인 글이면 null)", nullable = true)
+    val organization: PostOrganizationResponse?,
+    @field:Schema(description = "공동 저자 목록 (지정된 순서, 없으면 빈 배열)")
+    val coauthors: List<PostCoauthorResponse>,
     @field:Schema(description = "게시물 썸네일 이미지 URL")
     val thumbnailUrl: String,
     @field:Schema(description = "게시물 카테고리")
@@ -34,43 +40,81 @@ data class PostListItemResponse(
     val likeCount: Long,
     @field:Schema(description = "댓글수")
     val commentCount: Long,
+    @field:Schema(description = "이 게시물이 담긴 시리즈 수")
+    val seriesCount: Int,
     @field:Schema(description = "게시물 상태 (DRAFT: 임시저장, PUBLISHED: 발행, PRIVATE: 비공개)")
     val status: PostStatusEnum,
+    @field:Schema(description = "로그인한 사용자가 이 게시물을 수정할 수 있는지 여부 (비회원은 항상 false)")
+    val canEdit: Boolean,
+    @field:Schema(description = "로그인한 사용자가 이 게시물을 삭제할 수 있는지 여부 (조직 관리자는 다른 멤버의 조직 글도 true, 비회원은 항상 false)")
+    val canDelete: Boolean,
     @field:Schema(description = "작성일")
     val createdAt: Instant,
     @field:Schema(description = "최종 수정일")
     val updatedAt: Instant,
 ) {
     companion object {
-        /**
-         * @deprecated PostListReadService.convertToResponse()를 사용하세요.
-         * 이 메서드는 썸네일과 읽음 여부를 처리하지 않습니다.
-         */
-        @Deprecated(
-            message = "Use PostListReadService.convertToResponse() instead",
-            level = DeprecationLevel.WARNING,
-        )
-        fun from(
+        private const val POST_LIST_CONTENT_MAX_LENGTH = 2000
+
+        internal fun fromPage(
+            page: CursorPageResponse<Post>,
+            data: PostListData,
+        ): CursorPageResponse<PostListItemResponse> =
+            CursorPageResponse(
+                content = fromPosts(page.content, data),
+                nextCursor = page.nextCursor,
+                hasNext = page.hasNext,
+                size = page.size,
+            )
+
+        internal fun fromPosts(
+            posts: List<Post>,
+            data: PostListData,
+        ): List<PostListItemResponse> = posts.map { from(it, data) }
+
+        private fun from(
             post: Post,
-            authorProfileImageUrl: String,
-        ): PostListItemResponse =
-            PostListItemResponse(
-                id = post.id!!,
+            data: PostListData,
+        ): PostListItemResponse {
+            val postId = post.id!!
+            val authorId = post.author.id!!
+            val metadata = data.metadataByPostId.getValue(postId)
+            val permission = data.permissionByPostId.getValue(postId)
+
+            return PostListItemResponse(
+                id = postId,
                 title = post.title,
-                content = post.content.take(2000),
-                authorId = post.author.id!!,
+                content = post.content.take(POST_LIST_CONTENT_MAX_LENGTH),
+                authorId = authorId,
                 authorName = post.author.name,
-                authorProfileImageUrl = authorProfileImageUrl,
-                thumbnailUrl = "",
+                authorProfileImageUrl = data.authorProfileImageUrlByUserId[authorId] ?: post.author.getFallbackProfileImageUrl(),
+                organization = post.organizationId?.let { data.organizationByOrganizationId[it] },
+                coauthors = data.coauthorsByPostId[postId].orEmpty(),
+                thumbnailUrl = metadata.thumbnailUrl,
                 category = post.category?.let(CategoryResponse::from),
-                isRead = false,
+                isRead = data.viewerStateByPostId[postId]?.isRead ?: false,
                 tags = post.tags.map { PostListTagResponse.from(it) },
-                viewCount = post.viewCount,
-                likeCount = post.likeCount,
-                commentCount = post.commentCount,
-                status = post.status,
+                viewCount = metadata.viewCount,
+                likeCount = metadata.likeCount,
+                commentCount = metadata.commentCount,
+                seriesCount = data.seriesCountByPostId[postId] ?: 0,
+                status = metadata.status,
+                canEdit = permission.canEdit,
+                canDelete = permission.canDelete,
                 createdAt = post.createdAt,
                 updatedAt = post.updatedAt,
             )
+        }
     }
 }
+
+/** 게시물 목록을 위해 일괄 조회한 데이터와 권한을 ID별로 묶습니다. */
+internal class PostListData(
+    val metadataByPostId: Map<UUID, PostMetadataResponse>,
+    val viewerStateByPostId: Map<UUID, PostViewerStateResponse>,
+    val permissionByPostId: Map<UUID, ContentPermission>,
+    val authorProfileImageUrlByUserId: Map<UUID, String>,
+    val organizationByOrganizationId: Map<UUID, PostOrganizationResponse>,
+    val coauthorsByPostId: Map<UUID, List<PostCoauthorResponse>>,
+    val seriesCountByPostId: Map<UUID, Int>,
+)

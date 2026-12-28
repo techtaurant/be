@@ -5,7 +5,7 @@ import com.techtaurant.mainserver.comment.dto.CommentListResponse
 import com.techtaurant.mainserver.comment.entity.Comment
 import com.techtaurant.mainserver.comment.enums.CommentSortType
 import com.techtaurant.mainserver.comment.infrastructure.out.CommentLikeLogRepository
-import com.techtaurant.mainserver.comment.infrastructure.out.CommentRepositoryCustom
+import com.techtaurant.mainserver.comment.infrastructure.out.CommentRepository
 import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.common.enums.LikeStatus
 import org.springframework.stereotype.Service
@@ -19,7 +19,7 @@ import java.util.UUID
 @Service
 @Transactional(readOnly = true)
 class CommentReadService(
-    private val commentRepository: CommentRepositoryCustom,
+    private val commentRepository: CommentRepository,
     private val commentLikeLogRepository: CommentLikeLogRepository,
     private val commentResponseAssembler: CommentResponseAssembler,
 ) {
