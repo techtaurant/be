@@ -25,6 +25,7 @@ import com.techtaurant.mainserver.jooq.tables.Messages
 import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
+import com.techtaurant.mainserver.jooq.tables.OrganizationFollows
 import com.techtaurant.mainserver.jooq.tables.OrganizationInvites
 import com.techtaurant.mainserver.jooq.tables.OrganizationJoinRequests
 import com.techtaurant.mainserver.jooq.tables.PostCoauthors
@@ -113,6 +114,7 @@ val IDX_NOTIFICATION_RECIPIENTS_USER_ID_READ_AT: Index = Internal.createIndex(DS
 val IDX_NOTIFICATION_RECIPIENTS_USER_ID_READ_AT_UTC: Index = Internal.createIndex(DSL.name("idx_notification_recipients_user_id_read_at_utc"), NotificationRecipients.NOTIFICATION_RECIPIENTS, arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.USER_ID, NotificationRecipients.NOTIFICATION_RECIPIENTS.READ_AT_UTC), false)
 val IDX_NOTIFICATIONS_TYPE_CREATED_AT: Index = Internal.createIndex(DSL.name("idx_notifications_type_created_at"), Notifications.NOTIFICATIONS, arrayOf(Notifications.NOTIFICATIONS.TYPE, Notifications.NOTIFICATIONS.CREATED_AT.desc()), false)
 val IDX_NOTIFICATIONS_TYPE_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_notifications_type_created_at_utc"), Notifications.NOTIFICATIONS, arrayOf(Notifications.NOTIFICATIONS.TYPE, Notifications.NOTIFICATIONS.CREATED_AT_UTC.desc()), false)
+val IDX_ORGANIZATION_FOLLOWS_USER_ID: Index = Internal.createIndex(DSL.name("idx_organization_follows_user_id"), OrganizationFollows.ORGANIZATION_FOLLOWS, arrayOf(OrganizationFollows.ORGANIZATION_FOLLOWS.USER_ID), false)
 val IDX_ORGANIZATION_INVITES_INVITEE_USER_ID: Index = Internal.createIndex(DSL.name("idx_organization_invites_invitee_user_id"), OrganizationInvites.ORGANIZATION_INVITES, arrayOf(OrganizationInvites.ORGANIZATION_INVITES.INVITEE_USER_ID), false)
 val IDX_ORGANIZATION_JOIN_REQUESTS_ORGANIZATION_ID: Index = Internal.createIndex(DSL.name("idx_organization_join_requests_organization_id"), OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS, arrayOf(OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS.ORGANIZATION_ID), false)
 val IDX_ORGANIZATION_JOIN_REQUESTS_REQUESTER_USER_ID: Index = Internal.createIndex(DSL.name("idx_organization_join_requests_requester_user_id"), OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS, arrayOf(OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS.REQUESTER_USER_ID), false)

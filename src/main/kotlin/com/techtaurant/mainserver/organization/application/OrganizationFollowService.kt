@@ -4,6 +4,8 @@ import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.organization.entity.OrganizationFollow
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationFollowRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
+import com.techtaurant.mainserver.post.application.PostOrganizationResolver
+import com.techtaurant.mainserver.post.dto.PostOrganizationResponse
 import com.techtaurant.mainserver.user.enums.UserStatus
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import org.springframework.stereotype.Service
@@ -15,7 +17,15 @@ class OrganizationFollowService(
     private val organizationRepository: OrganizationRepository,
     private val organizationFollowRepository: OrganizationFollowRepository,
     private val userRepository: UserRepository,
+    private val postOrganizationResolver: PostOrganizationResolver,
 ) {
+    @Transactional(readOnly = true)
+    fun getFollowedOrganizations(userId: UUID): List<PostOrganizationResponse> {
+        val organizationIds = organizationFollowRepository.findOrganizationIdsByUserId(userId)
+        val organizationById = postOrganizationResolver.resolveByOrganizationIds(organizationIds)
+        return organizationIds.mapNotNull { organizationById[it] }
+    }
+
     @Transactional
     fun follow(
         userId: UUID,
