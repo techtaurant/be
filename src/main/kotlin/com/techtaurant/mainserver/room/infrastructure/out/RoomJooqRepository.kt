@@ -23,6 +23,8 @@ class RoomJooqRepository(
             .where(TAGS.ID.eq(roomId))
             .fetchOne { it.toRoom() }
 
+    override fun countByIds(roomIds: Collection<UUID>): Int = dsl.fetchCount(TAGS, TAGS.ID.`in`(roomIds))
+
     override fun findVisibleRoomsWithMemberCount(
         keyword: String?,
         cursor: RoomCursor?,
