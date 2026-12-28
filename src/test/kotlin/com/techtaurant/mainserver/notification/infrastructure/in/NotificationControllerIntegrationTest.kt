@@ -29,6 +29,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -59,6 +60,9 @@ class NotificationControllerIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var notificationWriteService: NotificationWriteService
+
+    @Autowired
+    private lateinit var jdbcTemplate: JdbcTemplate
 
     private lateinit var currentUser: User
     private lateinit var actorUser: User
@@ -248,6 +252,31 @@ class NotificationControllerIntegrationTest : IntegrationTest() {
         // Then
         assertThat(response.getList<Any>("data.content")).isEmpty()
         assertThat(response.getBoolean("data.hasNext")).isFalse()
+    }
+
+    @Test
+    @DisplayName("내 알림 목록 조회 성공 - 이 버전이 모르는 종류의 알림이 DB에 있어도 아는 종류의 알림을 반환한다")
+    fun getMyNotifications_withTypeAddedByNewerVersion_returnsOnlyKnownTypes() {
+        // Given
+        val knownNotification = createUnreadNotification(currentUser, NotificationType.FOLLOW)
+        val unknownNotification = createUnreadNotification(currentUser, NotificationType.FOLLOW)
+        jdbcTemplate.execute("ALTER TYPE notification_type ADD VALUE 'ADDED_BY_NEWER_VERSION'")
+        try {
+            jdbcTemplate.update(
+                "UPDATE notifications SET type = 'ADDED_BY_NEWER_VERSION' WHERE id = ?",
+                unknownNotification.notificationId,
+            )
+
+            // When
+            val response = requestMyNotifications()
+
+            // Then
+            assertThat(response.getList<String>("data.content.id")).containsExactly(knownNotification.notificationId.toString())
+        } finally {
+            // PostgreSQL에는 ENUM 값을 지우는 문법이 없고, 남겨 두면 같은 DB를 쓰는 ENUM 값 검사 테스트가 실패한다.
+            jdbcTemplate.execute("TRUNCATE TABLE notifications CASCADE")
+            jdbcTemplate.update("DELETE FROM pg_enum WHERE enumlabel = 'ADDED_BY_NEWER_VERSION'")
+        }
     }
 
     @Test

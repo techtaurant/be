@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.post.infrastructure.`in`
 
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.techtaurant.mainserver.base.IntegrationTest
 import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestUser
@@ -13,7 +14,9 @@ import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.entity.UserBan
 import com.techtaurant.mainserver.user.infrastructure.out.UserBanRepository
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
+import io.restassured.RestAssured
 import io.restassured.response.ValidatableResponse
+import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.equalTo
 import org.junit.jupiter.api.DisplayName
@@ -126,6 +129,18 @@ class PostLineOpenApiControllerIntegrationTest : IntegrationTest() {
 
         // Then
         assertPostNotFound(response)
+    }
+
+    @Test
+    @DisplayName("API 문서는 줄 목록의 410 응답에 지운 글이라는 오류 예시를 싣는다")
+    fun getPostLines_apiDocs_exposesPostDeletedExample() {
+        // When
+        val apiDocs = jacksonObjectMapper().readTree(RestAssured.get("/v3/api-docs").asString())
+
+        // Then
+        val responses = apiDocs.at("/paths/~1open-api~1posts~1{postId}~1lines/get/responses")
+        val examples = responses.at("/410/content/application~1json/examples")
+        assertThat(examples.map { it.at("/value/status").asInt() }).containsExactly(PostStatus.POST_DELETED.getCustomStatusCode())
     }
 
     private fun savePost(

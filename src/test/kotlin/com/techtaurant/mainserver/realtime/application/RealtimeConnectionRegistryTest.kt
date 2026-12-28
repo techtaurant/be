@@ -7,10 +7,12 @@ import org.assertj.core.api.Assertions.assertThatCode
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
+import java.util.function.Supplier
 
 @DisplayName("실시간 연결 등록부의 서버 한도")
 class RealtimeConnectionRegistryTest {
@@ -56,6 +58,25 @@ class RealtimeConnectionRegistryTest {
         } finally {
             executor.shutdownNow()
         }
+    }
+
+    @Test
+    @DisplayName("서버가 종료되면 열린 연결을 모두 닫는다")
+    fun applicationContextClosed_openConnections_closesAll() {
+        // Given
+        val registry = RealtimeConnectionRegistry(RealtimeProperties()) { it.run() }
+        val applicationContext = AnnotationConfigApplicationContext()
+        applicationContext.registerBean(RealtimeConnectionRegistry::class.java, Supplier { registry })
+        applicationContext.refresh()
+        repeat(2) { registry.openForNewUser() }
+
+        // When
+        applicationContext.close()
+
+        // Then
+        // 서블릿 컨테이너가 없는 단위 테스트에서는 닫힌 연결이 심장 박동의 전송 실패로 빠진다.
+        registry.sendHeartbeats()
+        assertThat(registry.countOpenConnections()).isZero()
     }
 
     private fun RealtimeConnectionRegistry.openForNewUser() = openConnection(UUID.randomUUID(), UUID.randomUUID())

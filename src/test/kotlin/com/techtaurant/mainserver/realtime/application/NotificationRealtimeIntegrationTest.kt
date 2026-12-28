@@ -109,6 +109,22 @@ class NotificationRealtimeIntegrationTest : RealtimeIntegrationTest() {
     }
 
     @Test
+    @DisplayName("안 읽은 알림이 없을 때 모두 읽음을 요청하면 읽은 시각은 응답으로 받지만 이벤트는 오지 않는다")
+    fun markAllNotificationsRead_withoutUnread_returnsReadAtWithoutEvent() {
+        // Given
+        val stream = openConnected()
+
+        // When
+        val response = jwtTokenProvider.requestAs(user).patch("/api/notifications/read-all")
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(200)
+        assertThat(response.jsonPath().getString("data.readAt")).isNotNull()
+        sendHeartbeatsAfterPendingTasks()
+        assertThat(stream.nextEvent().name).isEqualTo("heartbeat")
+    }
+
+    @Test
     @DisplayName("추천을 취소해 알림이 지워지면 줄어든 수를 받는다")
     fun recordLike_canceled_sendsDecreasedUnreadCount() {
         // Given

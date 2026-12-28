@@ -97,14 +97,15 @@ class SearchMatchJooqRepositoryTest : IntegrationTest() {
     }
 
     @ParameterizedTest(name = "{0}")
-    @CsvSource("100%, 1000", "a_b, axb", "a\\b, ab")
-    @DisplayName("와일드카드와 역슬래시는 그 글자가 그대로 든 글만 찾는다")
+    @CsvSource("100%, 1000", "a_b, axb", "a\\b, ab", "%할인, 할인", "_id, xid", "\\n, n")
+    @DisplayName("와일드카드와 역슬래시는 그 글자가 그대로 든 글만 찾고, 그대로 시작하는 제목에만 시작 일치 점수를 준다")
     fun findMatches_wildcardCharacters_matchesLiterally(
         keyword: String,
         similarText: String,
     ) {
         // Given
-        val titleMatchId = savePost(title = "제목에 $keyword 있음", daysAfter = 1)
+        val titleStartMatchId = savePost(title = "$keyword 다음에 $similarText", daysAfter = 0)
+        val titleMatchId = savePost(title = "$similarText 다음에 $keyword", daysAfter = 1)
         val contentMatchId = savePost(title = "본문 일치", content = "본문에 $keyword 있음", daysAfter = 2)
         savePost(title = "제목에 $similarText 있음", daysAfter = 3)
         savePost(title = "본문 불일치", content = "본문에 $similarText 있음", daysAfter = 4)
@@ -113,8 +114,9 @@ class SearchMatchJooqRepositoryTest : IntegrationTest() {
         val found = findPosts(keyword, limit = 10)
 
         // Then
-        assertThat(found.matches.map { it.id }).containsExactly(titleMatchId, contentMatchId)
-        assertThat(found.totalCount).isEqualTo(2)
+        assertThat(found.matches.map { it.id }).containsExactly(titleStartMatchId, titleMatchId, contentMatchId)
+        assertThat(found.matches.map { it.nameMatchScore }).containsExactly(2, 1, 0)
+        assertThat(found.totalCount).isEqualTo(3)
     }
 
     @Test

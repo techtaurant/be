@@ -1,7 +1,10 @@
 package com.techtaurant.mainserver.realtime.infrastructure.`in`
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.techtaurant.mainserver.organization.accessTokenOf
+import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.realtime.RealtimeIntegrationTest
+import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import io.micrometer.core.instrument.MeterRegistry
 import io.restassured.RestAssured
 import io.restassured.path.json.JsonPath
@@ -18,8 +21,11 @@ class EventStreamLimitIntegrationTest : RealtimeIntegrationTest() {
     @Autowired
     private lateinit var meterRegistry: MeterRegistry
 
+    @Autowired
+    private lateinit var testUserRepository: UserRepository
+
     @Test
-    @DisplayName("한 사용자가 열한 번째 연결을 열면 503 JSON 오류를 받고 열려 있던 연결은 그대로다")
+    @DisplayName("한 사용자가 열한 번째 연결을 열면 503 JSON 오류를 받고 열려 있던 연결은 그대로이며, 다른 사용자는 연결을 열 수 있다")
     fun openEventStream_userLimitExceeded_returnsServiceUnavailable() {
         // Given
         repeat(10) { openConnected() }
@@ -32,6 +38,8 @@ class EventStreamLimitIntegrationTest : RealtimeIntegrationTest() {
         assertThat(response.contentType).startsWith(MediaType.APPLICATION_JSON_VALUE)
         assertThat(JsonPath.from(response.readUntilEnd()).getInt("status")).isEqualTo(14001)
         assertThat(connectionRegistry.countOpenConnections()).isEqualTo(10)
+        val otherUser = testUserRepository.saveTestUser()
+        assertThat(client.open(jwtTokenProvider.accessTokenOf(otherUser)).statusCode).isEqualTo(200)
     }
 
     @Test

@@ -22,6 +22,7 @@ import io.restassured.http.ContentType
 import io.restassured.response.ValidatableResponse
 import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.containsInAnyOrder
+import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.nullValue
 import org.jooq.DSLContext
@@ -132,6 +133,22 @@ class OrganizationPostListIntegrationTest : IntegrationTest() {
         // When & Then
         getOrganizationPosts(organization.id!!, viewer = null, "categoryId" to javaCategoryId)
             .body("data.content.id", containsInAnyOrder(javaPostId.toString(), springPostId.toString()))
+    }
+
+    @Test
+    @DisplayName("없는 카테고리나 경로가 같은 다른 조직의 카테고리로 거르면 빈 목록을 준다")
+    fun getOrganizationPosts_missingOrOtherOwnersCategory_returnsEmptyList() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        createPost(saveMember(organization), organization.id, categoryPath = "java")
+        val otherOrganization = organizationRepository.saveTestOrganization(name = "다른 조직")
+        val otherOwnersCategoryId = dsl.saveTestOrganizationCategory(requireNotNull(otherOrganization.id), "java")
+
+        // When & Then
+        listOf(UUID.randomUUID(), otherOwnersCategoryId).forEach { categoryId ->
+            getOrganizationPosts(organization.id!!, viewer = null, "categoryId" to categoryId)
+                .body("data.content", empty<Any>())
+        }
     }
 
     @Test

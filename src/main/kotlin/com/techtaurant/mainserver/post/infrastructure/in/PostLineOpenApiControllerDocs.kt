@@ -24,7 +24,7 @@ interface PostLineOpenApiControllerDocs {
     @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
     @ApiErrorResponses(
         jwts = [JwtStatus.ACCESS_TOKEN_EXPIRED],
-        posts = [PostStatus.POST_NOT_FOUND],
+        posts = [PostStatus.POST_NOT_FOUND, PostStatus.POST_DELETED],
     )
     fun getPostLines(
         @Parameter(description = "게시물 ID") postId: UUID,
