@@ -16,6 +16,7 @@ import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestMember
 import com.techtaurant.mainserver.organization.saveTestOrganization
 import com.techtaurant.mainserver.organization.saveTestUser
+import com.techtaurant.mainserver.organization.userSummaryBodyOf
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
@@ -24,6 +25,7 @@ import io.restassured.response.ValidatableResponse
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.hasEntry
 import org.hamcrest.Matchers.hasSize
 import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.DisplayName
@@ -190,9 +192,38 @@ class OrganizationJoinRequestIntegrationTest : IntegrationTest() {
         // When & Then
         getPendingJoinRequests(admin, organization)
             .statusCode(HttpStatus.OK.value())
-            .body("data.requesterUserId", contains(newerRequester.id.toString(), olderRequester.id.toString()))
-            .body("data.requesterName", contains(newerRequester.name, olderRequester.name))
+            .body("data.requester.id", contains(newerRequester.id.toString(), olderRequester.id.toString()))
+            .body("data.requester.name", contains(newerRequester.name, olderRequester.name))
             .body("data.message", contains(null, "안녕하세요"))
+    }
+
+    @Test
+    @DisplayName("가입 요청마다 요청한 사람의 ID·이름·아이디·프로필 이미지가 requester에 담긴다")
+    fun getPendingJoinRequests_returnsRequesterSummary() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        val requester = userRepository.saveTestUser(name = "데브옵스리", handle = "devops.lee")
+        saveJoinRequest(organization, requester)
+
+        // When & Then
+        getPendingJoinRequests(admin, organization)
+            .statusCode(HttpStatus.OK.value())
+            .body("data.requester", contains(userSummaryBodyOf(requester)))
+    }
+
+    @Test
+    @DisplayName("사진이 없는 사람이 가입을 요청하면 프로필 이미지는 기본 이미지가 아니라 null이다")
+    fun getPendingJoinRequests_requesterWithoutImage_returnsNullProfileImageUrl() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        saveJoinRequest(organization, userRepository.saveTestUser(profileImageUrl = ""))
+
+        // When & Then
+        getPendingJoinRequests(admin, organization)
+            .statusCode(HttpStatus.OK.value())
+            .body("data[0].requester", hasEntry<String, Any?>("profileImageUrl", null))
     }
 
     @Test

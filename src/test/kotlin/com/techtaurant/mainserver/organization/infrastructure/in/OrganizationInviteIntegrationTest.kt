@@ -13,6 +13,7 @@ import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestMember
 import com.techtaurant.mainserver.organization.saveTestOrganization
 import com.techtaurant.mainserver.organization.saveTestUser
+import com.techtaurant.mainserver.organization.userSummaryBodyOf
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
@@ -22,6 +23,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.containsInAnyOrder
 import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.hasEntry
 import org.hamcrest.Matchers.hasSize
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -144,17 +146,46 @@ class OrganizationInviteIntegrationTest : IntegrationTest() {
         saveInvite(organization, invitee = userRepository.saveTestUser(), inviter = admin, status = OrganizationInviteStatus.CANCELED)
 
         // When & Then
-        jwtTokenProvider.requestAs(admin)
-            .`when`()
-            .get("/api/organizations/{organizationId}/invites", organization.id)
-            .then()
+        getPendingInvites(admin, organization)
             .statusCode(HttpStatus.OK.value())
             .body("data.inviteId", contains(pendingInvite.id.toString()))
-            .body("data[0].inviteeUserId", equalTo(pendingInvite.invitee.id.toString()))
-            .body("data[0].inviterUserId", equalTo(admin.id.toString()))
-            .body("data[0].inviterName", equalTo(admin.name))
+            .body("data[0].invitee.id", equalTo(pendingInvite.invitee.id.toString()))
+            .body("data[0].inviter.id", equalTo(admin.id.toString()))
+            .body("data[0].inviter.name", equalTo(admin.name))
             .body("data[0].role", equalTo("MEMBER"))
             .body("data[0].expiresAt", equalTo(pendingInvite.expiresAt.toString()))
+    }
+
+    @Test
+    @DisplayName("초대마다 초대받은 사람과 초대한 관리자의 ID·이름·아이디·프로필 이미지가 invitee와 inviter에 담긴다")
+    fun getPendingInvites_returnsInviteeAndInviterSummaries() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        val invitee = userRepository.saveTestUser(name = "솔로메이커", handle = "solo.maker")
+        saveInvite(organization, invitee = invitee, inviter = admin)
+
+        // When & Then
+        getPendingInvites(admin, organization)
+            .statusCode(HttpStatus.OK.value())
+            .body("data.invitee", contains(userSummaryBodyOf(invitee)))
+            .body("data.inviter", contains(userSummaryBodyOf(admin)))
+    }
+
+    @Test
+    @DisplayName("초대받은 사람과 초대한 관리자에게 사진이 없으면 프로필 이미지는 기본 이미지가 아니라 null이다")
+    fun getPendingInvites_usersWithoutImage_returnsNullProfileImageUrls() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = userRepository.saveTestUser(profileImageUrl = "")
+        organizationMemberRepository.saveTestMember(organization = organization, user = admin, role = OrganizationRole.ADMIN)
+        saveInvite(organization, invitee = userRepository.saveTestUser(profileImageUrl = ""), inviter = admin)
+
+        // When & Then
+        getPendingInvites(admin, organization)
+            .statusCode(HttpStatus.OK.value())
+            .body("data[0].invitee", hasEntry<String, Any?>("profileImageUrl", null))
+            .body("data[0].inviter", hasEntry<String, Any?>("profileImageUrl", null))
     }
 
     @Test
@@ -166,10 +197,7 @@ class OrganizationInviteIntegrationTest : IntegrationTest() {
         val member = saveMember(organization, OrganizationRole.MEMBER)
 
         // When & Then
-        jwtTokenProvider.requestAs(member)
-            .`when`()
-            .get("/api/organizations/{organizationId}/invites", organization.id)
-            .then()
+        getPendingInvites(member, organization)
             .statusCode(HttpStatus.FORBIDDEN.value())
             .body("status", equalTo(OrganizationStatus.ORGANIZATION_ADMIN_REQUIRED.getCustomStatusCode()))
     }
@@ -235,16 +263,40 @@ class OrganizationInviteIntegrationTest : IntegrationTest() {
         val invitableUser = userRepository.saveTestUser()
 
         // When & Then
-        jwtTokenProvider.requestAs(admin)
-            .queryParam("name", "사용자-")
-            .`when`()
-            .get("/api/organizations/{organizationId}/invite-candidates", organization.id)
-            .then()
+        getInviteCandidates(admin, organization, keyword = "사용자-")
             .statusCode(HttpStatus.OK.value())
-            .body("data.userId", containsInAnyOrder(admin.id.toString(), pendingInvitee.id.toString(), invitableUser.id.toString()))
-            .body("data.find { it.userId == '${admin.id}' }.state", equalTo("ALREADY_MEMBER"))
-            .body("data.find { it.userId == '${pendingInvitee.id}' }.state", equalTo("ALREADY_INVITED"))
-            .body("data.find { it.userId == '${invitableUser.id}' }.state", equalTo("INVITABLE"))
+            .body("data.user.id", containsInAnyOrder(admin.id.toString(), pendingInvitee.id.toString(), invitableUser.id.toString()))
+            .body("data.find { it.user.id == '${admin.id}' }.state", equalTo("ALREADY_MEMBER"))
+            .body("data.find { it.user.id == '${pendingInvitee.id}' }.state", equalTo("ALREADY_INVITED"))
+            .body("data.find { it.user.id == '${invitableUser.id}' }.state", equalTo("INVITABLE"))
+    }
+
+    @Test
+    @DisplayName("초대 후보마다 그 사람의 ID·이름·아이디·프로필 이미지가 user에 담긴다")
+    fun getInviteCandidates_returnsUserSummary() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        val candidate = userRepository.saveTestUser(name = "솔로메이커", handle = "solo.maker")
+
+        // When & Then
+        getInviteCandidates(admin, organization, keyword = "솔로메이커")
+            .statusCode(HttpStatus.OK.value())
+            .body("data.user", contains(userSummaryBodyOf(candidate)))
+    }
+
+    @Test
+    @DisplayName("사진이 없는 초대 후보의 프로필 이미지는 기본 이미지가 아니라 null이다")
+    fun getInviteCandidates_candidateWithoutImage_returnsNullProfileImageUrl() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        val candidate = userRepository.saveTestUser(profileImageUrl = "")
+
+        // When & Then
+        getInviteCandidates(admin, organization, keyword = candidate.name)
+            .statusCode(HttpStatus.OK.value())
+            .body("data[0].user", hasEntry<String, Any?>("profileImageUrl", null))
     }
 
     private fun saveMember(
@@ -290,6 +342,26 @@ class OrganizationInviteIntegrationTest : IntegrationTest() {
             .body(mapOf("inviteeUserIds" to invitees.map { it.id }, "role" to role.name))
             .`when`()
             .post("/api/organizations/{organizationId}/invites", organization.id)
+            .then()
+
+    private fun getPendingInvites(
+        requester: User,
+        organization: Organization,
+    ): ValidatableResponse =
+        jwtTokenProvider.requestAs(requester)
+            .`when`()
+            .get("/api/organizations/{organizationId}/invites", organization.id)
+            .then()
+
+    private fun getInviteCandidates(
+        requester: User,
+        organization: Organization,
+        keyword: String,
+    ): ValidatableResponse =
+        jwtTokenProvider.requestAs(requester)
+            .queryParam("name", keyword)
+            .`when`()
+            .get("/api/organizations/{organizationId}/invite-candidates", organization.id)
             .then()
 
     private fun getNotifications(recipient: User): ValidatableResponse =

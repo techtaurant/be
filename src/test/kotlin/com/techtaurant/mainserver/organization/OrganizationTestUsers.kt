@@ -11,17 +11,25 @@ import io.restassured.specification.RequestSpecification
 import java.util.UUID
 
 // 조직 테스트마다 같은 사용자 저장 코드를 복사하지 않으려고 한 곳에 둔다.
-fun UserRepository.saveTestUser(): User =
+fun UserRepository.saveTestUser(
+    name: String = "사용자-${UUID.randomUUID()}",
+    handle: String? = null,
+    profileImageUrl: String = "https://example.com/profile.jpg",
+): User =
     save(
         User(
-            name = "사용자-${UUID.randomUUID()}",
+            name = name,
             email = "user-${UUID.randomUUID()}@example.com",
             provider = OAuthProvider.GOOGLE,
             identifier = "user-id-${UUID.randomUUID()}",
             role = UserRole.USER,
-            profileImageUrl = "https://example.com/profile.jpg",
+            profileImageUrl = profileImageUrl,
+            handle = handle,
         ),
     )
+
+fun userSummaryBodyOf(user: User): Map<String, String?> =
+    mapOf("id" to user.id.toString(), "name" to user.name, "handle" to user.handle, "profileImageUrl" to user.profileImageUrl)
 
 fun JwtTokenProvider.accessTokenOf(user: User): String = createAccessToken(requireNotNull(user.id), user.role)
 
