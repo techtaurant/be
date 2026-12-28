@@ -219,7 +219,7 @@ class PostListReadService(
         )
     }
 
-    private fun emptyPostPage(): CursorPageResponse<Post> =
+    private fun <T> emptyPostPage(): CursorPageResponse<T> =
         CursorPageResponse(
             content = emptyList(),
             nextCursor = null,
@@ -238,7 +238,7 @@ class PostListReadService(
      * 최근 수정일 기준 내림차순으로 정렬됩니다.
      *
      * @param userId 사용자 ID
-     * @param cursor 커서 문자열 (형식: "updatedAt_id", 없으면 첫 페이지)
+     * @param cursor 커서 문자열 (형식: "updatedAt_id", 없으면 첫 페이지, 읽을 수 없으면 빈 페이지)
      * @param size 페이지 크기
      * @return DRAFT 게시물 목록 커서 페이지
      */
@@ -250,13 +250,19 @@ class PostListReadService(
         cursor: String?,
         size: Int,
     ): CursorPageResponse<DraftListItemResponse> {
+        val draftCursor = cursor?.let { parseDraftCursor(it) }
+
+        if (cursor != null && draftCursor == null) {
+            return emptyPostPage()
+        }
+
         deleteExpiredDraftsBeforeListing(userId)
 
         val posts =
-            if (cursor == null) {
+            if (draftCursor == null) {
                 postRepository.findDraftsByAuthorFirstPage(userId, size + 1)
             } else {
-                val (cursorUpdatedAt, cursorId) = parseDraftCursor(cursor)
+                val (cursorUpdatedAt, cursorId) = draftCursor
                 postRepository.findDraftsByAuthorWithCursor(userId, cursorUpdatedAt, cursorId, size + 1)
             }
 
@@ -278,11 +284,12 @@ class PostListReadService(
         )
     }
 
-    private fun parseDraftCursor(cursor: String): Pair<Instant, UUID> {
-        val parts = cursor.split("_")
-        val id = UUID.fromString(parts[1])
-        return Pair(parseCursorInstant(parts[0]), id)
-    }
+    private fun parseDraftCursor(cursor: String): Pair<Instant, UUID>? =
+        runCatching {
+            val parts = cursor.split("_")
+            val id = UUID.fromString(parts[1])
+            Pair(parseCursorInstant(parts[0]), id)
+        }.getOrNull()
 
     private fun parseCursorInstant(value: String): Instant = value.toLongOrNull()?.let(Instant::ofEpochMilli) ?: Instant.parse(value)
 

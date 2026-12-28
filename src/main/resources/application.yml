@@ -20,6 +20,10 @@ spring:
 
     jackson:
         time-zone: UTC
+        deserialization:
+            fail-on-trailing-tokens: true
+            fail-on-numbers-for-enums: true
+            fail-on-null-for-primitives: true
 
     flyway:
         enabled: true

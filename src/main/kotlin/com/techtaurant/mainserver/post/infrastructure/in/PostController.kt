@@ -15,6 +15,8 @@ import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.post.enums.TagStatus
 import com.techtaurant.mainserver.user.enums.UserStatus
 import jakarta.validation.Valid
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.validation.annotation.Validated
@@ -75,11 +77,11 @@ class PostController(
         return ApiResponse.ok(postWriteService.updatePost(postId, request, userId))
     }
 
-    @ApiErrorResponses(includeAuthenticationErrors = true)
+    @ApiErrorResponses(includeAuthenticationErrors = true, includeValidationError = true)
     @GetMapping("/drafts")
     override fun getMyDrafts(
         @RequestParam(required = false) cursor: String?,
-        @RequestParam(defaultValue = "20") size: Int,
+        @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
         @AuthenticationPrincipal userId: UUID,
     ): ApiResponse<CursorPageResponse<DraftListItemResponse>> {
         return ApiResponse.ok(postListReadService.getMyDrafts(userId, cursor, size))
