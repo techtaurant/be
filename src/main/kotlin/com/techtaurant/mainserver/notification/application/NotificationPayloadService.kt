@@ -19,6 +19,11 @@ class NotificationPayloadService(
         return "<div><span>$messageHtml</span></div>"
     }
 
+    fun buildPlainText(
+        messageKey: String,
+        messageArguments: List<String> = emptyList(),
+    ): String = buildMessage(messageKey, locale = null, messageArguments)
+
     private fun buildMessage(
         key: String,
         locale: Locale?,

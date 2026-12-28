@@ -17,10 +17,13 @@ internal class OrganizationJoinRequestedNotificationListItemRenderStrategy : Not
             messageKey = MESSAGE_KEY,
             messageArguments = listOf(actor?.name.orEmpty(), organization?.name.orEmpty()),
             thumbnailSource = NotificationThumbnailSource.ActorProfileImage(actor),
+            actionMessageKey = ACTION_MESSAGE_KEY,
+            actionMessageArguments = listOf(organization?.name.orEmpty()),
         )
     }
 
     private companion object {
         const val MESSAGE_KEY = "notification.payload.organization-join-requested"
+        const val ACTION_MESSAGE_KEY = "notification.action.organization-join-requested"
     }
 }
