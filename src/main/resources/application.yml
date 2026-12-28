@@ -117,6 +117,11 @@ jwt:
     access-token-expire-ms: ${JWT_ACCESS_TOKEN_EXPIRE_MS:3600000}
     refresh-token-expire-ms: ${JWT_REFRESH_TOKEN_EXPIRE_MS:604800000}
 
+# Realtime
+realtime:
+    max-connections: ${REALTIME_MAX_CONNECTIONS:500}
+    max-connections-per-user: ${REALTIME_MAX_CONNECTIONS_PER_USER:10}
+
 # Cookie
 cookie:
     secure: ${COOKIE_SECURE:true}

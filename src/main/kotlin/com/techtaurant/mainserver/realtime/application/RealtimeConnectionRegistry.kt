@@ -1,7 +1,9 @@
 package com.techtaurant.mainserver.realtime.application
 
+import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.config.RealtimeProperties
 import com.techtaurant.mainserver.realtime.dto.EmptyEventResponse
+import com.techtaurant.mainserver.realtime.enums.RealtimeStatus
 import org.springframework.context.event.ContextClosedEvent
 import org.springframework.context.event.EventListener
 import org.springframework.http.MediaType
@@ -25,7 +27,7 @@ class RealtimeConnectionRegistry(
         val connection = RealtimeConnection(RealtimeConnectionKey(userId, connectionId), randomLifetime())
         connection.emitter.onCompletion { remove(connection) }
 
-        val previousConnection = connections.put(connection.key, connection)
+        val previousConnection = registerWithinLimit(connection)
         previousConnection?.close()
 
         sendConnected(connection)
@@ -42,6 +44,20 @@ class RealtimeConnectionRegistry(
     // 톰캣은 열린 요청이 끝나기를 기다렸다 종료하므로, 그 대기보다 먼저 오는 이벤트에서 닫는다.
     @EventListener(ContextClosedEvent::class)
     fun closeAllConnections() = connections.values.forEach { it.close() }
+
+    // 확인과 등록을 나누면 동시에 열 때 한도를 넘는다.
+    private fun registerWithinLimit(connection: RealtimeConnection): RealtimeConnection? =
+        synchronized(connections) {
+            val isReconnecting = connections.containsKey(connection.key)
+            if (!isReconnecting && isLimitReached(connection.key.userId)) {
+                throw ApiException(RealtimeStatus.CONNECTION_LIMIT_EXCEEDED)
+            }
+            connections.put(connection.key, connection)
+        }
+
+    private fun isLimitReached(userId: UUID): Boolean =
+        connections.size >= realtimeProperties.maxConnections ||
+            connections.keys.count { it.userId == userId } >= realtimeProperties.maxConnectionsPerUser
 
     private fun sendConnected(connection: RealtimeConnection) {
         val connectedEvent =

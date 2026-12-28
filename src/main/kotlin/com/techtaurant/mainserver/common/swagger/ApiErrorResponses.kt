@@ -4,6 +4,7 @@ import com.techtaurant.mainserver.comment.enums.CommentStatus
 import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.organization.enums.OrganizationStatus
 import com.techtaurant.mainserver.post.enums.PostStatus
+import com.techtaurant.mainserver.realtime.enums.RealtimeStatus
 import com.techtaurant.mainserver.security.jwt.JwtStatus
 import com.techtaurant.mainserver.security.oauth.status.OAuthStatus
 import com.techtaurant.mainserver.series.enums.SeriesStatus
@@ -18,6 +19,7 @@ annotation class ApiErrorResponses(
     val oauths: Array<OAuthStatus> = [],
     val organizations: Array<OrganizationStatus> = [],
     val posts: Array<PostStatus> = [],
+    val realtimes: Array<RealtimeStatus> = [],
     val series: Array<SeriesStatus> = [],
     val users: Array<UserStatus> = [],
     val includeAuthenticationErrors: Boolean = false,

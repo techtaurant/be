@@ -1,5 +1,8 @@
 package com.techtaurant.mainserver.config
 
+import com.techtaurant.mainserver.realtime.application.RealtimeConnectionRegistry
+import io.micrometer.core.instrument.Gauge
+import io.micrometer.core.instrument.binder.MeterBinder
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler
@@ -14,5 +17,13 @@ class RealtimeConfig {
         ThreadPoolTaskScheduler().apply {
             poolSize = 1
             setThreadNamePrefix("realtime-heartbeat-")
+        }
+
+    @Bean
+    fun realtimeConnectionsMeterBinder(realtimeConnectionRegistry: RealtimeConnectionRegistry): MeterBinder =
+        MeterBinder { meterRegistry ->
+            Gauge.builder("realtime.connections", realtimeConnectionRegistry) { it.countOpenConnections().toDouble() }
+                .description("지금 열린 실시간 연결 수")
+                .register(meterRegistry)
         }
 }

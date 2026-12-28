@@ -3,6 +3,7 @@ package com.techtaurant.mainserver.realtime.infrastructure.`in`
 import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.realtime.dto.EmptyEventResponse
+import com.techtaurant.mainserver.realtime.enums.RealtimeStatus
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
@@ -31,7 +32,11 @@ interface EventStreamControllerDocs {
             ),
         ],
     )
-    @ApiErrorResponses(defaults = [DefaultStatus.BAD_REQUEST], includeAuthenticationErrors = true)
+    @ApiErrorResponses(
+        defaults = [DefaultStatus.BAD_REQUEST],
+        realtimes = [RealtimeStatus.CONNECTION_LIMIT_EXCEEDED],
+        includeAuthenticationErrors = true,
+    )
     fun openEventStream(
         userId: UUID,
         @Parameter(description = "페이지를 열 때 만든 UUID. 같은 값으로 다시 열면 이전 연결이 닫힙니다") connectionId: UUID,
