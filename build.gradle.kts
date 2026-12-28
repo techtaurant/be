@@ -247,29 +247,33 @@ abstract class CodegenPostgres : BuildService<BuildServiceParameters.None>, Auto
 val codegenPostgres = gradle.sharedServices.registerIfAbsent("codegenPostgres", CodegenPostgres::class)
 val migrationPath = "src/main/resources/db/migration"
 
-fun extractDevMigrations(): File {
+// 통합 브랜치로 보내는 작업은 -PmigrationBase=origin/<통합 브랜치>로 기준을 바꾼다.
+val migrationBase = providers.gradleProperty("migrationBase").getOrElse("origin/dev")
+
+fun extractBaseMigrations(): File {
     val directory = layout.buildDirectory.dir("tmp/jooqCodegen").get().asFile
-    val archive = directory.resolve("dev.zip")
+    val archive = directory.resolve("base.zip")
     directory.mkdirs()
     val gitArchive =
         providers.exec {
-            commandLine("git", "archive", "--format=zip", "--output=$archive", "origin/dev", migrationPath)
+            commandLine("git", "archive", "--format=zip", "--output=$archive", migrationBase, migrationPath)
             isIgnoreExitValue = true
         }
     if (gitArchive.result.get().exitValue != 0) {
         val gitError = gitArchive.standardError.asText.get()
-        throw GradleException("origin/dev의 마이그레이션을 읽지 못했습니다. `git fetch origin dev`를 먼저 실행하세요.\n$gitError")
+        val fetchArguments = migrationBase.replaceFirst("/", " ")
+        throw GradleException("${migrationBase}의 마이그레이션을 읽지 못했습니다. `git fetch $fetchArguments`를 먼저 실행하세요.\n$gitError")
     }
     // git archive는 zip의 주석에 커밋 해시를 남긴다.
-    val devCommit = ZipFile(archive).use { it.comment }
-    logger.lifecycle("origin/dev($devCommit)의 마이그레이션을 먼저 적용합니다.")
+    val baseCommit = ZipFile(archive).use { it.comment }
+    logger.lifecycle("$migrationBase($baseCommit)의 마이그레이션을 먼저 적용합니다.")
 
-    val devDirectory = directory.resolve("dev")
+    val baseDirectory = directory.resolve("base")
     sync {
         from(zipTree(archive))
-        into(devDirectory)
+        into(baseDirectory)
     }
-    return devDirectory.resolve(migrationPath)
+    return baseDirectory.resolve(migrationPath)
 }
 
 fun createFlyway(
@@ -280,21 +284,21 @@ fun createFlyway(
         .dataSource(postgres.jdbcUrl, postgres.username, postgres.password)
         .locations("filesystem:$migrationDirectory")
         .validateMigrationNaming(true)
-        // 기본값 *:future를 두면 dev의 마지막 마이그레이션을 지워도 통과한다.
+        // 기본값 *:future를 두면 기준 브랜치의 마지막 마이그레이션을 지워도 통과한다.
         .ignoreMigrationPatterns("*:pending")
         .configuration(mapOf("flyway.postgresql.transactional.lock" to "false"))
         .load()
 
-fun validateAgainstDev(flyway: Flyway) {
+fun validateAgainstBase(flyway: Flyway) {
     try {
         flyway.validate()
     } catch (exception: FlywayException) {
         throw GradleException(
             """
-            |마이그레이션이 origin/dev와 맞지 않습니다.
-            |- 브랜치가 dev보다 뒤처졌으면 최신 dev를 합칩니다.
-            |- 새 파일의 번호는 dev의 가장 큰 번호 + 1로 바꿉니다.
-            |- dev에 있는 파일은 고치거나 지우지 않습니다. 고칠 것은 새 마이그레이션으로 더합니다.
+            |마이그레이션이 기준 브랜치 ${migrationBase}와 맞지 않습니다.
+            |- 브랜치가 기준 브랜치보다 뒤처졌으면 최신 기준 브랜치를 합칩니다.
+            |- 새 파일의 번호는 기준 브랜치의 가장 큰 번호 + 1로 바꿉니다.
+            |- 기준 브랜치에 있는 파일은 고치거나 지우지 않습니다. 고칠 것은 새 마이그레이션으로 더합니다.
             |- 아래 메시지가 권하는 repair, outOfOrder, ignoreMigrationPatterns는 쓰지 않습니다.
             |
             |${exception.message}
@@ -308,12 +312,12 @@ fun validateAgainstDev(flyway: Flyway) {
 val migrateCodegenPostgres by tasks.registering {
     usesService(codegenPostgres)
     doLast {
-        val devMigrationDirectory = extractDevMigrations()
+        val baseMigrationDirectory = extractBaseMigrations()
         val postgres = codegenPostgres.get().start(file("docker/postgres/Dockerfile"))
-        createFlyway(postgres, devMigrationDirectory).migrate()
+        createFlyway(postgres, baseMigrationDirectory).migrate()
 
         val flyway = createFlyway(postgres, file(migrationPath))
-        validateAgainstDev(flyway)
+        validateAgainstBase(flyway)
         flyway.migrate()
 
         jooq.configuration {
