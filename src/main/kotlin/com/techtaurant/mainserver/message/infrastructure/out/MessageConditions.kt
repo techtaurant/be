@@ -1,0 +1,54 @@
+package com.techtaurant.mainserver.message.infrastructure.out
+
+import com.techtaurant.mainserver.jooq.tables.Messages
+import com.techtaurant.mainserver.jooq.tables.Messages.Companion.MESSAGES
+import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
+import com.techtaurant.mainserver.jooq.tables.UserBans.Companion.USER_BANS
+import com.techtaurant.mainserver.post.infrastructure.out.visibleToViewerCondition
+import org.jooq.Condition
+import org.jooq.Field
+import org.jooq.impl.DSL
+import java.util.UUID
+
+/** 메시지를 보이는 목록이 함께 쓰는 조건. 부분 색인을 쓰려면 parent_message_id와 deleted_at_utc의 IS NULL이 그대로 있어야 한다. */
+object MessageConditions {
+    /** 대화째 볼 수 있는 맨 위 메시지. 공개하지 않은 글의 대화는 글을 쓴 사람에게도 보이지 않는다. */
+    fun visibleRootMessage(
+        viewerId: UUID?,
+        messages: Messages = MESSAGES,
+    ): Condition =
+        messages.PARENT_MESSAGE_ID.isNull
+            .and(visibleReply(viewerId, messages))
+            .and(messages.POST_ID.isNull.or(belongsToVisiblePost(viewerId, messages)))
+
+    /** 그 행을 지우지 않았고 차단한 사람이 쓰지 않았는지만 본다. 종류와 맨 위 메시지는 확인하지 않는다. */
+    fun visibleReply(
+        viewerId: UUID?,
+        messages: Messages = MESSAGES,
+    ): Condition = messages.DELETED_AT_UTC.isNull.and(isNotBannedBy(viewerId, messages.AUTHOR_ID))
+
+    // visibleToViewerCondition은 보는 사람을 넘기면 내 비공개 글도 남긴다. 그래서 공개한 글만 고르는 데 쓰고 차단은 따로 본다.
+    private fun belongsToVisiblePost(
+        viewerId: UUID?,
+        messages: Messages,
+    ): Condition =
+        DSL.exists(
+            DSL.selectOne()
+                .from(POSTS)
+                .where(POSTS.ID.eq(messages.POST_ID))
+                .and(visibleToViewerCondition(viewerId = null))
+                .and(isNotBannedBy(viewerId, POSTS.AUTHOR_ID)),
+        )
+
+    private fun isNotBannedBy(
+        viewerId: UUID?,
+        authorId: Field<UUID?>,
+    ): Condition {
+        if (viewerId == null) {
+            return DSL.noCondition()
+        }
+        return DSL.notExists(
+            DSL.selectOne().from(USER_BANS).where(USER_BANS.USER_ID.eq(viewerId)).and(USER_BANS.BANNED_USER_ID.eq(authorId)),
+        )
+    }
+}

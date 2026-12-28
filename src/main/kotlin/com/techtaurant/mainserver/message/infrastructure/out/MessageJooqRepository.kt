@@ -111,6 +111,32 @@ class MessageJooqRepository(
             .fetch()
             .map { MessageReplyNode(it.value1()!!, it.value2()!!, it.value3()!!.toInstant(), it.value4()?.toInstant()) }
 
+    override fun findFirstReplyAuthorIds(
+        rootMessageIds: Collection<UUID>,
+        viewerId: UUID?,
+        limit: Int,
+    ): Map<UUID, List<UUID>> {
+        val authorOrder =
+            DSL.rowNumber()
+                .over(DSL.partitionBy(MESSAGES.ROOT_MESSAGE_ID).orderBy(DSL.min(MESSAGES.CREATED_AT_UTC), MESSAGES.AUTHOR_ID))
+                .`as`("author_order")
+        val replyAuthors =
+            dsl.select(MESSAGES.ROOT_MESSAGE_ID, MESSAGES.AUTHOR_ID, authorOrder)
+                .from(MESSAGES)
+                .where(MESSAGES.ROOT_MESSAGE_ID.`in`(rootMessageIds))
+                .and(MessageConditions.visibleReply(viewerId))
+                .groupBy(MESSAGES.ROOT_MESSAGE_ID, MESSAGES.AUTHOR_ID)
+                .asTable("reply_authors")
+        val rootMessageId = replyAuthors.field(MESSAGES.ROOT_MESSAGE_ID)!!
+        val authorId = replyAuthors.field(MESSAGES.AUTHOR_ID)!!
+        return dsl.select(rootMessageId, authorId)
+            .from(replyAuthors)
+            .where(replyAuthors.field(authorOrder)!!.le(limit))
+            .orderBy(rootMessageId, replyAuthors.field(authorOrder))
+            .fetch()
+            .groupBy({ it.value1()!! }, { it.value2()!! })
+    }
+
     override fun findRoomsByMessageIds(messageIds: Collection<UUID>): Map<UUID, List<MessageRoomResponse>> {
         if (messageIds.isEmpty()) {
             return emptyMap()
