@@ -346,6 +346,36 @@ class PostLineExtractorTest {
                     "10. 항목\n이어진 글이다.\n    ~~~js\n    run()\n    ~~~\n\n뒤의 문단이다.",
                     listOf(1 to false, 2 to false, 4 to true, 7 to false),
                 ),
+                arguments(
+                    "목록 안에서 항목 내용보다 네 칸 더 들여 쓴 울타리 표시는 코드를 열지 않는다",
+                    "- 항목\n\n      ~~~mermaid\n\n뒤 문단",
+                    listOf(1 to false, 3 to false, 5 to false),
+                ),
+                arguments(
+                    "빈 줄 뒤에 항목 내용보다 덜 들여 쓴 글이 나오면 목록 밖의 울타리로 본다",
+                    "- 항목\n\n 문단\n\n ~~~md\n    ~~~\n ~~~\n\n뒤 문단",
+                    listOf(1 to false, 3 to false, 6 to true, 9 to false),
+                ),
+                arguments(
+                    "목록 안의 인용에서 연 울타리는 인용 안의 들여쓰기만 센다",
+                    "- 항목\n  > ~~~md\n  >     ~~~\n  > run()\n  > ~~~\n\n뒤 문단",
+                    listOf(1 to false, 3 to true, 4 to true, 7 to false),
+                ),
+                arguments(
+                    "목록 안의 인용에서 한 칸 들여 연 울타리도 인용 안의 들여쓰기만 센다",
+                    "- 항목\n  >  ~~~md\n  >     ~~~\n  > run()\n  > ~~~\n\n뒤 문단",
+                    listOf(1 to false, 3 to true, 4 to true, 7 to false),
+                ),
+                arguments(
+                    "안쪽 목록이 끝나면 바깥 항목보다 네 칸 더 들여 쓴 울타리 표시는 코드를 열지 않는다",
+                    "- 바깥 항목\n  - 안쪽 항목\n\n  바깥 항목의 글\n\n      ~~~\n\n뒤 문단",
+                    listOf(1 to false, 2 to false, 4 to false, 6 to false, 8 to false),
+                ),
+                arguments(
+                    "인용 안의 목록은 인용 밖에서 네 칸 들여 쓴 울타리 표시를 열지 않는다",
+                    "> - 항목\n\n    ~~~\n\n뒤 문단",
+                    listOf(1 to false, 3 to false, 5 to false),
+                ),
             )
     }
 }
