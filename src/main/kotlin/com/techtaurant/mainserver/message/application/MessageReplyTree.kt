@@ -13,6 +13,7 @@ data class MessageReplyNode(
 /** 지운 답글과 그 아래의 답글은 순서만 지키고 화면에는 나오지 않도록 [isDeleted]가 true다. */
 data class OrderedMessageReply(
     val id: UUID,
+    val parentMessageId: UUID,
     val isDeleted: Boolean,
 )
 
@@ -40,5 +41,5 @@ class MessageReplyTree(replyNodes: List<MessageReplyNode>) {
         isParentDeleted: Boolean,
     ): List<OrderedMessageReply> =
         newestFirstRepliesByParentId[parentMessageId].orEmpty()
-            .map { OrderedMessageReply(it.id, isDeleted = isParentDeleted || it.deletedAt != null) }
+            .map { OrderedMessageReply(it.id, parentMessageId, isDeleted = isParentDeleted || it.deletedAt != null) }
 }

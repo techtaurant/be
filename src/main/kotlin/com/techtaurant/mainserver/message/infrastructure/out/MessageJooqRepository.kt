@@ -106,10 +106,10 @@ class MessageJooqRepository(
             .map { it.toMessage() }
     }
 
-    override fun findReplyNodes(rootMessageId: UUID): List<MessageReplyNode> =
+    override fun findReplyNodes(rootMessageIds: Collection<UUID>): List<MessageReplyNode> =
         dsl.select(MESSAGES.ID, MESSAGES.PARENT_MESSAGE_ID, MESSAGES.CREATED_AT_UTC, MESSAGES.DELETED_AT_UTC)
             .from(MESSAGES)
-            .where(MESSAGES.ROOT_MESSAGE_ID.eq(rootMessageId))
+            .where(MESSAGES.ROOT_MESSAGE_ID.`in`(rootMessageIds))
             .fetch()
             .map { MessageReplyNode(it.value1()!!, it.value2()!!, it.value3()!!.toInstant(), it.value4()?.toInstant()) }
 

@@ -21,7 +21,7 @@ class MessageReplyReadService(
         size: Int,
     ): CursorPageResponse<MessageResponse> {
         val message = messageAccessService.getAccessibleMessage(messageId, viewerId)
-        val replyNodes = messageRepository.findReplyNodes(message.rootMessageId ?: messageId)
+        val replyNodes = messageRepository.findReplyNodes(listOf(message.rootMessageId ?: messageId))
         val orderedReplies = MessageReplyTree(replyNodes).flattenBelow(messageId)
         val remainingReplyIds = findRepliesAfter(cursor, orderedReplies).filterNot { it.isDeleted }.map { it.id }
 
