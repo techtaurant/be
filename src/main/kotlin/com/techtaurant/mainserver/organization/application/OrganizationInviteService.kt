@@ -21,7 +21,7 @@ import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationJo
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.user.application.UserProfileImageReadService
-import com.techtaurant.mainserver.user.application.UserReadService
+import com.techtaurant.mainserver.user.application.UserSummaryReadService
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserStatus
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
@@ -38,7 +38,7 @@ class OrganizationInviteService(
     private val organizationInviteRepository: OrganizationInviteRepository,
     private val organizationJoinRequestRepository: OrganizationJoinRequestRepository,
     private val userRepository: UserRepository,
-    private val userReadService: UserReadService,
+    private val userSummaryReadService: UserSummaryReadService,
     private val userProfileImageReadService: UserProfileImageReadService,
     private val notificationWriteService: NotificationWriteService,
 ) {
@@ -85,14 +85,14 @@ class OrganizationInviteService(
         organizationMemberRepository.validateAdmin(organizationId, userId)
 
         val pendingInvites = findPendingInvites(organizationId)
-        val profileUserIds = pendingInvites.flatMap { listOf(it.invitee.id!!, it.inviter.id!!) }
-        val profileByUserId = userProfileImageReadService.getUserProfileImages(profileUserIds).associateBy { it.userId }
+        val inviteeAndInviterUserIds = pendingInvites.flatMap { listOf(it.invitee.id!!, it.inviter.id!!) }
+        val userSummaryByUserId = userSummaryReadService.getUserSummaries(inviteeAndInviterUserIds)
 
-        // 초대를 읽은 뒤 사용자가 삭제되면 초대도 함께 지워지므로, 프로필을 찾지 못한 초대는 목록에서 뺀다.
+        // 초대를 읽은 뒤 사용자가 삭제되면 초대도 함께 지워지므로, 사용자 요약을 찾지 못한 초대는 목록에서 뺀다.
         return pendingInvites.mapNotNull { invite ->
-            val inviteeProfile = profileByUserId[invite.invitee.id!!] ?: return@mapNotNull null
-            val inviterProfile = profileByUserId[invite.inviter.id!!] ?: return@mapNotNull null
-            OrganizationInviteResponse.from(invite = invite, inviteeProfile = inviteeProfile, inviterProfile = inviterProfile)
+            val invitee = userSummaryByUserId[invite.invitee.id!!] ?: return@mapNotNull null
+            val inviter = userSummaryByUserId[invite.inviter.id!!] ?: return@mapNotNull null
+            OrganizationInviteResponse.from(invite = invite, invitee = invitee, inviter = inviter)
         }
     }
 
@@ -124,18 +124,21 @@ class OrganizationInviteService(
         organizationRepository.getOrganization(organizationId)
         organizationMemberRepository.validateAdmin(organizationId, userId)
 
-        val users = userReadService.searchByName(name)
+        val candidateUserIds = userRepository.findByNameContainingIgnoreCaseOrderByNameAsc(name).map { it.id!! }
+        val userSummaryByUserId = userSummaryReadService.getUserSummaries(candidateUserIds)
         val memberUserIds = findMemberUserIds(organizationId)
         val pendingInviteeUserIds = findPendingInvites(organizationId).map { it.invitee.id!! }.toSet()
 
-        return users.map { user ->
+        // 후보를 찾은 뒤 사용자가 삭제되면 사용자 요약을 찾지 못하므로 목록에서 뺀다.
+        return candidateUserIds.mapNotNull { candidateUserId ->
+            val user = userSummaryByUserId[candidateUserId] ?: return@mapNotNull null
             val state =
-                when (user.id) {
+                when (candidateUserId) {
                     in memberUserIds -> OrganizationInviteCandidateState.ALREADY_MEMBER
                     in pendingInviteeUserIds -> OrganizationInviteCandidateState.ALREADY_INVITED
                     else -> OrganizationInviteCandidateState.INVITABLE
                 }
-            OrganizationInviteCandidateResponse(userId = user.id, name = user.name, profileImageUrl = user.profileImageUrl, state = state)
+            OrganizationInviteCandidateResponse(user = user, state = state)
         }
     }
 
