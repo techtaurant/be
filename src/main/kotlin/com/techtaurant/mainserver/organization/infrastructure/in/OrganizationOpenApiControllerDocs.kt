@@ -60,9 +60,10 @@ interface OrganizationOpenApiControllerDocs {
         jwts = [JwtStatus.ACCESS_TOKEN_EXPIRED],
         organizations = [OrganizationStatus.ORGANIZATION_NOT_FOUND],
     )
-    fun searchCategories(
+    fun searchOrganizationCategories(
         @Parameter(description = "조직 ID") organizationId: UUID,
         @Parameter(description = "카테고리 path prefix (해당 경로로 시작하는 카테고리 검색)", example = "java/spring") path: String?,
+        @Parameter(hidden = true) currentUserId: UUID?,
     ): ApiResponse<List<CategoryResponse>>
 
     @Operation(
@@ -78,7 +79,7 @@ interface OrganizationOpenApiControllerDocs {
         jwts = [JwtStatus.ACCESS_TOKEN_EXPIRED],
         organizations = [OrganizationStatus.ORGANIZATION_NOT_FOUND],
     )
-    fun getPosts(
+    fun getOrganizationPosts(
         @Parameter(description = "조직 ID") organizationId: UUID,
         @Parameter(description = "이전 응답의 nextCursor (첫 페이지는 생략)") cursor: String?,
         @Parameter(description = "페이지 크기 (1-100, 기본값 20)") @Min(1) @Max(100) size: Int,

@@ -1,6 +1,8 @@
 package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
+import com.techtaurant.mainserver.organization.saveTestOrganization
 import com.techtaurant.mainserver.post.dto.PostCursor
 import com.techtaurant.mainserver.post.entity.Category
 import com.techtaurant.mainserver.post.entity.Post
@@ -52,6 +54,9 @@ class PostJooqRepositoryTest : IntegrationTest() {
     private lateinit var tagRepository: TagRepository
 
     @Autowired
+    private lateinit var organizationRepository: OrganizationRepository
+
+    @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
 
     private lateinit var userA: User
@@ -95,6 +100,41 @@ class PostJooqRepositoryTest : IntegrationTest() {
                     depth = 1,
                 ),
             )
+    }
+
+    @Test
+    @DisplayName("조직 여러 개의 보이는 게시물 수를 한 번에 세고 게시물이 없는 조직은 0으로 돌려준다")
+    fun countVisiblePostsByOrganizationIds_multipleOrganizations_returnsCountPerOrganization() {
+        // Given
+        val organizationId = saveOrganization("첫 조직")
+        val otherOrganizationId = saveOrganization("둘째 조직")
+        val emptyOrganizationId = saveOrganization("글 없는 조직")
+        userBanRepository.save(UserBan(user = userA, bannedUser = userB))
+        saveOrganizationPost(organizationId, userA, PostStatusEnum.PUBLISHED)
+        saveOrganizationPost(organizationId, userA, PostStatusEnum.PRIVATE)
+        saveOrganizationPost(organizationId, userA, PostStatusEnum.DRAFT)
+        saveOrganizationPost(organizationId, userB, PostStatusEnum.PUBLISHED)
+        saveOrganizationPost(otherOrganizationId, userA, PostStatusEnum.PUBLISHED)
+
+        // When
+        val postCounts =
+            postRepository.countVisiblePostsByOrganizationIds(
+                organizationIds = listOf(organizationId, otherOrganizationId, emptyOrganizationId),
+                viewerId = userA.id,
+            )
+
+        // Then
+        assertThat(postCounts).isEqualTo(mapOf(organizationId to 2L, otherOrganizationId to 1L, emptyOrganizationId to 0L))
+    }
+
+    private fun saveOrganization(name: String): UUID = requireNotNull(organizationRepository.saveTestOrganization(name = name).id)
+
+    private fun saveOrganizationPost(
+        organizationId: UUID,
+        author: User,
+        status: PostStatusEnum,
+    ) {
+        postRepository.save(Post(title = "게시물", content = "내용", author = author, status = status, organizationId = organizationId))
     }
 
     private fun createPost(

@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.post.application.CategoryReadService
 import com.techtaurant.mainserver.post.dto.CategoryResponse
 import com.techtaurant.mainserver.security.SecurityConstants
+import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
@@ -22,7 +23,8 @@ class CategoryReadController(
     override fun searchCategories(
         @PathVariable userId: UUID,
         @RequestParam(required = false) path: String?,
+        @AuthenticationPrincipal currentUserId: UUID?,
     ): ApiResponse<List<CategoryResponse>> {
-        return ApiResponse.ok(categoryReadService.searchByPath(userId, path))
+        return ApiResponse.ok(categoryReadService.searchByPath(userId, path, viewerId = currentUserId))
     }
 }

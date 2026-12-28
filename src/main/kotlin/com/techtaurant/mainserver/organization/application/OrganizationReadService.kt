@@ -17,6 +17,7 @@ import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationJo
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.post.application.PostOrganizationResolver
+import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.user.application.UserProfileImageReadService
 import com.techtaurant.mainserver.user.dto.UserProfileImageResponse
 import com.techtaurant.mainserver.user.enums.UserStatus
@@ -36,6 +37,7 @@ class OrganizationReadService(
     private val userProfileImageReadService: UserProfileImageReadService,
     private val userRepository: UserRepository,
     private val postOrganizationResolver: PostOrganizationResolver,
+    private val postRepository: PostRepository,
 ) {
     @Transactional(readOnly = true)
     fun getOrganization(
@@ -43,6 +45,7 @@ class OrganizationReadService(
         viewerId: UUID?,
     ): OrganizationResponse {
         val organization = organizationRepository.getOrganization(organizationId)
+        val postCount = postRepository.countVisiblePostsByOrganizationIds(listOf(organizationId), viewerId).getValue(organizationId)
         val memberCount = organizationMemberRepository.countByOrganizationId(organizationId)
         val viewerRole = findViewerRole(organizationId, viewerId)
         val logoUrl = findLogoUrl(organization)
@@ -53,6 +56,7 @@ class OrganizationReadService(
         return OrganizationResponse.from(
             organization = organization,
             logoUrl = logoUrl,
+            postCount = postCount,
             memberCount = memberCount,
             viewerRole = viewerRole,
             followerCount = followerCount,

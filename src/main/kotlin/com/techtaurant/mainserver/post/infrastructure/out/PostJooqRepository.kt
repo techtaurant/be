@@ -255,6 +255,24 @@ class PostJooqRepository(
         }
     }
 
+    override fun countVisiblePostsByOrganizationIds(
+        organizationIds: List<UUID>,
+        viewerId: UUID?,
+    ): Map<UUID, Long> {
+        if (organizationIds.isEmpty()) {
+            return emptyMap()
+        }
+        val postCountByOrganizationId =
+            dsl.select(POSTS.ORGANIZATION_ID, DSL.count())
+                .from(POSTS)
+                .where(POSTS.ORGANIZATION_ID.`in`(organizationIds))
+                .and(visibleToViewerCondition(viewerId))
+                .groupBy(POSTS.ORGANIZATION_ID)
+                .fetch()
+                .associate { it.value1() to it.value2().toLong() }
+        return organizationIds.associateWith { postCountByOrganizationId[it] ?: 0L }
+    }
+
     override fun findPostDetailByIdForViewer(
         postId: UUID,
         viewerId: UUID?,

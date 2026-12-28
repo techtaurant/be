@@ -76,25 +76,33 @@ class CategoryJooqRepository(
             CATEGORIES.NAME.asc(),
         )
 
-    override fun findByUserIdWithPostCount(userId: UUID): List<CategoryWithPostCountProjection> =
-        fetchCategoryCounts(CATEGORIES.USER_ID, CATEGORIES.USER_ID.eq(userId))
+    override fun findByUserIdWithPostCount(
+        userId: UUID,
+        viewerId: UUID?,
+    ): List<CategoryWithPostCountProjection> = fetchCategoryCounts(CATEGORIES.USER_ID, CATEGORIES.USER_ID.eq(userId), viewerId)
 
     override fun findByUserIdAndPathPrefixWithPostCount(
         userId: UUID,
         pathPrefix: String,
+        viewerId: UUID?,
     ): List<CategoryWithPostCountProjection> =
-        fetchCategoryCounts(CATEGORIES.USER_ID, CATEGORIES.USER_ID.eq(userId).and(CATEGORIES.PATH.like("$pathPrefix%")))
+        fetchCategoryCounts(CATEGORIES.USER_ID, CATEGORIES.USER_ID.eq(userId).and(CATEGORIES.PATH.like("$pathPrefix%")), viewerId)
 
-    override fun findByOrganizationIdWithPostCount(organizationId: UUID): List<CategoryWithPostCountProjection> =
-        fetchCategoryCounts(CATEGORIES.ORGANIZATION_ID, CATEGORIES.ORGANIZATION_ID.eq(organizationId))
+    override fun findByOrganizationIdWithPostCount(
+        organizationId: UUID,
+        viewerId: UUID?,
+    ): List<CategoryWithPostCountProjection> =
+        fetchCategoryCounts(CATEGORIES.ORGANIZATION_ID, CATEGORIES.ORGANIZATION_ID.eq(organizationId), viewerId)
 
     override fun findByOrganizationIdAndPathPrefixWithPostCount(
         organizationId: UUID,
         pathPrefix: String,
+        viewerId: UUID?,
     ): List<CategoryWithPostCountProjection> =
         fetchCategoryCounts(
             CATEGORIES.ORGANIZATION_ID,
             CATEGORIES.ORGANIZATION_ID.eq(organizationId).and(CATEGORIES.PATH.like("$pathPrefix%")),
+            viewerId,
         )
 
     private fun fetchCategories(
@@ -108,16 +116,18 @@ class CategoryJooqRepository(
     private fun fetchCategoryCounts(
         ownerField: TableField<CategoriesRecord, UUID?>,
         condition: Condition,
+        viewerId: UUID?,
     ): List<CategoryWithPostCountProjection> {
         val postCount = DSL.coalesce(DSL.countDistinct(POSTS.ID).cast(Long::class.java), 0L)
-        val descendantPath = descendant.PATH.eq(CATEGORIES.PATH).or(descendant.PATH.like(CATEGORIES.PATH.concat("/%")))
+        val descendantPath = descendant.PATH.eq(CATEGORIES.PATH).or(descendant.PATH.startsWith(CATEGORIES.PATH.concat("/")))
 
         return dsl.select(CATEGORIES.ID, CATEGORIES.NAME, CATEGORIES.PATH, CATEGORIES.DEPTH, CATEGORIES.PARENT_ID, postCount)
             .from(CATEGORIES)
             .leftJoin(descendant)
             .on(requireNotNull(descendant.field(ownerField)).eq(ownerField).and(descendantPath))
+            // WHERE에 두면 보이는 글이 없는 카테고리가 목록에서 사라진다.
             .leftJoin(POSTS)
-            .on(POSTS.CATEGORY_ID.eq(descendant.ID))
+            .on(POSTS.CATEGORY_ID.eq(descendant.ID).and(visibleToViewerCondition(viewerId)))
             .where(condition)
             .groupBy(CATEGORIES.ID, CATEGORIES.NAME, CATEGORIES.PATH, CATEGORIES.DEPTH, CATEGORIES.PARENT_ID)
             .orderBy(CATEGORIES.DEPTH.asc(), CATEGORIES.NAME.asc())

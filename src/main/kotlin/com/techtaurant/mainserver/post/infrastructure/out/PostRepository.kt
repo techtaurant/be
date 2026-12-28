@@ -145,6 +145,11 @@ interface PostRepository {
         organizationId: UUID? = null,
     ): List<PostWithSortValue>
 
+    fun countVisiblePostsByOrganizationIds(
+        organizationIds: List<UUID>,
+        viewerId: UUID?,
+    ): Map<UUID, Long>
+
     fun findPostDetailByIdForViewer(
         postId: UUID,
         viewerId: UUID?,
