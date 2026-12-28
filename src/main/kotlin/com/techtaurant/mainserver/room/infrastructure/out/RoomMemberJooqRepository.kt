@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.room.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.jooq.tables.RoomMembers.Companion.ROOM_MEMBERS
+import com.techtaurant.mainserver.jooq.tables.Tags.Companion.TAGS
 import com.techtaurant.mainserver.room.entity.RoomMember
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -50,5 +51,26 @@ class RoomMemberJooqRepository(
                 .fetch()
                 .associate { requireNotNull(it.value1()) to it.value2().toLong() }
         return roomIds.associateWith { memberCountByRoomId[it] ?: 0L }
+    }
+
+    // 참여한 적이 없는 방에는 행이 없으므로, 방에서 시작해 내 행을 붙인다.
+    override fun findViewerStates(
+        userId: UUID,
+        roomIds: Collection<UUID>,
+    ): List<RoomViewerState> {
+        if (roomIds.isEmpty()) return emptyList()
+
+        return dsl.select(TAGS.ID, ROOM_MEMBERS.JOINED_AT_UTC, ROOM_MEMBERS.IS_MUTED)
+            .from(TAGS)
+            .leftJoin(ROOM_MEMBERS)
+            .on(ROOM_MEMBERS.TAG_ID.eq(TAGS.ID).and(ROOM_MEMBERS.USER_ID.eq(userId)))
+            .where(TAGS.ID.`in`(roomIds))
+            .fetch {
+                RoomViewerState(
+                    roomId = requireNotNull(it[TAGS.ID]),
+                    isJoined = it[ROOM_MEMBERS.JOINED_AT_UTC] != null,
+                    isMuted = it[ROOM_MEMBERS.IS_MUTED] ?: false,
+                )
+            }
     }
 }
