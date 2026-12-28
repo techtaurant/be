@@ -43,7 +43,7 @@ class PostController(
     private val postDetailReadService: PostDetailReadService,
 ) : PostControllerDocs {
     @ApiErrorResponses(
-        organizations = [OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED],
+        organizations = [OrganizationStatus.ORGANIZATION_NOT_FOUND, OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED],
         posts = [
             PostStatus.CATEGORY_DEPTH_EXCEEDED,
             PostStatus.TITLE_REQUIRED,
@@ -52,7 +52,7 @@ class PostController(
             PostStatus.COAUTHOR_NOT_MUTUAL_FOLLOW,
             PostStatus.COAUTHOR_NOT_ORGANIZATION_MEMBER,
         ],
-        series = [SeriesStatus.CANNOT_MODIFY_OTHERS_SERIES, SeriesStatus.SERIES_POST_NOT_ALLOWED],
+        series = [SeriesStatus.SERIES_NOT_FOUND, SeriesStatus.CANNOT_MODIFY_OTHERS_SERIES, SeriesStatus.SERIES_POST_NOT_ALLOWED],
         tags = [TagStatus.TAG_NAME_TOO_LONG],
         users = [UserStatus.ID_NOT_FOUND],
         includeAuthenticationErrors = true,
