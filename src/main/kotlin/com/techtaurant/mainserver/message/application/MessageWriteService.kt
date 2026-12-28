@@ -16,6 +16,7 @@ import java.util.UUID
 
 @Service
 class MessageWriteService(
+    private val messageMentionWriteService: MessageMentionWriteService,
     private val messageRepository: MessageRepository,
     private val messageResponseAssembler: MessageResponseAssembler,
     private val roomRepository: RoomRepository,
@@ -55,5 +56,9 @@ class MessageWriteService(
     fun saveRootMessage(
         message: Message,
         tagIds: List<UUID>,
-    ): Message = messageRepository.saveRootMessage(message, tagIds)
+    ): Message {
+        val savedMessage = messageRepository.saveRootMessage(message, tagIds)
+        messageMentionWriteService.saveMentions(savedMessage)
+        return savedMessage
+    }
 }

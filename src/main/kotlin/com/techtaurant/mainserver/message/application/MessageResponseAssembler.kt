@@ -4,6 +4,7 @@ import com.techtaurant.mainserver.common.enums.LikeStatus
 import com.techtaurant.mainserver.message.dto.MessageResponse
 import com.techtaurant.mainserver.message.entity.Message
 import com.techtaurant.mainserver.message.infrastructure.out.MessageLikeLogRepository
+import com.techtaurant.mainserver.message.infrastructure.out.MessageMentionRepository
 import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.user.application.BannedUserMaskingService
 import com.techtaurant.mainserver.user.application.UserBanService
@@ -16,6 +17,7 @@ import java.util.UUID
 class MessageResponseAssembler(
     private val messageRepository: MessageRepository,
     private val messageLikeLogRepository: MessageLikeLogRepository,
+    private val messageMentionRepository: MessageMentionRepository,
     private val userSummaryReadService: UserSummaryReadService,
     private val userBanService: UserBanService,
     private val bannedUserMaskingService: BannedUserMaskingService,
@@ -33,6 +35,7 @@ class MessageResponseAssembler(
         val userById = userSummaryReadService.getUserSummaries(messages.map { it.authorId } + parentAuthorIdByReplyId.values)
         val roomsByMessageId = messageRepository.findRoomsByMessageIds(messages.map { it.topMessageId() }.distinct())
         val likeStatusByMessageId = findLikeStatuses(messages, viewerId)
+        val mentionsByMessageId = messageMentionRepository.findByMessageIds(messages.map { it.id!! })
 
         return messages.map { message ->
             MessageResponse(
@@ -42,6 +45,7 @@ class MessageResponseAssembler(
                 rooms = roomsByMessageId[message.topMessageId()].orEmpty(),
                 content = message.content,
                 continuedContents = message.continuedContents,
+                mentions = mentionsByMessageId[message.id].orEmpty(),
                 likeCount = message.likeCount,
                 likeStatus = likeStatusByMessageId[message.id] ?: LikeStatus.NONE,
                 replyCount = message.replyCount,
@@ -68,6 +72,7 @@ class MessageResponseAssembler(
             author = maskedAuthor,
             content = "",
             continuedContents = emptyList(),
+            mentions = emptyList(),
             isBanned = true,
         )
     }

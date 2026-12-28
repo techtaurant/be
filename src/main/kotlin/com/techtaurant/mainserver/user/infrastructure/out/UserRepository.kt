@@ -30,6 +30,8 @@ interface UserRepository {
         provider: OAuthProvider,
     ): User?
 
+    fun findByHandleIn(handles: Collection<String>): List<User>
+
     fun findByNameContainingIgnoreCaseOrderByNameAsc(name: String): List<User>
 
     fun findAllByNameOrHandleContaining(
