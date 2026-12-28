@@ -33,7 +33,7 @@ interface NotificationRecipientRepository {
     fun markAllAsReadByUserId(
         userId: UUID,
         readAt: Instant,
-    )
+    ): Int
 
     fun countUnreadByUserIds(userIds: Collection<UUID>): Map<UUID, Long>
 }

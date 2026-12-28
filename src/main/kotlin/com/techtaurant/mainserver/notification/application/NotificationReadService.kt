@@ -110,7 +110,10 @@ class NotificationReadService(
     fun markAllNotificationsRead(userId: UUID): MarkAllNotificationsReadResponse {
         // PostgreSQL은 마이크로초까지만 저장하므로, 응답의 시각이 저장한 값과 같도록 미리 자른다.
         val readAt = Instant.now().truncatedTo(ChronoUnit.MICROS)
-        notificationRecipientRepository.markAllAsReadByUserId(userId, readAt)
+        val updatedCount = notificationRecipientRepository.markAllAsReadByUserId(userId, readAt)
+        if (updatedCount > 0) {
+            eventPublisher.publishEvent(NotificationUnreadCountChangedEvent(setOf(userId)))
+        }
 
         return MarkAllNotificationsReadResponse(readAt = readAt)
     }

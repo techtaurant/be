@@ -108,9 +108,9 @@ class NotificationRecipientJooqRepository(
     override fun markAllAsReadByUserId(
         userId: UUID,
         readAt: Instant,
-    ) {
+    ): Int {
         val readAtUtc = readAt.atOffset(ZoneOffset.UTC)
-        dsl.update(NOTIFICATION_RECIPIENTS)
+        return dsl.update(NOTIFICATION_RECIPIENTS)
             .set(NOTIFICATION_RECIPIENTS.READ_AT_UTC, readAtUtc)
             .set(NOTIFICATION_RECIPIENTS.UPDATED_AT_UTC, readAtUtc)
             .where(NOTIFICATION_RECIPIENTS.USER_ID.eq(userId).and(NOTIFICATION_RECIPIENTS.READ_AT_UTC.isNull()))
