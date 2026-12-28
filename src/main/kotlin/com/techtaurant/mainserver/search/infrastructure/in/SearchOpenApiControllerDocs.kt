@@ -3,6 +3,7 @@ package com.techtaurant.mainserver.search.infrastructure.`in`
 import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
+import com.techtaurant.mainserver.search.dto.SearchOrganizationResponse
 import com.techtaurant.mainserver.search.dto.SearchPostResponse
 import com.techtaurant.mainserver.security.jwt.JwtStatus
 import io.swagger.v3.oas.annotations.Operation
@@ -41,4 +42,26 @@ interface SearchOpenApiControllerDocs {
         @Parameter(description = "페이지 크기 (1-100, 기본값 20)") @Min(1) @Max(100) size: Int,
         @Parameter(hidden = true) viewerId: UUID?,
     ): ApiResponse<CursorPageResponse<SearchPostResponse>>
+
+    @Operation(
+        summary = "조직 검색",
+        description =
+            "이름이나 소개에 검색어가 든 조직을 커서 기반 페이지네이션으로 조회합니다. 비로그인 사용자도 조회할 수 있습니다. " +
+                "이름이 검색어와 같은 조직, 검색어로 시작하는 조직, 이름 가운데에 든 조직, 소개에만 든 조직 순서이며 그 안에서는 최신순입니다. " +
+                "대소문자를 가리지 않고, 한 글자 검색어는 이름에서만 찾습니다.",
+    )
+    @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
+    @ApiErrorResponses(
+        includeValidationError = true,
+        jwts = [JwtStatus.ACCESS_TOKEN_EXPIRED],
+    )
+    fun getSearchOrganizations(
+        @Parameter(description = "검색어 (1-100자, 앞뒤 공백은 떼고 찾는다)", required = true)
+        @NotBlank
+        @Pattern(regexp = "(?sU).*[^\\s\\x1C-\\x1F].*", message = "{jakarta.validation.constraints.NotBlank.message}")
+        @Size(max = 100)
+        keyword: String?,
+        @Parameter(description = "이전 응답의 nextCursor (첫 페이지는 생략)") cursor: String?,
+        @Parameter(description = "페이지 크기 (1-100, 기본값 20)") @Min(1) @Max(100) size: Int,
+    ): ApiResponse<CursorPageResponse<SearchOrganizationResponse>>
 }

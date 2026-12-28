@@ -10,6 +10,7 @@ import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserRole
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.ZoneOffset
@@ -84,6 +85,18 @@ class OrganizationMemberJooqRepository(
 
     override fun countByOrganizationId(organizationId: UUID): Long =
         dsl.fetchCount(ORGANIZATION_MEMBERS, ORGANIZATION_MEMBERS.ORGANIZATION_ID.eq(organizationId)).toLong()
+
+    override fun countByOrganizationIds(organizationIds: Collection<UUID>): Map<UUID, Long> {
+        if (organizationIds.isEmpty()) {
+            return emptyMap()
+        }
+        return dsl.select(ORGANIZATION_MEMBERS.ORGANIZATION_ID, DSL.count())
+            .from(ORGANIZATION_MEMBERS)
+            .where(ORGANIZATION_MEMBERS.ORGANIZATION_ID.`in`(organizationIds))
+            .groupBy(ORGANIZATION_MEMBERS.ORGANIZATION_ID)
+            .fetch()
+            .associate { it.value1()!! to it.value2().toLong() }
+    }
 
     override fun countByOrganizationIdAndRole(
         organizationId: UUID,

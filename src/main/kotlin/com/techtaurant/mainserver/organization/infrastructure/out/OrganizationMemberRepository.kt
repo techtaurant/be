@@ -29,6 +29,8 @@ interface OrganizationMemberRepository {
 
     fun countByOrganizationId(organizationId: UUID): Long
 
+    fun countByOrganizationIds(organizationIds: Collection<UUID>): Map<UUID, Long>
+
     fun countByOrganizationIdAndRole(
         organizationId: UUID,
         role: OrganizationRole,

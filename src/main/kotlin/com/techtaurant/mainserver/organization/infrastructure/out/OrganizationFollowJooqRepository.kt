@@ -4,6 +4,7 @@ import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.jooq.tables.OrganizationFollows.Companion.ORGANIZATION_FOLLOWS
 import com.techtaurant.mainserver.organization.entity.OrganizationFollow
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import java.time.ZoneOffset
 import java.util.UUID
@@ -37,6 +38,18 @@ class OrganizationFollowJooqRepository(
 
     override fun countByOrganizationId(organizationId: UUID): Long =
         dsl.fetchCount(ORGANIZATION_FOLLOWS, ORGANIZATION_FOLLOWS.ORGANIZATION_ID.eq(organizationId)).toLong()
+
+    override fun countByOrganizationIds(organizationIds: Collection<UUID>): Map<UUID, Long> {
+        if (organizationIds.isEmpty()) {
+            return emptyMap()
+        }
+        return dsl.select(ORGANIZATION_FOLLOWS.ORGANIZATION_ID, DSL.count())
+            .from(ORGANIZATION_FOLLOWS)
+            .where(ORGANIZATION_FOLLOWS.ORGANIZATION_ID.`in`(organizationIds))
+            .groupBy(ORGANIZATION_FOLLOWS.ORGANIZATION_ID)
+            .fetch()
+            .associate { it.value1()!! to it.value2().toLong() }
+    }
 
     override fun findFollowerIdsByOrganizationId(organizationId: UUID): List<UUID> =
         dsl.select(ORGANIZATION_FOLLOWS.USER_ID)
