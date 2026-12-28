@@ -20,7 +20,6 @@ import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationIn
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationJoinRequestRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
-import com.techtaurant.mainserver.user.application.UserProfileImageReadService
 import com.techtaurant.mainserver.user.application.UserSummaryReadService
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserStatus
@@ -39,7 +38,6 @@ class OrganizationInviteService(
     private val organizationJoinRequestRepository: OrganizationJoinRequestRepository,
     private val userRepository: UserRepository,
     private val userSummaryReadService: UserSummaryReadService,
-    private val userProfileImageReadService: UserProfileImageReadService,
     private val notificationWriteService: NotificationWriteService,
 ) {
     // 같은 조직의 초대 보내기를 조직 행 잠금으로 줄 세운다.
@@ -152,14 +150,13 @@ class OrganizationInviteService(
                 .filter { it.isPendingAt(now) }
         val organizationById =
             organizationRepository.findAllByIdIn(pendingInvites.map { it.organization.id!! }.toSet()).associateBy { it.id!! }
-        val inviterProfileByUserId =
-            userProfileImageReadService.getUserProfileImages(pendingInvites.map { it.inviter.id!! }).associateBy { it.userId }
+        val inviterSummaryByUserId = userSummaryReadService.getUserSummaries(pendingInvites.map { it.inviter.id!! })
 
         // 초대를 읽은 뒤 조직이나 초대한 사용자가 삭제되면 초대도 함께 지워지므로, 찾지 못한 초대는 목록에서 뺀다.
         return pendingInvites.mapNotNull { invite ->
             val organization = organizationById[invite.organization.id!!] ?: return@mapNotNull null
-            val inviterProfile = inviterProfileByUserId[invite.inviter.id!!] ?: return@mapNotNull null
-            ReceivedOrganizationInviteResponse.from(invite = invite, organization = organization, inviterProfile = inviterProfile)
+            val inviter = inviterSummaryByUserId[invite.inviter.id!!] ?: return@mapNotNull null
+            ReceivedOrganizationInviteResponse.from(invite = invite, organization = organization, inviter = inviter)
         }
     }
 
