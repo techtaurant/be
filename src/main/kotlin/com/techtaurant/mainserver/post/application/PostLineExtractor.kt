@@ -20,7 +20,7 @@ class PostLineExtractor {
                         openFence = CodeFence.findOpenedBy(line)
                         openFence == null && isCommentableText(line)
                     }
-                    fence.isClosedBy(code) -> {
+                    fence.isClosedBy(line, code) -> {
                         openFence = null
                         false
                     }
@@ -53,6 +53,7 @@ class PostLineExtractor {
 
     private class CodeFence(
         private val marker: String,
+        private val indent: Int,
         private val quoteDepth: Int,
         val isMermaid: Boolean,
     ) {
@@ -68,10 +69,14 @@ class PostLineExtractor {
             return line.substring(codeStart)
         }
 
-        fun isClosedBy(code: String): Boolean {
+        fun isClosedBy(
+            line: String,
+            code: String,
+        ): Boolean {
             val closingMarker = code.trim()
+            val isClosingMarker = closingMarker.length >= marker.length && closingMarker.all { it == marker.first() }
 
-            return closingMarker.length >= marker.length && closingMarker.all { it == marker.first() }
+            return isClosingMarker && countIndent(line.substringBefore(marker.first())) - indent <= MAX_CLOSING_INDENT
         }
 
         companion object {
@@ -83,16 +88,33 @@ class PostLineExtractor {
 
                 return CodeFence(
                     marker = marker,
+                    indent = countIndent(container),
                     quoteDepth = container.count { it == QUOTE_MARK },
                     isMermaid = language.takeWhile { !it.isWhitespace() } == "mermaid",
                 )
             }
+
+            /** CommonMark는 인용 표시 바로 뒤의 한 칸을 들여쓰기가 아니라 인용 표시로 센다. */
+            private fun countIndent(container: String): Int {
+                val quoteEnd = container.lastIndexOf(QUOTE_MARK) + 1
+                val hasSpaceAfterQuote = quoteEnd > 0 && container.getOrNull(quoteEnd)?.isWhitespace() == true
+                val quoteWidth = countColumns(container.take(quoteEnd)) + if (hasSpaceAfterQuote) 1 else 0
+
+                return countColumns(container) - quoteWidth
+            }
+
+            private fun countColumns(text: String): Int =
+                text.fold(0) { column, character ->
+                    if (character == '\t') column + TAB_WIDTH - column % TAB_WIDTH else column + 1
+                }
         }
     }
 
     companion object {
         private const val QUOTE_MARK = '>'
         private const val HASH_BYTE_COUNT = 4
+        private const val MAX_CLOSING_INDENT = 3
+        private const val TAB_WIDTH = 4
 
         private val HEADING_START = Regex("#{1,6}\\s")
 
