@@ -286,6 +286,66 @@ class PostLineExtractorTest {
                     "~~~md\n# 주석\n| 항목 | 값 |\n![구조](https://example.com/a.png)\n~~~",
                     listOf(2 to true, 3 to true, 4 to true),
                 ),
+                arguments(
+                    "목록 밖에서 한 칸 들여 연 울타리를 네 칸 들여 쓴 줄은 닫지 않는다",
+                    " ~~~md\n    ~~~\n ~~~\n\n뒤의 문단이다.",
+                    listOf(2 to true, 5 to false),
+                ),
+                arguments(
+                    "목록 밖에서 한 칸 들여 연 울타리를 세 칸 들여 쓴 줄은 닫는다",
+                    " ~~~js\nrun()\n   ~~~\n\n뒤의 문단이다.",
+                    listOf(2 to true, 5 to false),
+                ),
+                arguments(
+                    "목록 밖에서 빈 줄 뒤에 네 칸 들여 쓴 울타리 표시는 코드를 열지 않는다",
+                    "앞의 문단이다.\n\n    ~~~\n\n뒤의 문단이다.\n\n## 제목",
+                    listOf(1 to false, 3 to false, 5 to false),
+                ),
+                arguments(
+                    "글머리 목록 안에서 네 칸 들여 연 울타리",
+                    "- 항목\n\n    ~~~js\n    run()\n    ~~~\n\n뒤의 문단이다.",
+                    listOf(1 to false, 4 to true, 7 to false),
+                ),
+                arguments(
+                    "두 자리 번호 목록 안에서 네 칸 들여 연 울타리",
+                    "10. 단계\n\n    ~~~js\n    run()\n    ~~~\n\n뒤의 문단이다.",
+                    listOf(1 to false, 4 to true, 7 to false),
+                ),
+                arguments(
+                    "두 겹 목록 안에서 여섯 칸 들여 연 울타리",
+                    "- 바깥 항목\n  - 안쪽 항목\n\n      ~~~js\n      run()\n      ~~~\n\n뒤의 문단이다.",
+                    listOf(1 to false, 2 to false, 5 to true, 8 to false),
+                ),
+                arguments(
+                    "목록이 끝난 뒤에 네 칸 들여 쓴 울타리 표시는 코드를 열지 않는다",
+                    "- 항목\n\n목록 뒤의 문단이다.\n\n    ~~~\n\n뒤의 문단이다.",
+                    listOf(1 to false, 3 to false, 5 to false, 7 to false),
+                ),
+                arguments(
+                    "목록이 끝난 뒤에 한 칸 들여 연 울타리를 네 칸 들여 쓴 줄은 닫지 않는다",
+                    "- 항목\n\n목록 뒤의 문단이다.\n\n ~~~md\n    ~~~\n ~~~\n\n뒤의 문단이다.",
+                    listOf(1 to false, 3 to false, 6 to true, 9 to false),
+                ),
+                arguments(
+                    "목록 밖의 인용에서 네 칸 들여 쓴 울타리 표시는 코드를 열지 않는다",
+                    "> 앞의 문단이다.\n>\n>     ~~~\n>\n> 뒤의 문단이다.",
+                    listOf(1 to false, 3 to false, 5 to false),
+                ),
+                arguments(
+                    "목록 안의 인용이 끝난 뒤에 같은 항목에서 네 칸 들여 연 울타리",
+                    "10. 항목\n    > 인용이다.\n\n    ~~~js\n    run()\n    ~~~\n\n뒤의 문단이다.",
+                    listOf(1 to false, 2 to false, 5 to true, 8 to false),
+                ),
+                arguments(
+                    "목록 안에서 세 칸 들여 연 울타리를 여섯 칸 들여 쓴 줄은 닫지 않는다",
+                    "- 항목\n\n   ~~~md\n      ~~~\n   ~~~\n\n뒤의 문단이다.",
+                    listOf(1 to false, 4 to true, 7 to false),
+                ),
+                arguments(
+                    "빈 줄 없이 이어진 글은 목록을 끝내지 않아 네 칸 들여 연 울타리가 코드를 연다",
+                    "10. 항목\n이어진 글이다.\n    ~~~js\n    run()\n    ~~~\n\n뒤의 문단이다.",
+                    listOf(1 to false, 2 to false, 4 to true, 7 to false),
+                ),
             )
     }
 }
