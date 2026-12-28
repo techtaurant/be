@@ -279,6 +279,37 @@ class LinkJooqRepositoryTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("save는 조회 이후 채워진 정규 주소를 옛 빈 값으로 지우지 않는다")
+    fun save_canonicalUrlFilledAfterRead_keepsCanonicalUrl() {
+        // Given
+        val linkId = saveLinkWithCanonicalUrl("https://www.example.com/a", null).id!!
+        val staleLink = linkRepository.findById(linkId).orElseThrow()
+        linkRepository.fillCanonicalUrlIfAbsent(linkId, "https://example.com/a")
+
+        // When
+        linkRepository.save(staleLink)
+
+        // Then
+        assertThat(linkRepository.findById(linkId).orElseThrow().canonicalUrl).isEqualTo("https://example.com/a")
+    }
+
+    @Test
+    @DisplayName("정규 주소가 비어 있어도 url이 같은 링크가 이미 있으면 저장하지 않고 다음 조회를 이어 간다")
+    fun insertIfAbsent_urlExists_returnsFalse() {
+        // Given
+        val existingLink = saveLinkWithCanonicalUrl("https://example.com/a", null)
+        val sameLink =
+            Link(title = "링크", url = "https://example.com/a", summary = "요약", canonicalUrl = "https://example.com/a")
+
+        // When
+        val isInserted = linkRepository.insertIfAbsent(sameLink)
+
+        // Then
+        assertThat(isInserted).isFalse()
+        assertThat(linkRepository.findAll().map { it.id }).containsExactly(existingLink.id)
+    }
+
+    @Test
     @DisplayName("같은 정규 주소의 링크가 이미 있으면 새 링크와 태그를 저장하지 않고 다음 조회를 이어 간다")
     fun insertIfAbsent_canonicalUrlExists_returnsFalse() {
         // Given
