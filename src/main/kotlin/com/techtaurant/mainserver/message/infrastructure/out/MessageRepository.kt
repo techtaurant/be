@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.message.infrastructure.out
 
+import com.techtaurant.mainserver.message.application.MessageLocation
 import com.techtaurant.mainserver.message.application.MessageReplyNode
 import com.techtaurant.mainserver.message.dto.MessageRoomResponse
 import com.techtaurant.mainserver.message.entity.Message
@@ -38,6 +39,9 @@ interface MessageRepository {
 
     // 메시지와, 부모를 따라 맨 위 메시지까지 올라가며 만나는 모든 조상을 함께 준다. 순서는 정하지 않는다.
     fun findWithAncestorsById(id: UUID): List<Message>
+
+    /** 새 메시지를 알릴 화면을 정하는 값을 조회 한 번으로 찾는다. 없는 메시지면 null이다. */
+    fun findLocationById(id: UUID): MessageLocation?
 
     /** 맨 위 메시지 아래의 답글을 지운 것까지 모두, 순서를 정하는 데 필요한 값만 읽는다. */
     fun findReplyNodes(rootMessageIds: Collection<UUID>): List<MessageReplyNode>

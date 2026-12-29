@@ -10,8 +10,12 @@ import java.util.concurrent.RejectedExecutionException
 
 data class RealtimeConnectionKey(val userId: UUID, val connectionId: UUID)
 
+/** 연결이 지금 보는 화면. 방, 글, 링크 화면이 아니면 모두 null이다. */
+data class RealtimeScreen(val roomId: UUID? = null, val postId: UUID? = null, val linkId: UUID? = null)
+
 class RealtimeConnection(
     val key: RealtimeConnectionKey,
+    val screen: RealtimeScreen,
     lifetime: Duration,
     connectedEvent: SseEmitter.SseEventBuilder,
     private val sendExecutor: Executor,

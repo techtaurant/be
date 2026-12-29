@@ -26,11 +26,14 @@ class EventStreamController(
     override fun openEventStream(
         @AuthenticationPrincipal userId: UUID,
         @RequestParam connectionId: UUID,
+        @RequestParam(required = false) roomId: UUID?,
+        @RequestParam(required = false) postId: UUID?,
+        @RequestParam(required = false) linkId: UUID?,
         request: HttpServletRequest,
     ): SseEmitter {
         val socketChannel = tomcatSocketFinder.findSocketChannel(request)
         val connection =
-            realtimeConnectionRegistry.openConnection(userId, connectionId) { send ->
+            realtimeConnectionRegistry.openConnection(userId, connectionId, roomId, postId, linkId) { send ->
                 realtimeSendTimeout.sendWithinTimeout(socketChannel, send)
             }
         request.setAttribute(CONNECTION_ATTRIBUTE, connection)

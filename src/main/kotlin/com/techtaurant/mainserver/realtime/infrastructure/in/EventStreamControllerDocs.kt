@@ -4,6 +4,7 @@ import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.notification.dto.NotificationUnreadCountResponse
 import com.techtaurant.mainserver.realtime.dto.EmptyEventResponse
+import com.techtaurant.mainserver.realtime.dto.MessageCreatedPayload
 import com.techtaurant.mainserver.realtime.enums.RealtimeStatus
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
@@ -23,6 +24,8 @@ interface EventStreamControllerDocs {
         description =
             "로그인한 사용자에게 이벤트를 이어 보내는 SSE 연결을 엽니다. 연결을 등록하면 connected 이벤트를 먼저 보내고, 20초마다 heartbeat를 보냅니다. " +
                 "안 읽은 알림 수가 바뀌면 notification-unread-count-changed로 지금 수를 보냅니다. " +
+                "지금 보는 방, 글, 링크의 대화에 새 메시지나 답글이 생기면 message-created로 ID를 보냅니다. " +
+                "화면이 바뀌면 같은 connectionId와 새 화면의 ID로 다시 엽니다. " +
                 "서버는 30분 안팎이 지나면 연결을 정상 종료하고, 브라우저는 retry로 받은 간격 뒤에 다시 연결합니다.",
     )
     @ApiResponse(
@@ -31,7 +34,7 @@ interface EventStreamControllerDocs {
         content = [
             Content(
                 mediaType = MediaType.TEXT_EVENT_STREAM_VALUE,
-                schema = Schema(oneOf = [EmptyEventResponse::class, NotificationUnreadCountResponse::class]),
+                schema = Schema(oneOf = [EmptyEventResponse::class, NotificationUnreadCountResponse::class, MessageCreatedPayload::class]),
             ),
         ],
     )
@@ -43,6 +46,9 @@ interface EventStreamControllerDocs {
     fun openEventStream(
         userId: UUID,
         @Parameter(description = "페이지를 열 때 만든 UUID. 같은 값으로 다시 열면 이전 연결이 닫힙니다") connectionId: UUID,
+        @Parameter(description = "지금 보는 방의 ID. 방 화면에서만 보냅니다") roomId: UUID?,
+        @Parameter(description = "지금 보는 글의 ID. 글 화면에서만 보냅니다") postId: UUID?,
+        @Parameter(description = "지금 보는 링크의 ID. 링크 화면에서만 보냅니다") linkId: UUID?,
         @Parameter(hidden = true) request: HttpServletRequest,
     ): SseEmitter
 }
