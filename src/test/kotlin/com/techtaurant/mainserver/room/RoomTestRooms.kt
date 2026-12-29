@@ -25,8 +25,10 @@ fun MessageRepository.saveTestRoomMessage(
     kind: MessageKind = MessageKind.MESSAGE,
     postId: UUID? = null,
     messageId: UUID? = null,
+    linkId: UUID? = null,
 ): UUID {
-    val message = Message(kind, requireNotNull(author.id), content, postId = postId, createdAt = createdAt).apply { id = messageId }
+    val message =
+        Message(kind, requireNotNull(author.id), content, postId = postId, linkId = linkId, createdAt = createdAt).apply { id = messageId }
     return requireNotNull(saveRootMessage(message, rooms.map { requireNotNull(it.id) }).id)
 }
 
