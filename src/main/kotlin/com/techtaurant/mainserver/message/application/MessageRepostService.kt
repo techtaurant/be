@@ -53,6 +53,12 @@ class MessageRepostService(
         return isDeleted
     }
 
+    @Transactional
+    fun deleteRepostsByUserId(userId: UUID) {
+        messageRepository.lockLikedOrRepostedMessages(userId)
+        messageRepostRepository.deleteAllByUserIdAndRevertRepostCount(userId)
+    }
+
     // 탈퇴한 사용자의 토큰도 인증 필터를 통과한다. 계정 삭제가 사용자, 메시지 순서로 잠그므로 여기서도 사용자를 먼저 잠근다.
     private fun getAccessibleMessage(
         messageId: UUID,

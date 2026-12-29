@@ -1,7 +1,9 @@
 package com.techtaurant.mainserver.message.infrastructure.out
 
 import com.techtaurant.mainserver.jooq.tables.MessageReposts.Companion.MESSAGE_REPOSTS
+import com.techtaurant.mainserver.jooq.tables.Messages.Companion.MESSAGES
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.ZoneOffset
@@ -30,6 +32,19 @@ class MessageRepostJooqRepository(
         dsl.deleteFrom(MESSAGE_REPOSTS)
             .where(MESSAGE_REPOSTS.MESSAGE_ID.eq(messageId).and(MESSAGE_REPOSTS.USER_ID.eq(userId)))
             .execute() == 1
+
+    override fun deleteAllByUserIdAndRevertRepostCount(userId: UUID) {
+        val deletedReposts =
+            DSL.name("deleted_reposts").`as`(
+                dsl.deleteFrom(MESSAGE_REPOSTS).where(MESSAGE_REPOSTS.USER_ID.eq(userId)).returning(MESSAGE_REPOSTS.MESSAGE_ID),
+            )
+        dsl.with(deletedReposts)
+            .update(MESSAGES)
+            .set(MESSAGES.REPOST_COUNT, MESSAGES.REPOST_COUNT.minus(1L))
+            .from(deletedReposts)
+            .where(MESSAGES.ID.eq(deletedReposts.field(MESSAGE_REPOSTS.MESSAGE_ID)))
+            .execute()
+    }
 
     override fun findRepostedMessageIdsIn(
         messageIds: Collection<UUID>,
