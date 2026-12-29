@@ -398,6 +398,31 @@ class FeedOpenApiControllerIntegrationTest : IntegrationTest() {
             .containsExactly(sort, "-1", createdAtOf(minute = 20).toString(), sameTimeHigherId.toString())
     }
 
+    // 고르지 않은 메시지를 고른 메시지 사이에 둬, 다음 쪽에서 조건을 빠뜨리면 끼어들게 한다.
+    @ParameterizedTest
+    @ValueSource(strings = ["LATEST", "LIKE"])
+    @DisplayName("종류와 기간을 건 채 끝까지 이어 읽으면 고른 메시지만 빠지거나 겹치지 않고 온다")
+    fun getFeedMessages_kindsAndPeriodWhilePaging_returnsEveryMessageOnce(sort: String) {
+        // Given
+        val messageIds =
+            (1L..5L).map { day ->
+                val createdAt = Instant.now().minus(day, ChronoUnit.DAYS)
+                saveMessage(kind = MessageKind.LINK, linkId = saveLink(), likeCount = -day, createdAt = createdAt)
+                saveMessage(likeCount = -day, createdAt = createdAt.minus(7, ChronoUnit.DAYS))
+                saveMessage(likeCount = -day, createdAt = createdAt)
+            }
+        val filters = arrayOf("kinds" to "MESSAGE,LINE", "period" to "WEEK", "sort" to sort)
+
+        // When
+        val pages = mutableListOf(getFeed(*filters, size = 2))
+        while (pages.last().path("data.hasNext") && pages.size < 5) {
+            pages += getFeed(*filters, cursor = pages.last().path("data.nextCursor"), size = 2)
+        }
+
+        // Then
+        assertThat(pages.map { messageIdsOf(it) }).isEqualTo(messageIds.chunked(2))
+    }
+
     @Test
     @DisplayName("다른 정렬에서 받은 커서나 정렬 값이 없거나 숫자가 아닌 커서에는 빈 쪽을 받는다")
     fun getFeedMessages_cursorOfOtherSortOrBrokenSortValue_returnsEmptyPage() {
