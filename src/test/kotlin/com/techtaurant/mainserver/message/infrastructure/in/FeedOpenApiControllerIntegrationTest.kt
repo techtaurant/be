@@ -5,7 +5,12 @@ import com.techtaurant.mainserver.base.SqlStatementCounter
 import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
+import com.techtaurant.mainserver.message.application.FeedReadService
+import com.techtaurant.mainserver.message.application.MessageReplyWriteService
+import com.techtaurant.mainserver.message.dto.CreateMessageReplyRequest
 import com.techtaurant.mainserver.message.entity.Message
+import com.techtaurant.mainserver.message.enums.FeedPeriod
+import com.techtaurant.mainserver.message.enums.FeedSortType
 import com.techtaurant.mainserver.message.enums.MessageKind
 import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.organization.requestAs
@@ -29,11 +34,16 @@ import org.awaitility.Awaitility.await
 import org.hamcrest.Matchers.equalTo
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -41,6 +51,12 @@ import java.util.concurrent.TimeUnit
 
 @DisplayName("홈 추천 피드 최신순 조회 통합 테스트")
 class FeedOpenApiControllerIntegrationTest : IntegrationTest() {
+    @Autowired
+    private lateinit var feedReadService: FeedReadService
+
+    @Autowired
+    private lateinit var messageReplyWriteService: MessageReplyWriteService
+
     @Autowired
     private lateinit var messageRepository: MessageRepository
 
@@ -268,14 +284,258 @@ class FeedOpenApiControllerIntegrationTest : IntegrationTest() {
         assertThat(replyAuthorsOf(nextPage)).containsExactly(listOf(userSummaryBodyOf(replyAuthor)))
     }
 
+    @Test
+    @DisplayName("고른 종류만 오고, 답글만 고르면 빈 목록이며, 비워 보내면 생략한 것과 같다")
+    fun getFeedMessages_kinds_returnsOnlyChosenKinds() {
+        // Given
+        val postId = savePost(PostStatusEnum.PUBLISHED)
+        val messageId = saveMessage(minute = 40, likeCount = 1)
+        val lineId = saveMessage(minute = 30, kind = MessageKind.LINE, postId = postId, likeCount = 2)
+        val linkMessageId = saveMessage(minute = 20, kind = MessageKind.LINK, linkId = saveLink(), likeCount = 3)
+        val postMessageId = saveMessage(minute = 10, kind = MessageKind.POST, postId = postId, likeCount = 4)
+        saveReply(messageId, viewer, minute = 50)
+        val everyMessageId = listOf(messageId, lineId, linkMessageId, postMessageId)
+
+        // When & Then
+        val messageIdsByKinds =
+            mapOf(
+                "MESSAGE,LINE" to listOf(messageId, lineId),
+                "POST,LINK" to listOf(linkMessageId, postMessageId),
+                "MESSAGE,REPLY" to listOf(messageId),
+                "REPLY" to emptyList(),
+                "" to everyMessageId,
+            )
+        assertThat(messageIdsByKinds.mapValues { (kinds, _) -> messageIdsOf(getFeed("kinds" to kinds)) }).isEqualTo(messageIdsByKinds)
+        assertThat(messageIdsOf(getFeed())).isEqualTo(everyMessageId)
+        assertThat(messageIdsOf(getFeed("sort" to "LATEST", "period" to "ALL"))).isEqualTo(everyMessageId)
+    }
+
+    @Test
+    @DisplayName("기간은 올린 시각이 지금부터 7일, 30일, 365일 안인 메시지만 남기며, 조회순에서도 같다")
+    fun getFeedMessages_period_returnsMessagesCreatedWithinHours() {
+        // Given
+        val messageIds =
+            listOf(7L, 30L, 365L).flatMap { days ->
+                val periodStart = Instant.now().minus(days, ChronoUnit.DAYS)
+                listOf(periodStart.plus(1, ChronoUnit.HOURS), periodStart.minus(1, ChronoUnit.MINUTES)).map { saveMessage(createdAt = it) }
+            }
+
+        // When & Then
+        val messageCountByPeriod = mapOf("WEEK" to 1, "MONTH" to 3, "YEAR" to 5, "ALL" to 6)
+        listOf("LATEST", "VIEW").forEach { sort ->
+            messageCountByPeriod.forEach { (period, messageCount) ->
+                assertThat(
+                    messageIdsOf(getFeed("sort" to sort, "period" to period)),
+                ).`as`("$sort $period").isEqualTo(messageIds.take(messageCount))
+            }
+        }
+        assertThat(messageIdsOf(getFeed())).isEqualTo(messageIds)
+    }
+
+    @Test
+    @DisplayName("추천순은 추천 수가 큰 것부터 오고, 0이거나 0보다 작은 메시지도 나온다")
+    fun getFeedMessages_sortLike_returnsMostLikedFirst() {
+        // Given
+        val messageIds = listOf(3L, 0L, -1L).mapIndexed { index, likeCount -> saveMessage(minute = index * 10L, likeCount = likeCount) }
+
+        // When & Then
+        assertThat(messageIdsOf(getFeed("sort" to "LIKE"))).isEqualTo(messageIds)
+    }
+
+    @Test
+    @DisplayName("댓글순은 답글의 답글까지 센 수가 큰 것부터 온다")
+    fun getFeedMessages_sortComment_countsNestedReplies() {
+        // Given
+        val nestedReplyMessageId = saveMessage(minute = 0)
+        val directReplyMessageId = saveMessage(minute = 10)
+        val replyId = createReply(nestedReplyMessageId)
+        repeat(2) { createReply(replyId) }
+        repeat(2) { createReply(directReplyMessageId) }
+
+        // When & Then
+        assertThat(messageIdsOf(getFeed("sort" to "COMMENT"))).containsExactly(nestedReplyMessageId, directReplyMessageId)
+    }
+
+    @Test
+    @DisplayName("조회순은 종류와 상관없이 조회 수가 큰 것부터 오고, 조회 수가 0인 글도 나온다")
+    fun getFeedMessages_sortView_returnsMostViewedFirst() {
+        // Given
+        val viewedPostMessageId =
+            saveMessage(minute = 0, kind = MessageKind.POST, postId = savePost(PostStatusEnum.PUBLISHED), viewCount = 5)
+        val messageId = saveMessage(minute = 10, viewCount = 3)
+        val unviewedPostMessageId = saveMessage(minute = 20, kind = MessageKind.POST, postId = savePost(PostStatusEnum.PUBLISHED))
+
+        // When & Then
+        assertThat(messageIdsOf(getFeed("sort" to "VIEW"))).containsExactly(viewedPostMessageId, messageId, unviewedPostMessageId)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["LIKE", "COMMENT", "VIEW"])
+    @DisplayName("수가 같은 메시지 3개와 0보다 작은 수가 쪽 사이에 걸려도 끝까지 읽으면 최신순이고 빠지거나 겹치지 않는다")
+    fun getFeedMessages_sameSortValue_returnsEveryMessageOnce(sort: String) {
+        // Given
+        fun saveCountedMessage(
+            count: Long,
+            minute: Long,
+            idDigit: Int,
+        ) = saveMessage(minute, likeCount = count, replyCount = count, viewCount = count, id = messageIdStartingWith(idDigit))
+        val lowestId = saveCountedMessage(count = -2, minute = 40, idDigit = 5)
+        val oldestSameCountId = saveCountedMessage(count = -1, minute = 10, idDigit = 8)
+        val sameTimeLowerId = saveCountedMessage(count = -1, minute = 20, idDigit = 3)
+        val sameTimeHigherId = saveCountedMessage(count = -1, minute = 20, idDigit = 9)
+        val highestId = saveCountedMessage(count = 1, minute = 0, idDigit = 1)
+
+        // When
+        val pages = mutableListOf(getFeed("sort" to sort, size = 2))
+        while (pages.last().path("data.hasNext") && pages.size < 5) {
+            pages += getFeed("sort" to sort, cursor = pages.last().path("data.nextCursor"), size = 2)
+        }
+
+        // Then
+        assertThat(pages.map { messageIdsOf(it) })
+            .containsExactly(listOf(highestId, sameTimeHigherId), listOf(sameTimeLowerId, oldestSameCountId), listOf(lowestId))
+        assertThat(cursorPartsOf(pages.first()))
+            .containsExactly(sort, "-1", createdAtOf(minute = 20).toString(), sameTimeHigherId.toString())
+    }
+
+    @Test
+    @DisplayName("다른 정렬에서 받은 커서나 정렬 값이 없거나 숫자가 아닌 커서에는 빈 쪽을 받는다")
+    fun getFeedMessages_cursorOfOtherSortOrBrokenSortValue_returnsEmptyPage() {
+        // Given
+        repeat(3) { saveMessage(minute = it.toLong(), likeCount = it.toLong()) }
+        val cursorBySort = listOf("LATEST", "LIKE").associateWith { getFeed("sort" to it, size = 1).path<String>("data.nextCursor") }
+
+        // When & Then
+        cursorBySort.forEach { (sort, cursor) -> assertThat(messageIdsOf(getFeed("sort" to sort, cursor = cursor))).hasSize(2) }
+        assertEmptyPage(getFeed("sort" to "LIKE", cursor = cursorBySort["LATEST"]))
+        assertEmptyPage(getFeed("sort" to "VIEW", cursor = cursorBySort["LIKE"]))
+        assertEmptyPage(getFeed(cursor = cursorBySort["LIKE"]))
+        val (sort, _, createdAt, id) = cursorPartsOf(getFeed("sort" to "LIKE", size = 1))
+        listOf("", "글자", "1.5", "9223372036854775808").forEach { sortValue ->
+            assertEmptyPage(getFeed("sort" to "LIKE", cursor = encodeCursor(listOf(sort, sortValue, createdAt, id))))
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = ["kinds|UNKNOWN", "kinds|MESSAGE,UNKNOWN", "sort|UNKNOWN", "sort|UPDATED", "period|DAY"])
+    @DisplayName("모르는 종류, 정렬, 기간에는 400을 받는다")
+    fun getFeedMessages_unknownFilter_returnsBadRequest(
+        name: String,
+        value: String,
+    ) {
+        // When & Then
+        given().queryParam(name, value).get("/open-api/feed/messages").then().statusCode(HttpStatus.BAD_REQUEST.value())
+            .body("status", equalTo(DefaultStatus.BAD_REQUEST.getCustomStatusCode()))
+    }
+
+    // 볼 수 없는 메시지의 수를 가장 크게 둬, 조건을 붙이다 볼 수 있는지를 빠뜨리면 맨 앞에 드러나게 한다.
+    @Test
+    @DisplayName("정렬, 기간, 종류를 어떻게 섞어도 고른 메시지만 정한 순서로 오고, 볼 수 없는 메시지와 답글은 오지 않는다")
+    fun getFeedMessages_everyCombination_returnsSelectedMessagesInOrder() {
+        // Given
+        val now = Instant.now().truncatedTo(ChronoUnit.MICROS)
+        val kinds = MessageKind.entries - MessageKind.REPLY
+        val messageIds =
+            listOf(1L, 8L, 31L, 366L).flatMap { ageDays -> kinds.map { ageDays to it } }.mapIndexed { index, (ageDays, kind) ->
+                saveMessage(
+                    kind = kind,
+                    postId = if (kind == MessageKind.POST || kind == MessageKind.LINE) savePost(PostStatusEnum.PUBLISHED) else null,
+                    linkId = if (kind == MessageKind.LINK) saveLink() else null,
+                    likeCount = index * 7 % 5 - 2L,
+                    replyCount = index * 3 % 4L,
+                    viewCount = index * 5 % 3L,
+                    createdAt = now.minus(ageDays, ChronoUnit.DAYS),
+                )
+            }
+        val messages = messageRepository.findByIds(messageIds)
+        saveMessage(likeCount = 100, replyCount = 100, viewCount = 100, createdAt = now, deletedAt = now)
+        val privatePostId = savePost(PostStatusEnum.PRIVATE)
+        saveMessage(
+            kind = MessageKind.LINE,
+            postId = privatePostId,
+            likeCount = 100,
+            replyCount = 100,
+            viewCount = 100,
+            createdAt = now,
+        )
+        saveReply(messageIds.first(), viewer, minute = 0)
+
+        // When & Then
+        val sortValues =
+            mapOf<
+                String,
+                (
+                    Message,
+                ) -> Long,
+            >("LATEST" to { 0 }, "VIEW" to { it.viewCount }, "LIKE" to { it.likeCount }, "COMMENT" to { it.replyCount })
+        val daysByPeriod = mapOf("WEEK" to 7L, "MONTH" to 30L, "YEAR" to 365L, "ALL" to 1000L)
+        for ((sort, sortValue) in sortValues) {
+            val newestFirst = compareByDescending(sortValue).thenByDescending { it.createdAt }.thenByDescending { it.id.toString() }
+            for ((period, days) in daysByPeriod) {
+                val periodMessages = messages.filter { it.createdAt > now.minus(days, ChronoUnit.DAYS) }.sortedWith(newestFirst)
+                for (kind in kinds) {
+                    val page = getFeed("sort" to sort, "period" to period, "kinds" to kind.name)
+                    assertThat(
+                        messageIdsOf(page),
+                    ).`as`("$sort $period $kind").isEqualTo(periodMessages.filter { it.kind == kind }.map { it.id })
+                }
+                assertThat(
+                    messageIdsOf(getFeed("sort" to sort, "period" to period)),
+                ).`as`("$sort $period").isEqualTo(periodMessages.map { it.id })
+            }
+        }
+    }
+
+    // 최신순 색인은 id까지 정렬돼 있어, 색인으로 읽으면 ORDER BY에 id가 없어도 순서가 맞는다. 색인을 끄고 읽는다.
+    @ParameterizedTest
+    @EnumSource(FeedSortType::class)
+    @DisplayName("정렬 값과 올린 시각이 같은 메시지는 색인을 쓰지 않아도 id의 내림차순으로 온다")
+    fun getFeedMessages_sameSortValueAndCreatedAtWithoutIndex_returnsIdDescending(sort: FeedSortType) {
+        // Given
+        val messageIds = listOf(3, 9, 1, 6, 8).associateWith { saveMessage(minute = 0, id = messageIdStartingWith(it)) }
+
+        // When
+        val page =
+            transactionTemplate.execute {
+                listOf("enable_indexscan", "enable_bitmapscan").forEach { jdbcTemplate.execute("SET LOCAL $it = off") }
+                feedReadService.getFeedMessages(
+                    viewerId = null,
+                    kinds = null,
+                    sort = sort,
+                    period = FeedPeriod.ALL,
+                    cursor = null,
+                    size = 5,
+                )
+            }!!
+
+        // Then
+        assertThat(page.content.map { it.message.id }).isEqualTo(listOf(9, 8, 6, 3, 1).map { messageIds.getValue(it) })
+    }
+
+    @Test
+    @DisplayName("답글 단 사람은 마지막 답글이 아니라 처음 단 답글의 순서로 온다")
+    fun getFeedMessages_repeatedReplyAuthors_ignoresLastReply() {
+        // Given
+        val (first, second, third) = List(3) { userRepository.saveTestUser() }
+        val messageId = saveMessage(minute = 0)
+        listOf(first to 10L, second to 20L, third to 30L, second to 40L, first to 50L, third to 60L)
+            .forEach { (replyAuthor, minute) -> saveReply(messageId, replyAuthor, minute) }
+
+        // When & Then
+        assertThat(replyAuthorsOf(getFeed())).containsExactly(listOf(first, second, third).map { userSummaryBodyOf(it) })
+    }
+
     private fun saveMessage(
-        minute: Long,
+        minute: Long = 0,
         author: User = this.author,
         kind: MessageKind = MessageKind.MESSAGE,
         postId: UUID? = null,
         linkId: UUID? = null,
         roomIds: List<UUID> = emptyList(),
+        likeCount: Long = 0,
         replyCount: Long = 0,
+        viewCount: Long = 0,
+        createdAt: Instant = createdAtOf(minute),
         deletedAt: Instant? = null,
         id: UUID? = null,
     ): UUID {
@@ -286,9 +546,11 @@ class FeedOpenApiControllerIntegrationTest : IntegrationTest() {
                 content = "본문",
                 postId = postId,
                 linkId = linkId,
+                likeCount = likeCount,
                 replyCount = replyCount,
+                viewCount = viewCount,
                 deletedAt = deletedAt,
-                createdAt = createdAtOf(minute),
+                createdAt = createdAt,
             )
         message.id = id
         return messageRepository.saveRootMessage(message, roomIds).id!!
@@ -313,6 +575,12 @@ class FeedOpenApiControllerIntegrationTest : IntegrationTest() {
         )
     }
 
+    private fun createReply(parentMessageId: UUID): UUID =
+        messageReplyWriteService.createReply(viewer.id!!, parentMessageId, CreateMessageReplyRequest(content = "답글")).id
+
+    private fun saveLink(): UUID =
+        linkRepository.save(Link(title = "링크", url = "https://example.com/${UUID.randomUUID()}", summary = "요약")).id!!
+
     private fun savePost(status: PostStatusEnum): UUID =
         postRepository.save(Post(title = "글", content = "본문", author = author, status = status)).id!!
 
@@ -322,12 +590,21 @@ class FeedOpenApiControllerIntegrationTest : IntegrationTest() {
     private fun encodeCursor(cursorParts: List<String>): String =
         Base64.getUrlEncoder().withoutPadding().encodeToString(cursorParts.joinToString("|").toByteArray())
 
+    private fun cursorPartsOf(page: ExtractableResponse<Response>): List<String> =
+        String(Base64.getUrlDecoder().decode(page.path<String>("data.nextCursor"))).split("|")
+
+    private fun assertEmptyPage(page: ExtractableResponse<Response>) {
+        assertThat(page.path<Map<String, Any?>>("data"))
+            .isEqualTo(mapOf("content" to emptyList<Any>(), "nextCursor" to null, "hasNext" to false, "size" to 0))
+    }
+
     private fun getFeed(
+        vararg filters: Pair<String, String>,
         user: User? = null,
         cursor: String? = null,
         size: Int? = null,
     ): ExtractableResponse<Response> {
-        val queryParams = listOfNotNull(cursor?.let { "cursor" to it }, size?.let { "size" to it }).toMap()
+        val queryParams = listOfNotNull(cursor?.let { "cursor" to it }, size?.let { "size" to it }).toMap() + filters
         val response = jwtTokenProvider.requestAs(user).queryParams(queryParams).get("/open-api/feed/messages")
         return response.then().statusCode(HttpStatus.OK.value()).extract()
     }
