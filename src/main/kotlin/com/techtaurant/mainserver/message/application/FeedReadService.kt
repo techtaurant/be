@@ -3,6 +3,9 @@ package com.techtaurant.mainserver.message.application
 import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.message.dto.FeedCursor
 import com.techtaurant.mainserver.message.dto.FeedMessageResponse
+import com.techtaurant.mainserver.message.enums.FeedPeriod
+import com.techtaurant.mainserver.message.enums.FeedSortType
+import com.techtaurant.mainserver.message.enums.MessageKind
 import com.techtaurant.mainserver.message.infrastructure.out.FeedRepository
 import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import org.springframework.stereotype.Service
@@ -21,15 +24,18 @@ class FeedReadService(
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun getFeedMessages(
         viewerId: UUID?,
+        kinds: List<MessageKind>?,
+        sort: FeedSortType,
+        period: FeedPeriod,
         cursor: String?,
         size: Int,
     ): CursorPageResponse<FeedMessageResponse> {
         val feedCursor = cursor?.let { FeedCursor.decode(it) }
-        if (cursor != null && feedCursor == null) {
+        if (cursor != null && feedCursor?.sortType != sort) {
             return CursorPageResponse(content = emptyList(), nextCursor = null, hasNext = false, size = 0)
         }
 
-        val messageCursors = feedRepository.findLatestMessageCursors(viewerId, feedCursor, limit = size + 1)
+        val messageCursors = feedRepository.findMessageCursors(viewerId, kinds, sort, period, feedCursor, limit = size + 1)
         val hasNext = messageCursors.size > size
         val pageCursors = messageCursors.take(size)
         return CursorPageResponse(
