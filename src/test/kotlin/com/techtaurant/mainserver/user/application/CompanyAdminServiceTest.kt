@@ -7,6 +7,7 @@ import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.entity.UserLink
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
+import com.techtaurant.mainserver.message.application.MessageLikeLogService
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.security.enums.OAuthProvider
@@ -40,6 +41,7 @@ class CompanyAdminServiceTest {
     private val postRepository: PostRepository = mockk()
     private val userLinkRepository: UserLinkRepository = mockk()
     private val linkRepository: LinkRepository = mockk()
+    private val messageLikeLogService: MessageLikeLogService = mockk()
 
     private val companyAdminService =
         CompanyAdminService(
@@ -51,6 +53,7 @@ class CompanyAdminServiceTest {
             postRepository = postRepository,
             userLinkRepository = userLinkRepository,
             linkRepository = linkRepository,
+            messageLikeLogService = messageLikeLogService,
         )
 
     private lateinit var companyUser: User
@@ -63,6 +66,7 @@ class CompanyAdminServiceTest {
         every { userRepository.delete(any()) } just runs
         every { userLinkRepository.deleteAllByLink(any()) } returns 0L
         every { linkRepository.delete(any()) } just runs
+        every { messageLikeLogService.deleteLikesByUserId(any()) } just runs
     }
 
     @Test
@@ -83,7 +87,7 @@ class CompanyAdminServiceTest {
             ).apply { id = UUID.randomUUID() }
         val userLink = UserLink(companyUser, link).apply { id = UUID.randomUUID() }
 
-        every { userRepository.findById(companyUser.id!!) } returns Optional.of(companyUser)
+        every { userRepository.findByIdForDelete(companyUser.id!!) } returns Optional.of(companyUser)
         every { postRepository.findAllByAuthorId(companyUser.id!!) } returns listOf(post)
         every { postRepository.deleteAll(listOf(post)) } just runs
         every { userLinkRepository.findAllByUserId(companyUser.id!!) } returns listOf(userLink)
@@ -93,7 +97,7 @@ class CompanyAdminServiceTest {
 
         assertThat(post.thumbnailImage).isNull()
         verifyOrder {
-            userRepository.findById(companyUser.id!!)
+            userRepository.findByIdForDelete(companyUser.id!!)
             postRepository.findAllByAuthorId(companyUser.id!!)
             attachmentService.deleteAttachmentsByReference(companyUser.id!!, AttachmentReferenceType.USER)
             attachmentService.deleteAttachmentsByReference(post.id!!, AttachmentReferenceType.POST)
@@ -103,13 +107,19 @@ class CompanyAdminServiceTest {
             linkRepository.delete(link)
             userRepository.delete(companyUser)
         }
+        // 글을 지우는 요청은 글을 잠근 뒤 그 글의 메시지를 지우므로, 여기서도 글을 지운 뒤에 추천한 메시지를 잠근다.
+        verifyOrder {
+            postRepository.deleteAll(listOf(post))
+            messageLikeLogService.deleteLikesByUserId(companyUser.id!!)
+            userRepository.delete(companyUser)
+        }
     }
 
     @Test
     @DisplayName("admin company 삭제 전용 동작이므로 COMPANY가 아닌 사용자는 삭제하지 않는다")
     fun deleteCompany_nonCompanyUser_throwsCompanyNotFound() {
         val normalUser = createUser(UserRole.USER)
-        every { userRepository.findById(normalUser.id!!) } returns Optional.of(normalUser)
+        every { userRepository.findByIdForDelete(normalUser.id!!) } returns Optional.of(normalUser)
 
         assertThatThrownBy {
             companyAdminService.deleteCompany(normalUser.id!!)
@@ -121,6 +131,7 @@ class CompanyAdminServiceTest {
         verify(exactly = 0) { postRepository.findAllByAuthorId(any()) }
         verify(exactly = 0) { attachmentService.deleteAttachmentsByReference(any(), any()) }
         verify(exactly = 0) { userLinkRepository.findAllByUserId(any()) }
+        verify(exactly = 0) { messageLikeLogService.deleteLikesByUserId(any()) }
         verify(exactly = 0) { userRepository.delete(any()) }
     }
 

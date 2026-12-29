@@ -11,6 +11,10 @@ interface UserRepository {
 
     fun findByIdForUpdate(id: UUID): Optional<User>
 
+    fun findByIdForDelete(id: UUID): Optional<User>
+
+    fun existsByIdForKeyShare(id: UUID): Boolean
+
     fun findAllById(ids: Iterable<UUID>): List<User>
 
     fun findAll(): List<User>

@@ -6,6 +6,7 @@ import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
+import com.techtaurant.mainserver.message.application.MessageLikeLogService
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.security.enums.OAuthProvider
@@ -23,6 +24,7 @@ import com.techtaurant.mainserver.user.infrastructure.out.UserTokenRepository
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.Optional
 import java.util.UUID
 
 @Service
@@ -35,6 +37,7 @@ class CompanyAdminService(
     private val postRepository: PostRepository,
     private val userLinkRepository: UserLinkRepository,
     private val linkRepository: LinkRepository,
+    private val messageLikeLogService: MessageLikeLogService,
 ) {
     companion object {
         private const val USER_NAME_UNIQUE_CONSTRAINT = "uk_users_name"
@@ -128,11 +131,13 @@ class CompanyAdminService(
      */
     @Transactional
     fun deleteCompany(companyUserId: UUID) {
-        val companyUser = getCompanyUser(companyUserId)
+        val companyUser = requireCompany(userRepository.findByIdForDelete(companyUserId))
         val posts = postRepository.findAllByAuthorId(companyUserId)
 
         deleteCompanyAttachments(companyUserId, posts)
         postRepository.deleteAll(posts)
+        // 글 삭제는 글, 메시지 순서로 잠그므로 글을 지운 뒤에 추천한 메시지를 잠근다.
+        messageLikeLogService.deleteLikesByUserId(companyUserId)
         deleteCompanyLinks(companyUserId)
 
         userRepository.delete(companyUser)
@@ -144,18 +149,10 @@ class CompanyAdminService(
             .any { message -> message.contains(USER_NAME_UNIQUE_CONSTRAINT, ignoreCase = true) }
     }
 
-    private fun getCompanyUser(companyUserId: UUID): User {
-        val user =
-            userRepository.findById(companyUserId).orElseThrow {
-                ApiException(UserStatus.COMPANY_NOT_FOUND)
-            }
+    private fun getCompanyUser(companyUserId: UUID): User = requireCompany(userRepository.findById(companyUserId))
 
-        if (user.role != UserRole.COMPANY) {
-            throw ApiException(UserStatus.COMPANY_NOT_FOUND)
-        }
-
-        return user
-    }
+    private fun requireCompany(user: Optional<User>): User =
+        user.filter { it.role == UserRole.COMPANY }.orElseThrow { ApiException(UserStatus.COMPANY_NOT_FOUND) }
 
     private fun deleteCompanyAttachments(
         companyUserId: UUID,

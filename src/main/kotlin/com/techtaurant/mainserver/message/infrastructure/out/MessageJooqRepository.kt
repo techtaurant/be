@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.message.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
+import com.techtaurant.mainserver.jooq.tables.MessageLikeLog.Companion.MESSAGE_LIKE_LOG
 import com.techtaurant.mainserver.jooq.tables.MessageRooms.Companion.MESSAGE_ROOMS
 import com.techtaurant.mainserver.jooq.tables.Messages.Companion.MESSAGES
 import com.techtaurant.mainserver.jooq.tables.Tags.Companion.TAGS
@@ -89,6 +90,19 @@ class MessageJooqRepository(
 
     override fun findByIdForUpdate(id: UUID): Message? =
         dsl.selectFrom(MESSAGES).where(MESSAGES.ID.eq(id)).forUpdate().fetchOne()?.toMessage()
+
+    // 답글을 쓰는 요청이 맨 위 메시지부터 잠그므로, 누르지 않은 맨 위 메시지까지 먼저 잠가야 서로 기다리지 않는다.
+    override fun lockLikedMessages(userId: UUID) {
+        val rootMessageId = DSL.coalesce(MESSAGES.ROOT_MESSAGE_ID, MESSAGES.ID)
+        val likedMessageIds = DSL.select(MESSAGE_LIKE_LOG.MESSAGE_ID).from(MESSAGE_LIKE_LOG).where(MESSAGE_LIKE_LOG.USER_ID.eq(userId))
+        val likedRootMessageIds = DSL.select(rootMessageId).from(MESSAGES).where(MESSAGES.ID.`in`(likedMessageIds))
+        dsl.select(MESSAGES.ID)
+            .from(MESSAGES)
+            .where(MESSAGES.ID.`in`(likedMessageIds).or(MESSAGES.ID.`in`(likedRootMessageIds)))
+            .orderBy(MESSAGES.ROOT_MESSAGE_ID.isNotNull, MESSAGES.ID)
+            .forUpdate()
+            .execute()
+    }
 
     override fun findByIds(ids: Collection<UUID>): List<Message> {
         if (ids.isEmpty()) {
