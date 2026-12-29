@@ -78,8 +78,8 @@ class UserProfileReadIntegrationTest : IntegrationTest() {
     }
 
     @Test
-    @DisplayName("사진과 소개가 없는 사람의 프로필에도 정해진 필드 9개가 모두 있고 다른 필드는 없다")
-    fun getUserProfile_withoutImageAndBio_returnsExactlyNineFields() {
+    @DisplayName("사진과 소개가 없는 사람의 프로필에도 정해진 필드 11개가 모두 있고 다른 필드는 없다")
+    fun getUserProfile_withoutImageAndBio_returnsExactlyElevenFields() {
         // Given
         val user = userRepository.saveTestUser(profileImageUrl = "")
 
@@ -94,6 +94,8 @@ class UserProfileReadIntegrationTest : IntegrationTest() {
             "bio",
             "profileImageUrl",
             "followerCount",
+            "personalPostCount",
+            "organizationPostCount",
             "isOwnUser",
             "isFollowing",
             "isBanned",
