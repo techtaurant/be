@@ -6,6 +6,9 @@ import com.techtaurant.mainserver.base.SqlStatementCounter
 import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
+import com.techtaurant.mainserver.message.entity.Message
+import com.techtaurant.mainserver.message.enums.MessageKind
+import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.Tag
@@ -50,6 +53,9 @@ class RoomReadIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var linkRepository: LinkRepository
+
+    @Autowired
+    private lateinit var messageRepository: MessageRepository
 
     @Autowired
     private lateinit var userRepository: UserRepository
@@ -147,6 +153,22 @@ class RoomReadIntegrationTest : IntegrationTest() {
 
         // When & Then
         getRooms().body("data.content.name", containsInAnyOrder("링크만 있는 방", "참여자만 있는 방"))
+    }
+
+    @Test
+    @DisplayName("글, 링크, 참여자 없이 메시지만 있는 방은 목록에 있고, 메시지를 지우거나 비공개 글의 메시지만 남으면 없다")
+    fun getRooms_roomWithOnlyMessage_returnsRoomWhileMessageIsVisible() {
+        // Given
+        val message = Message(MessageKind.MESSAGE, author.id!!, "메시지")
+        messageRepository.saveRootMessage(message, listOf(tagRepository.saveTestRoom("메시지만 있는 방").id!!))
+        val privatePost = postRepository.save(Post(title = "글", content = "본문", author = author, status = PostStatusEnum.PRIVATE))
+        val hiddenMessage = Message(MessageKind.POST, author.id!!, "비공개 글의 메시지", postId = privatePost.id)
+        messageRepository.saveRootMessage(hiddenMessage, listOf(tagRepository.saveTestRoom("비공개 글의 메시지만 있는 방").id!!))
+
+        // When & Then
+        getRooms().body("data.content.name", contains("메시지만 있는 방"))
+        jdbcTemplate.update("UPDATE messages SET deleted_at_utc = now() WHERE id = ?", message.id)
+        getRooms().body("data.content", empty<Any>())
     }
 
     @ParameterizedTest
