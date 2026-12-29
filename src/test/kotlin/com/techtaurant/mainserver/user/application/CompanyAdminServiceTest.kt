@@ -8,6 +8,7 @@ import com.techtaurant.mainserver.link.entity.UserLink
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
 import com.techtaurant.mainserver.message.application.MessageLikeLogService
+import com.techtaurant.mainserver.message.application.MessageRepostService
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.security.enums.OAuthProvider
@@ -42,6 +43,7 @@ class CompanyAdminServiceTest {
     private val userLinkRepository: UserLinkRepository = mockk()
     private val linkRepository: LinkRepository = mockk()
     private val messageLikeLogService: MessageLikeLogService = mockk()
+    private val messageRepostService: MessageRepostService = mockk()
 
     private val companyAdminService =
         CompanyAdminService(
@@ -54,6 +56,7 @@ class CompanyAdminServiceTest {
             userLinkRepository = userLinkRepository,
             linkRepository = linkRepository,
             messageLikeLogService = messageLikeLogService,
+            messageRepostService = messageRepostService,
         )
 
     private lateinit var companyUser: User
@@ -67,6 +70,7 @@ class CompanyAdminServiceTest {
         every { userLinkRepository.deleteAllByLink(any()) } returns 0L
         every { linkRepository.delete(any()) } just runs
         every { messageLikeLogService.deleteLikesByUserId(any()) } just runs
+        every { messageRepostService.deleteRepostsByUserId(any()) } just runs
     }
 
     @Test
@@ -107,10 +111,15 @@ class CompanyAdminServiceTest {
             linkRepository.delete(link)
             userRepository.delete(companyUser)
         }
-        // 글을 지우는 요청은 글을 잠근 뒤 그 글의 메시지를 지우므로, 여기서도 글을 지운 뒤에 추천한 메시지를 잠근다.
+        // 글을 지우는 요청은 글을 잠근 뒤 그 글의 메시지를 지우므로, 여기서도 글을 지운 뒤에 추천하거나 리포스트한 메시지를 잠근다.
         verifyOrder {
             postRepository.deleteAll(listOf(post))
             messageLikeLogService.deleteLikesByUserId(companyUser.id!!)
+            userRepository.delete(companyUser)
+        }
+        verifyOrder {
+            postRepository.deleteAll(listOf(post))
+            messageRepostService.deleteRepostsByUserId(companyUser.id!!)
             userRepository.delete(companyUser)
         }
     }
@@ -132,6 +141,7 @@ class CompanyAdminServiceTest {
         verify(exactly = 0) { attachmentService.deleteAttachmentsByReference(any(), any()) }
         verify(exactly = 0) { userLinkRepository.findAllByUserId(any()) }
         verify(exactly = 0) { messageLikeLogService.deleteLikesByUserId(any()) }
+        verify(exactly = 0) { messageRepostService.deleteRepostsByUserId(any()) }
         verify(exactly = 0) { userRepository.delete(any()) }
     }
 
