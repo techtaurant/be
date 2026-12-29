@@ -12,6 +12,11 @@ enum class MessageStatus(
     MESSAGE_ALREADY_DELETED(HttpStatus.GONE.value(), 11002, "이미 삭제된 메시지입니다"),
     MESSAGE_CONTENT_REQUIRED(HttpStatus.BAD_REQUEST.value(), 11004, "메시지 내용을 입력해 주세요"),
     MESSAGE_ROOM_NOT_FOUND(HttpStatus.BAD_REQUEST.value(), 11006, "고른 방 가운데 없는 방이 있습니다"),
+    MESSAGE_MENTION_NOT_ALLOWED(
+        HttpStatus.BAD_REQUEST.value(),
+        11008,
+        "언급할 수 없는 사용자가 있어요. 해당 멘션을 지우고 다시 보내 주세요.",
+    ),
     ;
 
     override fun getHttpStatusCode(): Int = httpStatusCode

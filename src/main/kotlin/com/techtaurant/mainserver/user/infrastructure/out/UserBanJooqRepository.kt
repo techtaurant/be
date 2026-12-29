@@ -57,6 +57,20 @@ class UserBanJooqRepository(
             USER_BANS.BANNED_USER_ID,
         ).from(USER_BANS).where(USER_BANS.USER_ID.eq(userId)).fetch(USER_BANS.BANNED_USER_ID).filterNotNull()
 
+    override fun existsBanBetween(
+        userId: UUID,
+        otherUserIds: Collection<UUID>,
+    ): Boolean {
+        if (otherUserIds.isEmpty()) {
+            return false
+        }
+        return dsl.fetchExists(
+            USER_BANS,
+            USER_BANS.USER_ID.eq(userId).and(USER_BANS.BANNED_USER_ID.`in`(otherUserIds))
+                .or(USER_BANS.BANNED_USER_ID.eq(userId).and(USER_BANS.USER_ID.`in`(otherUserIds))),
+        )
+    }
+
     private fun fetchUserBans(
         condition: Condition,
         vararg orderBy: org.jooq.SortField<*>,
