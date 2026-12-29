@@ -36,8 +36,9 @@ interface UserControllerDocs {
     @Operation(
         summary = "내 정보 수정",
         description =
-            "현재 로그인한 사용자의 이름, 소개, 서비스 프로필 이미지를 수정합니다. 생략한 값은 바꾸지 않습니다. " +
-                "이름은 30자, 소개는 160자까지이고, 빈 소개를 보내면 소개를 지웁니다",
+            "현재 로그인한 사용자의 이름, 소개, 아이디, 서비스 프로필 이미지를 수정합니다. 생략한 값은 바꾸지 않습니다. " +
+                "이름은 30자, 소개는 160자까지이고, 빈 소개를 보내면 소개를 지웁니다. " +
+                "아이디는 앞뒤 공백을 빼고 소문자로 바꿔 저장하며, 예약어와 다른 사람이 쓰는 아이디는 받지 않습니다",
     )
     @SwaggerApiResponse(
         responseCode = "200",
@@ -46,7 +47,7 @@ interface UserControllerDocs {
     @ApiErrorCodeResponses(
         [
             ApiErrorCodeResponse(JwtStatus::class, ["AUTHENTICATION_REQUIRED"]),
-            ApiErrorCodeResponse(UserStatus::class, ["ID_NOT_FOUND", "USER_NAME_ALREADY_EXISTS"]),
+            ApiErrorCodeResponse(UserStatus::class, ["ID_NOT_FOUND", "USER_NAME_ALREADY_EXISTS", "USER_HANDLE_ALREADY_EXISTS"]),
             ApiErrorCodeResponse(DefaultStatus::class, ["BAD_REQUEST", "UNKNOWN_EXCEPTION"]),
         ],
     )

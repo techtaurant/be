@@ -26,6 +26,7 @@ class UserWriteService(
 ) {
     companion object {
         private const val USER_NAME_UNIQUE_CONSTRAINT = "uk_users_name"
+        private const val USER_HANDLE_UNIQUE_CONSTRAINT = "uk_users_handle"
     }
 
     @Transactional
@@ -41,6 +42,7 @@ class UserWriteService(
 
         request.name?.let { updateName(user, it.trim()) }
         request.bio?.let { user.bio = normalizeBio(it) }
+        request.handle?.let { updateHandle(user, it.trim().lowercase()) }
 
         if (request.hasServiceProfileImageAttachmentId()) {
             val attachmentId = request.parseServiceProfileImageAttachmentId()
@@ -61,12 +63,17 @@ class UserWriteService(
             )
         }
 
-        if (request.name != null || request.bio != null || request.hasServiceProfileImageAttachmentId()) {
+        val hasProfileChange =
+            request.name != null || request.bio != null || request.handle != null || request.hasServiceProfileImageAttachmentId()
+        if (hasProfileChange) {
             try {
                 userRepository.save(user)
             } catch (exception: DataIntegrityViolationException) {
-                if (request.name != null && isUserNameUniqueConstraintViolation(exception)) {
+                if (isUniqueConstraintViolation(exception, USER_NAME_UNIQUE_CONSTRAINT)) {
                     throw ApiException(UserStatus.USER_NAME_ALREADY_EXISTS)
+                }
+                if (isUniqueConstraintViolation(exception, USER_HANDLE_UNIQUE_CONSTRAINT)) {
+                    throw ApiException(UserStatus.USER_HANDLE_ALREADY_EXISTS)
                 }
                 throw exception
             }
@@ -117,6 +124,20 @@ class UserWriteService(
         return trimmedBio.ifEmpty { null }
     }
 
+    private fun updateHandle(
+        user: User,
+        normalizedHandle: String,
+    ) {
+        // 예약어가 늘기 전에 받은 아이디일 수 있어, 지금 아이디를 그대로 보내면 검사하지 않는다.
+        if (normalizedHandle == user.handle) {
+            return
+        }
+        if (!User.HANDLE_FORMAT.matches(normalizedHandle) || normalizedHandle in User.RESERVED_HANDLES) {
+            throw ApiException(DefaultStatus.BAD_REQUEST, "사용할 수 없는 아이디입니다")
+        }
+        user.handle = normalizedHandle
+    }
+
     private fun revokePermanentTokensOnRoleChange(
         targetUserId: UUID,
         currentRole: UserRole,
@@ -127,9 +148,12 @@ class UserWriteService(
         }
     }
 
-    private fun isUserNameUniqueConstraintViolation(exception: DataIntegrityViolationException): Boolean {
+    private fun isUniqueConstraintViolation(
+        exception: DataIntegrityViolationException,
+        constraintName: String,
+    ): Boolean {
         return generateSequence<Throwable>(exception) { current -> current.cause }
             .mapNotNull { throwable -> throwable.message }
-            .any { message -> message.contains(USER_NAME_UNIQUE_CONSTRAINT, ignoreCase = true) }
+            .any { message -> message.contains(constraintName, ignoreCase = true) }
     }
 }
