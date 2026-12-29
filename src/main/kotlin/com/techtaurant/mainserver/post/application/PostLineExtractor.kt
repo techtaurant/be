@@ -10,8 +10,7 @@ class PostLineExtractor {
         val postLines = mutableListOf<PostLine>()
         val countByHash = mutableMapOf<String, Int>()
         var openFence: CodeFence? = null
-        var listContentIndent = 0
-        var listQuoteDepth = 0
+        val openItems = mutableListOf<LineBlock>()
         var isAfterBlankLine = false
 
         for ((index, line) in content.lines().withIndex()) {
@@ -21,24 +20,10 @@ class PostLineExtractor {
             val hasId =
                 when {
                     code == null -> {
-                        val indent = CodeFence.countIndent(container)
-                        val quoteDepth = container.count { it == QUOTE_MARK }
-                        if (hasListMarker(container)) {
-                            listContentIndent = indent
-                            listQuoteDepth = quoteDepth
-                        } else if (isAfterBlankLine && container.length < line.length) {
-                            val textIndent =
-                                when {
-                                    quoteDepth == listQuoteDepth -> indent
-                                    line.first().isWhitespace() -> listContentIndent
-                                    else -> 0
-                                }
-                            listContentIndent = if (textIndent < MIN_LIST_CONTENT_INDENT) 0 else minOf(listContentIndent, textIndent)
-                        }
-                        openFence = CodeFence.findOpenedBy(line, if (quoteDepth == listQuoteDepth) listContentIndent else 0)
+                        openFence = trackOpenItemsAndFindFence(line, container, openItems, isAfterBlankLine)
                         openFence == null && isCommentableText(line)
                     }
-                    fence.isClosedBy(line, code) -> {
+                    fence.isClosedBy(code, readBlocks(container).last().indent) -> {
                         openFence = null
                         false
                     }
@@ -56,6 +41,56 @@ class PostLineExtractor {
         return postLines
     }
 
+    /** 이 줄에서 끝난 목록 항목을 openItems에서 빼고 새로 시작한 항목을 더하며, 이 줄이 여는 울타리를 돌려준다. */
+    private fun trackOpenItemsAndFindFence(
+        line: String,
+        container: String,
+        openItems: MutableList<LineBlock>,
+        isAfterBlankLine: Boolean,
+    ): CodeFence? {
+        val blocks = readBlocks(container)
+        val text = blocks.last()
+        val newMarker = blocks.firstOrNull { it.isListMarker }
+        val blocksOfOpenItems = if (newMarker == null) blocks else blocks.takeWhile { !it.isListMarker } + newMarker
+        val firstEndedItem = openItems.indexOfFirst { item -> (blocksOfOpenItems.getOrNull(item.quoteDepth)?.indent ?: -1) < item.indent }
+        val continuedCount = if (firstEndedItem == -1) openItems.size else firstEndedItem
+        val continuedItem = openItems.getOrNull(continuedCount - 1)
+        val isMarkerInCode = newMarker != null && newMarker.indent - newMarker.baseIndentIn(continuedItem) > MAX_BLOCK_INDENT
+        if (isMarkerInCode) return null
+
+        val newItems = blocks.zipWithNext().filter { (marker, _) -> marker.isListMarker }.map { (_, itemContent) -> itemContent }
+        val fence = CodeFence.findOpenedBy(line, text, text.baseIndentIn(newItems.lastOrNull() ?: continuedItem))
+        val isTextAfterBlankLine = isAfterBlankLine && container.length < line.length
+        // 빈 줄 없이 이어진 글은 덜 들여 써도 같은 항목의 글이다.
+        if (newItems.isNotEmpty() || fence != null || isTextAfterBlankLine) {
+            openItems.subList(continuedCount, openItems.size).clear()
+            openItems += newItems
+        }
+        return fence
+    }
+
+    /** 줄 앞의 인용 표시, 목록 표시와 그 뒤의 글이 각각 몇 겹의 인용 안에서 몇 칸 들여 쓰였는지 차례로 읽는다. */
+    private fun readBlocks(container: String): List<LineBlock> {
+        val blocks = mutableListOf<LineBlock>()
+        var quoteDepth = 0
+        var quoteEnd = 0
+        var column = 0
+        for ((index, character) in container.withIndex()) {
+            val isMarkerStart = index == 0 || container[index - 1] == QUOTE_MARK || container[index - 1].isWhitespace()
+            if (!character.isWhitespace() && isMarkerStart) {
+                blocks += LineBlock(quoteDepth, column - quoteEnd, isListMarker = character != QUOTE_MARK)
+            }
+            column += if (character == '\t') TAB_WIDTH - column % TAB_WIDTH else 1
+            if (character == QUOTE_MARK) {
+                quoteDepth++
+                // CommonMark는 인용 표시 바로 뒤의 한 칸을 들여쓰기가 아니라 인용 표시로 센다.
+                quoteEnd = if (container.getOrNull(index + 1)?.isWhitespace() == true) column + 1 else column
+            }
+        }
+
+        return blocks + LineBlock(quoteDepth, column - quoteEnd, isListMarker = false)
+    }
+
     private fun isCommentableText(line: String): Boolean {
         val text = line.trimStart { it == QUOTE_MARK || it.isWhitespace() }
         val isHeading = HEADING_START.matchesAt(text, 0)
@@ -68,6 +103,10 @@ class PostLineExtractor {
         val digest = MessageDigest.getInstance("SHA-256").digest(lineContent.toByteArray())
 
         return HexFormat.of().formatHex(digest, 0, HASH_BYTE_COUNT)
+    }
+
+    private class LineBlock(val quoteDepth: Int, val indent: Int, val isListMarker: Boolean) {
+        fun baseIndentIn(item: LineBlock?): Int = item?.takeIf { it.quoteDepth == quoteDepth }?.indent ?: 0
     }
 
     private class CodeFence(
@@ -89,56 +128,41 @@ class PostLineExtractor {
         }
 
         fun isClosedBy(
-            line: String,
             code: String,
+            indent: Int,
         ): Boolean {
             val closingMarker = code.trim()
             val isClosingMarker = closingMarker.length >= marker.length && closingMarker.all { it == marker.first() }
 
-            return isClosingMarker && countIndent(line.substringBefore(marker.first())) - baseIndent <= MAX_FENCE_INDENT
+            return isClosingMarker && indent - baseIndent <= MAX_BLOCK_INDENT
         }
 
         companion object {
             fun findOpenedBy(
                 line: String,
-                listContentIndent: Int,
+                text: LineBlock,
+                baseIndent: Int,
             ): CodeFence? {
                 val opening = FENCE_START.matchAt(line, 0) ?: return null
-                val (container, marker) = opening.destructured
+                val marker = opening.groupValues[1]
                 val language = line.substring(opening.range.last + 1).trim()
-                val indent = countIndent(container)
                 if (marker.startsWith('`') && '`' in language) return null
-                if (indent - listContentIndent > MAX_FENCE_INDENT) return null
+                if (text.indent - baseIndent > MAX_BLOCK_INDENT) return null
 
                 return CodeFence(
                     marker = marker,
-                    baseIndent = minOf(indent, listContentIndent),
-                    quoteDepth = container.count { it == QUOTE_MARK },
+                    baseIndent = baseIndent,
+                    quoteDepth = text.quoteDepth,
                     isMermaid = language.takeWhile { !it.isWhitespace() } == "mermaid",
                 )
             }
-
-            /** CommonMark는 인용 표시 바로 뒤의 한 칸을 들여쓰기가 아니라 인용 표시로 센다. */
-            fun countIndent(container: String): Int {
-                val quoteEnd = container.lastIndexOf(QUOTE_MARK) + 1
-                val hasSpaceAfterQuote = quoteEnd > 0 && container.getOrNull(quoteEnd)?.isWhitespace() == true
-                val quoteWidth = countColumns(container.take(quoteEnd)) + if (hasSpaceAfterQuote) 1 else 0
-
-                return countColumns(container) - quoteWidth
-            }
-
-            private fun countColumns(text: String): Int =
-                text.fold(0) { column, character ->
-                    if (character == '\t') column + TAB_WIDTH - column % TAB_WIDTH else column + 1
-                }
         }
     }
 
     companion object {
         private const val QUOTE_MARK = '>'
         private const val HASH_BYTE_COUNT = 4
-        private const val MAX_FENCE_INDENT = 3
-        private const val MIN_LIST_CONTENT_INDENT = 2
+        private const val MAX_BLOCK_INDENT = 3
         private const val TAB_WIDTH = 4
         private const val CONTAINER = "(?:\\s*+(?:>|[-+*]\\s|\\d{1,9}[.)]\\s))*+\\s*+"
 
@@ -146,9 +170,7 @@ class PostLineExtractor {
 
         // 본문은 길이 제한이 없어, 되돌아가며 다시 찾거나 스택을 쌓지 않도록 반복을 소유 수량자(*+, ++)로 쓴다.
         private val CONTAINER_START = Regex(CONTAINER)
-        private val FENCE_START = Regex("($CONTAINER)(`{3,}|~{3,})")
+        private val FENCE_START = Regex("$CONTAINER(`{3,}|~{3,})")
         private val IMAGES_ONLY = Regex("(?:!\\[[^]]*+]\\([^)]*+\\)\\s*+)++")
-
-        private fun hasListMarker(container: String): Boolean = container.any { it != QUOTE_MARK && !it.isWhitespace() }
     }
 }
