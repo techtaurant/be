@@ -14,6 +14,7 @@ import com.techtaurant.mainserver.message.dto.MessageResponse
 import com.techtaurant.mainserver.message.entity.Message
 import com.techtaurant.mainserver.message.enums.MessageKind
 import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
+import com.techtaurant.mainserver.message.insertTestMessage
 import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.post.infrastructure.out.TagRepository
@@ -25,13 +26,21 @@ import com.techtaurant.mainserver.user.infrastructure.out.UserBanRepository
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
+import io.restassured.response.ValidatableResponse
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers.equalTo
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
 import java.util.UUID
+
+private const val MESSAGE_MENTION_NOT_ALLOWED_STATUS = 11008
+private const val MESSAGE_MENTION_NOT_ALLOWED_MESSAGE = "언급할 수 없는 사용자가 있어요. 해당 멘션을 지우고 다시 보내 주세요."
 
 @DisplayName("메시지 언급 통합 테스트")
 class MessageMentionIntegrationTest : IntegrationTest() {
@@ -71,6 +80,7 @@ class MessageMentionIntegrationTest : IntegrationTest() {
     private val author by lazy { saveUser("author") }
     private val minjun by lazy { saveUser("minjun") }
     private val hana by lazy { saveUser("hana") }
+    private val seoyeon by lazy { saveUser("seoyeon") }
     private val roomId by lazy { tagRepository.saveTestRoom().id!! }
 
     @Test
@@ -176,6 +186,118 @@ class MessageMentionIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("내가 차단한 사람, 나를 차단한 사람, 서로 차단한 사람 가운데 누구를 언급해도 같은 400을 받고, 응답에는 언급한 사람의 정보가 없다")
+    fun createMessage_mentionedUserInBanRelation_returnsSameBadRequest() {
+        // Given
+        val mentionedUsers = listOf(minjun, hana, seoyeon)
+        listOf(author to minjun, hana to author, author to seoyeon, seoyeon to author).forEach {
+                (user, bannedUser) ->
+            ban(user, bannedUser)
+        }
+
+        // When
+        val responses = mentionedUsers.map { requestMessage("@${it.handle} 보세요") }
+
+        // Then
+        responses.forEach { assertMentionNotAllowed(it) }
+        val responseBody = responses.map { it.extract().asString() }.distinct().single()
+        assertThat(responseBody).doesNotContain(mentionedUsers.flatMap { listOf(it.handle!!, it.name, it.id.toString()) })
+    }
+
+    @Test
+    @DisplayName("올릴 수 있던 메시지도 서로 차단한 뒤에는 400을 받고, 한쪽만 풀면 그대로이며, 둘 다 풀면 다시 올라가고 언급된다")
+    fun createMessage_banAddedThenRemoved_followsCurrentBans() {
+        // Given
+        val content = "@minjun 보세요"
+        createMessage(content)
+        val (authorBan, minjunBan) = listOf(ban(author, minjun), ban(minjun, author))
+
+        // When
+        val responseAfterBans = requestMessage(content)
+        userBanRepository.delete(authorBan)
+        val responseAfterOneUnban = requestMessage(content)
+        userBanRepository.delete(minjunBan)
+        val messageAfterAllUnbans = createMessage(content)
+
+        // Then
+        listOf(responseAfterBans, responseAfterOneUnban).forEach { assertMentionNotAllowed(it) }
+        assertThat(messageAfterAllUnbans.mentions()).containsExactly(mentionOf(minjun))
+    }
+
+    @Test
+    @DisplayName("차단한 사람이 아이디를 바꾸면 새 아이디로 언급해도 400을 받고, 옛 아이디는 언급이 아닌 글자로 올라간다")
+    fun createMessage_bannedUserChangedHandle_rejectsOnlyNewHandle() {
+        // Given
+        ban(author, minjun)
+        userRepository.save(minjun.apply { handle = "minjun.new" })
+
+        // When & Then
+        assertMentionNotAllowed(requestMessage("@minjun.new 보세요"))
+        assertThat(createMessage("@minjun 보세요").mentions()).isEmpty()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["@MINJUN 보세요", "@minjun 님, @minjun 님", "@hana @minjun @seoyeon"])
+    @DisplayName("본문, 이어 쓴 문단, 답글 어디에 언급해도 400을 받고, 메시지와 방 연결, 언급, 답글 수가 하나도 바뀌지 않는다")
+    fun createMessageOrReply_mentionNotAllowed_savesNothing(content: String) {
+        // Given
+        val messageId = jdbcTemplate.insertTestMessage(hana)
+        ban(minjun, author)
+        val parentReplyId = jdbcTemplate.insertTestMessage(seoyeon, parentMessageId = messageId)
+
+        // When
+        val responses =
+            listOf(
+                requestMessage(content),
+                requestMessage("본문", continuedContents = listOf("둘째 문단", content)),
+                requestReply(parentReplyId, content),
+            )
+
+        // Then
+        responses.forEach { assertMentionNotAllowed(it) }
+        assertThat(findIds("SELECT id FROM messages")).containsExactlyInAnyOrder(messageId, parentReplyId)
+        assertThat(findIds("SELECT message_id FROM message_rooms UNION ALL SELECT message_id FROM message_mentions")).isEmpty()
+        assertThat(jdbcTemplate.queryForList("SELECT reply_count FROM messages", Int::class.java)).containsOnly(0)
+    }
+
+    @Test
+    @DisplayName("주소 안의 아이디, 없는 아이디, 비슷한 다른 아이디, 내 아이디, 자기들끼리 차단한 사람들의 아이디는 그대로 올라간다")
+    fun createMessage_noBanWithMentionedUsers_returnsMentions() {
+        // Given
+        listOf(author to minjun, minjun to hana, hana to seoyeon, seoyeon to hana).forEach { (user, bannedUser) -> ban(user, bannedUser) }
+        val mentionedUsersByContent =
+            mapOf(
+                "https://example.com/@minjun" to emptyList(),
+                "@nobody @minju" to emptyList(),
+                "@min @minjun2" to listOf(saveUser("min"), saveUser("minjun2")),
+                "@author" to listOf(author),
+                "@hana @seoyeon" to listOf(hana, seoyeon),
+            )
+
+        // When
+        val mentionsByContent = mentionedUsersByContent.mapValues { (content, _) -> createMessage(content).mentions() }
+
+        // Then
+        assertThat(mentionsByContent).isEqualTo(mentionedUsersByContent.mapValues { (_, users) -> users.map { mentionOf(it) } })
+    }
+
+    @Test
+    @DisplayName("언급하지 않으면 나를 차단한 사람의 메시지에도, 거기에 내가 차단한 사람이 단 답글에도 답글을 단다")
+    fun createReply_banRelationWithoutMention_createsReply() {
+        // Given
+        ban(hana, author)
+        ban(author, minjun)
+        val messageId = jdbcTemplate.insertTestMessage(hana)
+        val bannedUserReplyId = jdbcTemplate.insertTestMessage(minjun, parentMessageId = messageId)
+
+        // When
+        val replies = listOf(messageId, bannedUserReplyId).map { createReply(it, "답글") }
+
+        // Then
+        assertThat(replies.map { it["parentMessageId"] }).containsExactly(messageId.toString(), bannedUserReplyId.toString())
+    }
+
+    @Test
     @DisplayName("메시지의 종류와 관계없이 언급을 같은 트랜잭션에서 저장하고, 저장소로 바로 저장한 메시지의 언급은 저장하지 않는다")
     fun saveRootMessage_serviceOrRepository_savesMentionsOnlyThroughService() {
         // Given
@@ -268,22 +390,43 @@ class MessageMentionIntegrationTest : IntegrationTest() {
     private fun createMessage(
         content: String,
         continuedContents: List<String> = emptyList(),
-    ): Map<String, Any?> =
-        write("/api/messages", mapOf("roomIds" to listOf(roomId), "content" to content, "continuedContents" to continuedContents), author)
+    ): Map<String, Any?> = createdDataOf(requestMessage(content, continuedContents))
 
     private fun createReply(
         parentMessageId: Any?,
         content: String,
         writer: User = author,
-    ): Map<String, Any?> = write("/api/messages/$parentMessageId/replies", mapOf("content" to content), writer)
+    ): Map<String, Any?> = createdDataOf(requestReply(parentMessageId, content, writer))
+
+    private fun requestMessage(
+        content: String,
+        continuedContents: List<String> = emptyList(),
+    ): ValidatableResponse =
+        write("/api/messages", mapOf("roomIds" to listOf(roomId), "content" to content, "continuedContents" to continuedContents), author)
+
+    private fun requestReply(
+        parentMessageId: Any?,
+        content: String,
+        writer: User = author,
+    ): ValidatableResponse = write("/api/messages/$parentMessageId/replies", mapOf("content" to content), writer)
 
     private fun write(
         url: String,
         request: Map<String, Any>,
         writer: User,
-    ): Map<String, Any?> =
-        jwtTokenProvider.requestAs(writer).contentType(ContentType.JSON).body(request).post(url)
-            .then().statusCode(HttpStatus.CREATED.value()).extract().path("data")
+    ): ValidatableResponse =
+        jwtTokenProvider.requestAs(writer).header(HttpHeaders.ACCEPT_LANGUAGE, "ko").contentType(ContentType.JSON)
+            .body(request).post(url).then()
+
+    private fun createdDataOf(response: ValidatableResponse): Map<String, Any?> =
+        response.statusCode(HttpStatus.CREATED.value()).extract().path("data")
+
+    private fun assertMentionNotAllowed(response: ValidatableResponse) {
+        response
+            .statusCode(HttpStatus.BAD_REQUEST.value())
+            .body("status", equalTo(MESSAGE_MENTION_NOT_ALLOWED_STATUS))
+            .body("message", equalTo(MESSAGE_MENTION_NOT_ALLOWED_MESSAGE))
+    }
 
     private fun getMessage(messageId: Any?): Map<String, Any?> =
         given().get("/open-api/messages/$messageId").then().statusCode(HttpStatus.OK.value()).extract().path("data")
@@ -300,6 +443,11 @@ class MessageMentionIntegrationTest : IntegrationTest() {
     private fun mentionOf(user: User): Map<String, String?> = mapOf("userId" to user.id.toString(), "handle" to user.handle)
 
     private fun saveUser(handle: String): User = userRepository.save(userRepository.saveTestUser().apply { this.handle = handle })
+
+    private fun ban(
+        user: User,
+        bannedUser: User,
+    ): UserBan = userBanRepository.save(UserBan(user, bannedUser))
 
     private fun saveTwentyUsers(): List<User> = List(20) { saveUser("user.$it-a") }
 
