@@ -33,8 +33,9 @@ class UserWriteService(
         userId: UUID,
         request: UpdateUserRequest,
     ): UserResponse {
+        // save가 모든 칸을 다시 쓰므로, 겹친 요청이 바꾼 값을 되돌리지 않게 처음부터 행을 잠가 읽는다.
         val user =
-            userRepository.findById(userId).orElseThrow {
+            userRepository.findByIdForUpdate(userId).orElseThrow {
                 ApiException(UserStatus.ID_NOT_FOUND)
             }
 
@@ -80,7 +81,7 @@ class UserWriteService(
         role: UserRole,
     ): UpdateUserRoleResponse {
         val user =
-            userRepository.findById(targetUserId).orElseThrow {
+            userRepository.findByIdForUpdate(targetUserId).orElseThrow {
                 ApiException(UserStatus.USER_NOT_FOUND)
             }
 
