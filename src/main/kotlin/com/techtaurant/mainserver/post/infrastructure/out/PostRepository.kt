@@ -159,6 +159,11 @@ interface PostRepository {
         viewerId: UUID?,
     ): Map<PostPublishTarget, Long>
 
+    fun countVisiblePostsByTagId(
+        tagId: UUID,
+        viewerId: UUID?,
+    ): Long
+
     fun findPostDetailByIdForViewer(
         postId: UUID,
         viewerId: UUID?,
