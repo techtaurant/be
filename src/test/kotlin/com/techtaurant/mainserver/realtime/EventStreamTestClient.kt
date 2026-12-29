@@ -24,10 +24,12 @@ class EventStreamTestClient(private val baseUrl: String) : AutoCloseable {
         accessToken: String?,
         connectionId: UUID? = UUID.randomUUID(),
         accept: String = MediaType.TEXT_EVENT_STREAM_VALUE,
+        screen: Pair<String, UUID>? = null,
     ): TestEventStream {
-        val query = connectionId?.let { "?connectionId=$it" }.orEmpty()
+        val queryParams = listOfNotNull(connectionId?.let { "connectionId" to it }, screen)
+        val query = queryParams.joinToString("&") { (name, value) -> "$name=$value" }
         val request =
-            HttpRequest.newBuilder(URI.create("$baseUrl/api/events/stream$query"))
+            HttpRequest.newBuilder(URI.create("$baseUrl/api/events/stream?$query"))
                 .header("Accept", accept)
                 .timeout(Duration.ofSeconds(WAIT_SECONDS))
                 .apply { accessToken?.let { header("Cookie", "${JwtConstants.ACCESS_TOKEN_COOKIE}=$it") } }

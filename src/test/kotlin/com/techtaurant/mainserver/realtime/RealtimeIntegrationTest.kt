@@ -49,8 +49,12 @@ abstract class RealtimeIntegrationTest : IntegrationTest() {
         }
     }
 
-    protected fun openConnected(connectionId: UUID = UUID.randomUUID()): TestEventStream {
-        val stream = client.open(accessToken, connectionId)
+    protected fun openConnected(
+        connectionId: UUID = UUID.randomUUID(),
+        viewer: User = user,
+        screen: Pair<String, UUID>? = null,
+    ): TestEventStream {
+        val stream = client.open(jwtTokenProvider.accessTokenOf(viewer), connectionId, screen = screen)
         assertThat(stream.statusCode).isEqualTo(200)
         assertThat(stream.nextEvent().name).isEqualTo("connected")
         return stream
