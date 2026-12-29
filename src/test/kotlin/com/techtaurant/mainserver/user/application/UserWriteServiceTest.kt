@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.dao.DataIntegrityViolationException
+import java.util.Locale
 import java.util.Optional
 import java.util.UUID
 import kotlin.reflect.full.memberFunctions
@@ -162,6 +163,24 @@ class UserWriteServiceTest {
             .isInstanceOf(ApiException::class.java)
             .extracting { (it as ApiException).status }
             .isEqualTo(UserStatus.USER_NAME_ALREADY_EXISTS)
+    }
+
+    @Test
+    @DisplayName("서버의 언어가 터키어여도 아이디의 대문자 I를 영문 소문자 i로 바꾼다")
+    fun updateMe_turkishDefaultLocale_convertsHandleToEnglishLowercase() {
+        // given
+        val defaultLocale = Locale.getDefault()
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+
+        // when
+        try {
+            userWriteService.updateMe(userId = user.id!!, request = UpdateUserRequest(handle = "HANA_KIM"))
+        } finally {
+            Locale.setDefault(defaultLocale)
+        }
+
+        // then
+        assertThat(user.handle).isEqualTo("hana_kim")
     }
 
     @Test

@@ -9,6 +9,7 @@ import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
+import com.techtaurant.mainserver.user.dto.UpdateUserRequest
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.entity.UserBan
 import com.techtaurant.mainserver.user.entity.UserFollow
@@ -115,6 +116,32 @@ class UserHandleIntegrationTest : IntegrationTest() {
         assertThatThrownBy { updateHandleBySql(user, "a".repeat(31)) }
             .isInstanceOf(DataIntegrityViolationException::class.java)
             .hasMessageContaining("character varying(30)")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "ab", "abc", "a.b", "a_b", "a-b", "a+b", "a..b", "1ab", ".ab", "_ab", "-ab", "ab1", "ab.", "ab_", "ab-",
+            "abcdefghijklmnopqrstuvwxyz0123", "abcdefghijklmnopqrstuvwxyz012_", "abcdefghijklmnopqrstuvwxyz012-",
+            "abcdefghijklmnopqrstuvwxyz012.", "abcdefghijklmnopqrstuvwxyz01234",
+        ],
+    )
+    @DisplayName("내 정보 수정 API는 DB가 받는 형식의 아이디만 받는다")
+    fun updateMe_handleAtFormatBoundary_acceptsOnlyWhatDatabaseAccepts(handle: String) {
+        // Given
+        val user = userRepository.saveTestUser()
+
+        // When
+        val responseStatusCode =
+            jwtTokenProvider.requestAs(user)
+                .contentType("application/json")
+                .body(UpdateUserRequest(handle = handle))
+                .patch("/api/users/me")
+                .statusCode()
+
+        // Then
+        val expectedStatus = if (isAcceptedByDatabase(user, handle)) HttpStatus.OK else HttpStatus.BAD_REQUEST
+        assertThat(responseStatusCode).isEqualTo(expectedStatus.value())
     }
 
     @Test
@@ -260,6 +287,17 @@ class UserHandleIntegrationTest : IntegrationTest() {
         owner: User,
     ): ValidatableResponse =
         jwtTokenProvider.requestAs(owner).get(listPath.replace("{userId}", owner.id.toString())).then().statusCode(HttpStatus.OK.value())
+
+    private fun isAcceptedByDatabase(
+        user: User,
+        handle: String,
+    ): Boolean =
+        try {
+            updateHandleBySql(user, handle)
+            true
+        } catch (_: DataIntegrityViolationException) {
+            false
+        }
 
     private fun updateHandleBySql(
         user: User,
