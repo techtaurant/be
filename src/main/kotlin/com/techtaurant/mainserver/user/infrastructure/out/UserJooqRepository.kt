@@ -22,6 +22,9 @@ class UserJooqRepository(
 ) : UserRepository {
     override fun findById(id: UUID): Optional<User> = Optional.ofNullable(dsl.selectFrom(USERS).where(USERS.ID.eq(id)).fetchOne()?.toUser())
 
+    override fun findByIdForUpdate(id: UUID): Optional<User> =
+        Optional.ofNullable(dsl.selectFrom(USERS).where(USERS.ID.eq(id)).forNoKeyUpdate().fetchOne()?.toUser())
+
     override fun findAllById(ids: Iterable<UUID>): List<User> {
         val userIds = ids.toList()
         if (userIds.isEmpty()) {
