@@ -1,6 +1,8 @@
 package com.techtaurant.mainserver.user.application
 
 import com.techtaurant.mainserver.common.exception.ApiException
+import com.techtaurant.mainserver.post.entity.PostPublishTarget
+import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.user.dto.UserProfileResponse
 import com.techtaurant.mainserver.user.enums.UserStatus
 import com.techtaurant.mainserver.user.infrastructure.out.UserBanRepository
@@ -17,12 +19,14 @@ class UserProfileReadService(
     private val userFollowRepository: UserFollowRepository,
     private val userBanRepository: UserBanRepository,
     private val userProfileImageResolver: UserProfileImageResolver,
+    private val postRepository: PostRepository,
 ) {
     fun getUserProfile(
         userId: UUID,
         viewerId: UUID?,
     ): UserProfileResponse {
         val user = userRepository.findById(userId).orElseThrow { ApiException(UserStatus.USER_NOT_FOUND) }
+        val postCounts = postRepository.countVisiblePostsByUserId(userId, viewerId)
 
         return UserProfileResponse(
             id = userId,
@@ -31,6 +35,8 @@ class UserProfileReadService(
             bio = user.bio,
             profileImageUrl = userProfileImageResolver.findProfileImageUrls(listOf(user))[userId],
             followerCount = userFollowRepository.countByFollowingId(userId),
+            personalPostCount = postCounts.getValue(PostPublishTarget.PERSONAL),
+            organizationPostCount = postCounts.getValue(PostPublishTarget.ORGANIZATION),
             isOwnUser = viewerId == userId,
             isFollowing = viewerId != null && userFollowRepository.findByFollowerIdAndFollowingId(viewerId, userId) != null,
             isBanned = viewerId != null && userBanRepository.findByUserIdAndBannedUserId(viewerId, userId) != null,

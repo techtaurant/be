@@ -27,6 +27,14 @@ data class UserProfileResponse(
     val profileImageUrl: String?,
     @field:Schema(description = "이 사람을 팔로우하는 사람의 수", example = "3", requiredMode = Schema.RequiredMode.REQUIRED)
     val followerCount: Long,
+    @field:Schema(description = "이 사람이 쓴 개인 글 가운데 보는 사람에게 보이는 글의 수", example = "12", requiredMode = Schema.RequiredMode.REQUIRED)
+    val personalPostCount: Long,
+    @field:Schema(
+        description = "이 사람이 쓰거나 공동 저자인 조직 글 가운데 보는 사람에게 보이는 글의 수",
+        example = "3",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val organizationPostCount: Long,
     @field:Schema(description = "보는 사람이 이 사람인지. 로그인하지 않았으면 false입니다", requiredMode = Schema.RequiredMode.REQUIRED)
     val isOwnUser: Boolean,
     @field:Schema(description = "보는 사람이 이 사람을 팔로우하는지. 로그인하지 않았으면 false입니다", requiredMode = Schema.RequiredMode.REQUIRED)
