@@ -33,7 +33,12 @@ interface UserControllerDocs {
     )
     fun getMe(userId: UUID): ApiResponse<UserResponse>
 
-    @Operation(summary = "내 정보 수정", description = "현재 로그인한 사용자의 이름과 서비스 프로필 이미지를 수정합니다")
+    @Operation(
+        summary = "내 정보 수정",
+        description =
+            "현재 로그인한 사용자의 이름, 소개, 서비스 프로필 이미지를 수정합니다. 생략한 값은 바꾸지 않습니다. " +
+                "이름은 30자, 소개는 160자까지이고, 빈 소개를 보내면 소개를 지웁니다",
+    )
     @SwaggerApiResponse(
         responseCode = "200",
         description = "수정 성공",

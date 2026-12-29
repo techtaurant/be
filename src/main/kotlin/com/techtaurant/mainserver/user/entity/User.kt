@@ -21,4 +21,9 @@ class User(
             ?: UserProfileImageSource.Url(profileImageUrl)
 
     fun getFallbackProfileImageUrl(): String = profileImageUrl
+
+    companion object {
+        const val MAX_NAME_LENGTH = 30
+        const val MAX_BIO_LENGTH = 160
+    }
 }

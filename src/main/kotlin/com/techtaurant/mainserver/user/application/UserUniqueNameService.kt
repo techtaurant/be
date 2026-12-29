@@ -22,6 +22,7 @@ class UserUniqueNameService(
 
     fun saveNewUser(user: User): User {
         val userToSave = user
+        userToSave.name = shortenName(user.name).ifEmpty { generateRandomName() }
 
         repeat(MAX_SAVE_ATTEMPTS) { attempt ->
             try {
@@ -35,6 +36,16 @@ class UserUniqueNameService(
         }
 
         throw ApiException(DefaultStatus.SERVER_ERROR, "사용자 저장 재시도 횟수를 초과했습니다")
+    }
+
+    private fun shortenName(name: String): String {
+        val trimmedName = name.trim()
+        if (trimmedName.codePointCount(0, trimmedName.length) <= User.MAX_NAME_LENGTH) {
+            return trimmedName
+        }
+
+        val endIndex = trimmedName.offsetByCodePoints(0, User.MAX_NAME_LENGTH)
+        return trimmedName.substring(0, endIndex).trimEnd()
     }
 
     private fun isUserNameUniqueConstraintViolation(exception: DataIntegrityViolationException): Boolean {

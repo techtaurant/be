@@ -3,14 +3,21 @@ package com.techtaurant.mainserver.user.dto
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.status.DefaultStatus
 import io.swagger.v3.oas.annotations.media.Schema
-import jakarta.validation.constraints.Size
 import java.util.UUID
 
 @Schema(description = "사용자 정보 수정 요청")
 data class UpdateUserRequest(
-    @field:Size(max = 255, message = "이름은 최대 255자까지 가능합니다")
-    @field:Schema(description = "수정할 이름", example = "테크식당")
+    @field:Schema(
+        description = "수정할 이름. 앞뒤 공백을 뺀 1~30자. 생략하거나 지금 이름을 그대로 보내면 변경하지 않습니다",
+        example = "테크식당",
+    )
     val name: String? = null,
+    @field:Schema(
+        description = "수정할 소개. 앞뒤 공백을 뺀 160자까지. 비어 있거나 공백뿐이면 소개를 지우고, 생략하면 변경하지 않습니다",
+        example = "DB와 로그를 봅니다",
+        nullable = true,
+    )
+    val bio: String? = null,
     @field:Schema(
         description = "서비스에 등록한 프로필 이미지 attachment ID. null이거나 생략하면 변경하지 않습니다.",
         example = "01234567-89ab-cdef-0123-456789abcdef",

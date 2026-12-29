@@ -7,6 +7,7 @@ import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.user.dto.UpdateUserRequest
 import com.techtaurant.mainserver.user.dto.UpdateUserRoleResponse
 import com.techtaurant.mainserver.user.dto.UserResponse
+import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserRole
 import com.techtaurant.mainserver.user.enums.UserStatus
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
@@ -37,13 +38,8 @@ class UserWriteService(
                 ApiException(UserStatus.ID_NOT_FOUND)
             }
 
-        request.name?.let { requestedName ->
-            val normalizedName = requestedName.trim()
-            if (normalizedName.isEmpty()) {
-                throw ApiException(DefaultStatus.BAD_REQUEST, "이름은 공백일 수 없습니다")
-            }
-            user.name = normalizedName
-        }
+        request.name?.let { updateName(user, it.trim()) }
+        request.bio?.let { user.bio = normalizeBio(it) }
 
         if (request.hasServiceProfileImageAttachmentId()) {
             val attachmentId = request.parseServiceProfileImageAttachmentId()
@@ -64,7 +60,7 @@ class UserWriteService(
             )
         }
 
-        if (request.name != null || request.hasServiceProfileImageAttachmentId()) {
+        if (request.name != null || request.bio != null || request.hasServiceProfileImageAttachmentId()) {
             try {
                 userRepository.save(user)
             } catch (exception: DataIntegrityViolationException) {
@@ -93,6 +89,31 @@ class UserWriteService(
         userRepository.save(user)
 
         return UpdateUserRoleResponse.from(user)
+    }
+
+    private fun updateName(
+        user: User,
+        trimmedName: String,
+    ) {
+        // 화면은 사진만 바꿔도 지금 이름을 함께 보내므로, 그대로 온 이름은 30자를 넘어도 받고 저장된 값을 건드리지 않는다.
+        if (trimmedName == user.name.trim()) {
+            return
+        }
+        if (trimmedName.isEmpty()) {
+            throw ApiException(DefaultStatus.BAD_REQUEST, "이름은 공백일 수 없습니다")
+        }
+        if (trimmedName.codePointCount(0, trimmedName.length) > User.MAX_NAME_LENGTH) {
+            throw ApiException(DefaultStatus.BAD_REQUEST, "이름은 최대 ${User.MAX_NAME_LENGTH}자까지 가능합니다")
+        }
+        user.name = trimmedName
+    }
+
+    private fun normalizeBio(bio: String): String? {
+        val trimmedBio = bio.trim()
+        if (trimmedBio.codePointCount(0, trimmedBio.length) > User.MAX_BIO_LENGTH) {
+            throw ApiException(DefaultStatus.BAD_REQUEST, "소개는 최대 ${User.MAX_BIO_LENGTH}자까지 가능합니다")
+        }
+        return trimmedBio.ifEmpty { null }
     }
 
     private fun revokePermanentTokensOnRoleChange(
