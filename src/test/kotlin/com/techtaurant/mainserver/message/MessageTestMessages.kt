@@ -1,5 +1,9 @@
 package com.techtaurant.mainserver.message
 
+import com.techtaurant.mainserver.message.entity.Message
+import com.techtaurant.mainserver.message.enums.MessageKind
+import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
+import com.techtaurant.mainserver.post.entity.Tag
 import com.techtaurant.mainserver.user.entity.User
 import org.springframework.jdbc.core.JdbcTemplate
 import java.time.Instant
@@ -30,4 +34,24 @@ fun JdbcTemplate.insertTestMessage(
         deletedAt?.atOffset(ZoneOffset.UTC),
     )
     return messageId
+}
+
+// 방에 올라온 시각을 정해 넣는다. 글을 정하면 그 글의 줄 댓글이 된다.
+fun MessageRepository.saveTestRoomMessage(
+    rooms: List<Tag>,
+    author: User,
+    createdAt: Instant,
+    postId: UUID? = null,
+    deletedAt: Instant? = null,
+): UUID {
+    val message =
+        Message(
+            kind = if (postId == null) MessageKind.MESSAGE else MessageKind.LINE,
+            authorId = requireNotNull(author.id),
+            content = "본문",
+            postId = postId,
+            deletedAt = deletedAt,
+            createdAt = createdAt,
+        )
+    return requireNotNull(saveRootMessage(message, rooms.map { requireNotNull(it.id) }).id)
 }

@@ -33,16 +33,19 @@ fun MessageRepository.saveTestRoomMessage(
 fun RoomMemberRepository.saveTestRoomMember(
     room: Tag,
     user: User,
-) = insertIfAbsent(listOf(testRoomMember(room, user, joinedAt = Instant.now())))
+    joinedAt: Instant = Instant.now(),
+    lastReadAt: Instant = joinedAt,
+) = insertIfAbsent(listOf(testRoomMember(room, user, joinedAt = joinedAt, lastReadAt = lastReadAt)))
 
 fun RoomMemberRepository.saveTestLeftRoomMember(
     room: Tag,
     user: User,
-) = insertIfAbsent(listOf(testRoomMember(room, user, joinedAt = null)))
+    lastReadAt: Instant = Instant.now(),
+) = insertIfAbsent(listOf(testRoomMember(room, user, joinedAt = null, lastReadAt = lastReadAt)))
 
 private fun testRoomMember(
     room: Tag,
     user: User,
     joinedAt: Instant?,
-): RoomMember =
-    RoomMember(tagId = requireNotNull(room.id), userId = requireNotNull(user.id), joinedAt = joinedAt, lastReadAt = Instant.now())
+    lastReadAt: Instant,
+): RoomMember = RoomMember(tagId = requireNotNull(room.id), userId = requireNotNull(user.id), joinedAt = joinedAt, lastReadAt = lastReadAt)
