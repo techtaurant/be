@@ -26,11 +26,15 @@ class RealtimeConnectionRegistry(
     fun openConnection(
         userId: UUID,
         connectionId: UUID,
+        roomId: UUID? = null,
+        postId: UUID? = null,
+        linkId: UUID? = null,
         sendWithinTimeout: (send: () -> Unit) -> Unit = { send -> send() },
     ): RealtimeConnection {
         val connection =
             RealtimeConnection(
                 key = RealtimeConnectionKey(userId, connectionId),
+                screen = RealtimeScreen(roomId, postId, linkId),
                 lifetime = randomLifetime(),
                 connectedEvent = createConnectedEvent(),
                 sendExecutor = sendExecutor,
@@ -50,10 +54,17 @@ class RealtimeConnectionRegistry(
 
     fun findConnectedUserIds(userIds: Set<UUID>): Set<UUID> = connections.keys.map { it.userId }.filter { it in userIds }.toSet()
 
+    fun hasViewingConnection(): Boolean = connections.values.any { it.screen != RealtimeScreen() }
+
     fun sendToUsers(
         userIds: Set<UUID>,
         event: RealtimeEvent,
-    ) = connections.values.filter { it.key.userId in userIds }.forEach { connection ->
+    ) = sendToAudience(RealtimeAudience(userIds), event)
+
+    fun sendToAudience(
+        audience: RealtimeAudience,
+        event: RealtimeEvent,
+    ) = connections.values.filter { it in audience }.forEach { connection ->
         send(connection, SseEmitter.event().name(event.name).data(event.data, MediaType.APPLICATION_JSON))
     }
 

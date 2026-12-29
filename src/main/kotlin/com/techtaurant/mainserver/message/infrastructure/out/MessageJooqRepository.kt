@@ -6,6 +6,7 @@ import com.techtaurant.mainserver.jooq.tables.MessageRooms.Companion.MESSAGE_ROO
 import com.techtaurant.mainserver.jooq.tables.Messages.Companion.MESSAGES
 import com.techtaurant.mainserver.jooq.tables.Tags.Companion.TAGS
 import com.techtaurant.mainserver.jooq.tables.records.MessagesRecord
+import com.techtaurant.mainserver.message.application.MessageLocation
 import com.techtaurant.mainserver.message.application.MessageReplyNode
 import com.techtaurant.mainserver.message.dto.MessageRoomResponse
 import com.techtaurant.mainserver.message.entity.Message
@@ -131,6 +132,38 @@ class MessageJooqRepository(
             .where(MESSAGES.ID.`in`(DSL.select(lineageId).from(lineageQuery)))
             .fetch()
             .map { it.toMessage() }
+    }
+
+    override fun findLocationById(id: UUID): MessageLocation? {
+        val rootMessages = MESSAGES.`as`("root_messages")
+        val replies = MESSAGES.`as`("replies")
+        val roomIds =
+            DSL.array(
+                DSL.select(MESSAGE_ROOMS.TAG_ID)
+                    .from(MESSAGE_ROOMS)
+                    .where(MESSAGE_ROOMS.MESSAGE_ID.eq(rootMessages.ID))
+                    .orderBy(MESSAGE_ROOMS.POSITION),
+            )
+        val replyLinkIds =
+            DSL.array(
+                DSL.selectDistinct(replies.LINK_ID)
+                    .from(replies)
+                    .where(replies.ROOT_MESSAGE_ID.eq(rootMessages.ID))
+                    .and(replies.LINK_ID.isNotNull),
+            )
+        return dsl.select(MESSAGES.KIND, rootMessages.ID, rootMessages.POST_ID, rootMessages.LINK_ID, roomIds, replyLinkIds)
+            .from(MESSAGES)
+            .join(rootMessages).on(rootMessages.ID.eq(DSL.coalesce(MESSAGES.ROOT_MESSAGE_ID, MESSAGES.ID)))
+            .where(MESSAGES.ID.eq(id))
+            .fetchOne {
+                MessageLocation(
+                    rootMessageId = it.value2()!!,
+                    kind = it.value1()!!,
+                    roomIds = it.value5().filterNotNull(),
+                    postId = it.value3(),
+                    linkIds = (it.value6().toList() + it.value4()).filterNotNull().toSet(),
+                )
+            }
     }
 
     override fun findReplyNodes(rootMessageIds: Collection<UUID>): List<MessageReplyNode> =

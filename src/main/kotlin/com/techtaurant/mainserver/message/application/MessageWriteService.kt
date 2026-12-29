@@ -10,6 +10,7 @@ import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.room.infrastructure.out.RoomRepository
 import com.techtaurant.mainserver.user.enums.UserStatus
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -21,6 +22,7 @@ class MessageWriteService(
     private val messageResponseAssembler: MessageResponseAssembler,
     private val roomRepository: RoomRepository,
     private val userRepository: UserRepository,
+    private val eventPublisher: ApplicationEventPublisher,
 ) {
     @Transactional
     fun createMessage(
@@ -48,10 +50,11 @@ class MessageWriteService(
                 continuedContents = contents.drop(1),
             )
         val savedMessage = saveRootMessage(message, roomIds)
+        eventPublisher.publishEvent(MessageCreatedEvent(savedMessage.id!!))
         return messageResponseAssembler.assemble(listOf(savedMessage), viewerId = authorId).single()
     }
 
-    /** 맨 위 메시지를 새로 쓰는 하나뿐인 길이다. 메시지의 종류와 관계없이 함께 저장할 것은 여기에 둔다. */
+    /** 맨 위 메시지를 새로 쓰는 하나뿐인 길이다. 메시지의 종류와 관계없이 함께 저장할 것은 여기에 둔다. MessageCreatedEvent는 부르는 쪽이 발행한다. */
     @Transactional
     fun saveRootMessage(
         message: Message,

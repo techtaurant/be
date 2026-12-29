@@ -9,6 +9,7 @@ import com.techtaurant.mainserver.message.enums.MessageStatus
 import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.user.enums.UserStatus
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -20,6 +21,7 @@ class MessageReplyWriteService(
     private val messageRepository: MessageRepository,
     private val messageResponseAssembler: MessageResponseAssembler,
     private val userRepository: UserRepository,
+    private val eventPublisher: ApplicationEventPublisher,
 ) {
     @Transactional
     fun createReply(
@@ -55,6 +57,7 @@ class MessageReplyWriteService(
                 ),
             )
         messageMentionWriteService.saveMentions(reply)
+        eventPublisher.publishEvent(MessageCreatedEvent(reply.id!!))
         return messageResponseAssembler.assemble(listOf(reply), viewerId = authorId).single()
     }
 }
