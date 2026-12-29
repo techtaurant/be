@@ -41,6 +41,20 @@ class RoomTimelineJooqRepository(
             .fetch { MessageTimelinePosition(it.value1()!!, it.value2()!!.toInstant()) }
     }
 
+    override fun findRootMessage(
+        roomId: UUID,
+        viewerId: UUID?,
+        rootMessageId: UUID,
+    ): MessageTimelinePosition? =
+        dsl.select(MESSAGE_ROOMS.MESSAGE_ID, MESSAGE_ROOMS.CREATED_AT_UTC)
+            .from(MESSAGE_ROOMS)
+            .join(MESSAGES)
+            .on(MESSAGES.ID.eq(MESSAGE_ROOMS.MESSAGE_ID))
+            .where(MESSAGE_ROOMS.TAG_ID.eq(roomId))
+            .and(MESSAGE_ROOMS.MESSAGE_ID.eq(rootMessageId))
+            .and(MessageConditions.visibleRootMessage(viewerId))
+            .fetchOne { MessageTimelinePosition(it.value1()!!, it.value2()!!.toInstant()) }
+
     private fun beyondCursor(cursor: MessageTimelineCursor): Condition {
         val position = DSL.row(MESSAGE_ROOMS.CREATED_AT_UTC, MESSAGE_ROOMS.MESSAGE_ID)
         val cursorPosition = DSL.row(cursor.createdAt.atOffset(ZoneOffset.UTC), cursor.messageId)

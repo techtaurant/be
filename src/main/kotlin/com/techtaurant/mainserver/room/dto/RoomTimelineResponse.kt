@@ -26,4 +26,10 @@ data class RoomTimelineResponse(
     val hasNext: Boolean,
     @field:Schema(description = "이번에 읽은 대화의 수", example = "20", requiredMode = Schema.RequiredMode.REQUIRED)
     val size: Int,
+    @field:Schema(
+        description = "aroundMessageId로 찾은 메시지나 답글. 이 방에서 볼 수 없거나, aroundMessageId를 보내지 않았거나, cursor와 함께 보냈으면 null입니다",
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+        nullable = true,
+    )
+    val focusedMessage: FocusedRoomMessageResponse?,
 )

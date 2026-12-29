@@ -27,8 +27,9 @@ class RoomTimelineController(
         @PathVariable roomId: UUID,
         @RequestParam(required = false) kinds: List<MessageKind>?,
         @RequestParam(required = false) cursor: String?,
+        @RequestParam(required = false) aroundMessageId: UUID?,
         @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
         @AuthenticationPrincipal viewerId: UUID?,
     ): ApiResponse<RoomTimelineResponse> =
-        ApiResponse.ok(roomTimelineReadService.getRoomMessages(roomId, viewerId, kinds.orEmpty(), cursor, size))
+        ApiResponse.ok(roomTimelineReadService.getRoomMessages(roomId, viewerId, kinds.orEmpty(), cursor, aroundMessageId, size))
 }
