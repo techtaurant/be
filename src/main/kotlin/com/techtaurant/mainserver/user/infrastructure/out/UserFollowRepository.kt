@@ -24,6 +24,8 @@ interface UserFollowRepository {
 
     fun countByFollowingId(followingId: UUID): Long
 
+    fun countByFollowingIds(followingIds: Collection<UUID>): Map<UUID, Long>
+
     fun findAllByFollowerIdOrderByCreatedAtDesc(followerId: UUID): List<UserFollow>
 
     fun findAllByFollowingIdOrderByCreatedAtDesc(followingId: UUID): List<UserFollow>

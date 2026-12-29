@@ -7,6 +7,7 @@ import com.techtaurant.mainserver.user.entity.UserFollow
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record
+import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.ZoneOffset
@@ -62,6 +63,18 @@ class UserFollowJooqRepository(
 
     override fun countByFollowingId(followingId: UUID): Long =
         dsl.fetchCount(USER_FOLLOWS, USER_FOLLOWS.FOLLOWING_ID.eq(followingId)).toLong()
+
+    override fun countByFollowingIds(followingIds: Collection<UUID>): Map<UUID, Long> {
+        if (followingIds.isEmpty()) {
+            return emptyMap()
+        }
+        return dsl.select(USER_FOLLOWS.FOLLOWING_ID, DSL.count())
+            .from(USER_FOLLOWS)
+            .where(USER_FOLLOWS.FOLLOWING_ID.`in`(followingIds))
+            .groupBy(USER_FOLLOWS.FOLLOWING_ID)
+            .fetch()
+            .associate { it.value1()!! to it.value2().toLong() }
+    }
 
     override fun findAllByFollowerIdOrderByCreatedAtDesc(followerId: UUID): List<UserFollow> =
         fetchUserFollows(USER_FOLLOWS.FOLLOWER_ID.eq(followerId), USER_FOLLOWS.CREATED_AT_UTC.desc())
