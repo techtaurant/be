@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.search.dto.SearchOrganizationResponse
 import com.techtaurant.mainserver.search.dto.SearchPostResponse
+import com.techtaurant.mainserver.search.dto.SearchSummaryResponse
 import com.techtaurant.mainserver.search.dto.SearchUserResponse
 import com.techtaurant.mainserver.security.jwt.JwtStatus
 import io.swagger.v3.oas.annotations.Operation
@@ -20,6 +21,28 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse as SwaggerApiResponse
 
 @Tag(name = "검색", description = "검색 API")
 interface SearchOpenApiControllerDocs {
+    @Operation(
+        summary = "전체 탭 묶음 검색",
+        description =
+            "글, 조직, 사람을 한 번에 찾아 종류마다 앞 3개와 맞는 전체 수, 가장 잘 맞는 결과의 종류를 조회합니다. 비로그인 사용자도 조회할 수 있습니다. " +
+                "묶음의 순서와 찾는 칸은 종류별 검색 목록과 같습니다. " +
+                "가장 잘 맞는 종류는 각 묶음의 첫 항목 가운데 이름이나 제목이 검색어와 가장 잘 맞는 것이며, 같으면 글, 조직, 사람 순서로 앞선 종류입니다. " +
+                "로그인 사용자가 차단한 사람과 그 사람의 글은 제외합니다.",
+    )
+    @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
+    @ApiErrorResponses(
+        includeValidationError = true,
+        jwts = [JwtStatus.ACCESS_TOKEN_EXPIRED],
+    )
+    fun getSearchSummary(
+        @Parameter(description = "검색어 (1-100자, 앞뒤 공백은 떼고 찾는다)", required = true)
+        @NotBlank
+        @Pattern(regexp = "(?sU).*[^\\s\\x1C-\\x1F].*", message = "{jakarta.validation.constraints.NotBlank.message}")
+        @Size(max = 100)
+        keyword: String?,
+        @Parameter(hidden = true) viewerId: UUID?,
+    ): ApiResponse<SearchSummaryResponse>
+
     @Operation(
         summary = "글 검색",
         description =

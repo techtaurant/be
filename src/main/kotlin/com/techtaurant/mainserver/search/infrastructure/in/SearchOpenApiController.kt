@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.search.application.SearchReadService
 import com.techtaurant.mainserver.search.dto.SearchOrganizationResponse
 import com.techtaurant.mainserver.search.dto.SearchPostResponse
+import com.techtaurant.mainserver.search.dto.SearchSummaryResponse
 import com.techtaurant.mainserver.search.dto.SearchUserResponse
 import com.techtaurant.mainserver.security.SecurityConstants
 import jakarta.validation.constraints.Max
@@ -26,6 +27,16 @@ import java.util.UUID
 class SearchOpenApiController(
     private val searchReadService: SearchReadService,
 ) : SearchOpenApiControllerDocs {
+    @GetMapping
+    override fun getSearchSummary(
+        @RequestParam(required = false)
+        @NotBlank
+        @Pattern(regexp = "(?sU).*[^\\s\\x1C-\\x1F].*", message = "{jakarta.validation.constraints.NotBlank.message}")
+        @Size(max = 100)
+        keyword: String?,
+        @AuthenticationPrincipal viewerId: UUID?,
+    ): ApiResponse<SearchSummaryResponse> = ApiResponse.ok(searchReadService.getSearchSummary(requireNotNull(keyword), viewerId))
+
     @GetMapping("/posts")
     override fun getSearchPosts(
         @RequestParam(required = false)
