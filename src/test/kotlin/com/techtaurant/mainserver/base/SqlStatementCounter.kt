@@ -3,10 +3,10 @@ package com.techtaurant.mainserver.base
 import org.jooq.ExecuteContext
 import org.jooq.ExecuteListener
 import org.jooq.ExecuteListenerProvider
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.ConcurrentLinkedQueue
 
 class SqlStatementCounter : ExecuteListener, ExecuteListenerProvider {
-    private val statementCount = AtomicInteger()
+    private val statements = ConcurrentLinkedQueue<String>()
 
     @Volatile
     private var testThread: Thread? = null
@@ -15,15 +15,17 @@ class SqlStatementCounter : ExecuteListener, ExecuteListenerProvider {
 
     override fun executeStart(ctx: ExecuteContext) {
         if (isTestOrRequestThread(Thread.currentThread())) {
-            statementCount.incrementAndGet()
+            statements += ctx.sql().orEmpty()
         }
     }
 
-    fun countStatements(block: () -> Unit): Int {
+    fun countStatements(block: () -> Unit): Int = collectStatements(block).size
+
+    fun collectStatements(block: () -> Unit): List<String> {
         testThread = Thread.currentThread()
-        statementCount.set(0)
+        statements.clear()
         block()
-        return statementCount.get()
+        return statements.toList()
     }
 
     // 예약 작업이 같은 때에 실행한 조회는 세지 않는다. http-nio는 Tomcat이 요청 스레드에 붙이는 이름이다.
