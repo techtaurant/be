@@ -32,5 +32,12 @@ interface MessageRepository {
     /** 대화 하나의 답글을 지운 것까지 모두, 순서를 정하는 데 필요한 값만 읽는다. */
     fun findReplyNodes(rootMessageId: UUID): List<MessageReplyNode>
 
+    /** 맨 위 메시지마다 답글을 단 사람을 처음 단 순서로 [limit]명까지 준다. 지운 답글과 [viewerId]가 차단한 사람은 뺀다. */
+    fun findFirstReplyAuthorIds(
+        rootMessageIds: Collection<UUID>,
+        viewerId: UUID?,
+        limit: Int,
+    ): Map<UUID, List<UUID>>
+
     fun findRoomsByMessageIds(messageIds: Collection<UUID>): Map<UUID, List<MessageRoomResponse>>
 }

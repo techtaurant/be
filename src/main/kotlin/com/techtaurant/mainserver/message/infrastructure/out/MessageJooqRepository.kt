@@ -8,6 +8,8 @@ import com.techtaurant.mainserver.jooq.tables.records.MessagesRecord
 import com.techtaurant.mainserver.message.application.MessageReplyNode
 import com.techtaurant.mainserver.message.dto.MessageRoomResponse
 import com.techtaurant.mainserver.message.entity.Message
+import org.jooq.CommonTableExpression
+import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
@@ -111,6 +113,36 @@ class MessageJooqRepository(
             .fetch()
             .map { MessageReplyNode(it.value1()!!, it.value2()!!, it.value3()!!.toInstant(), it.value4()?.toInstant()) }
 
+    override fun findFirstReplyAuthorIds(
+        rootMessageIds: Collection<UUID>,
+        viewerId: UUID?,
+        limit: Int,
+    ): Map<UUID, List<UUID>> {
+        val hiddenReplies = hiddenRepliesQuery(rootMessageIds)
+        val hiddenReplyId = DSL.field("unnest({0})", MESSAGES.ID.dataType, hiddenReplies.field("ids"))
+        val authorOrder =
+            DSL.rowNumber()
+                .over(DSL.partitionBy(MESSAGES.ROOT_MESSAGE_ID).orderBy(DSL.min(MESSAGES.CREATED_AT_UTC), MESSAGES.AUTHOR_ID))
+                .`as`("author_order")
+        val replyAuthors =
+            dsl.select(MESSAGES.ROOT_MESSAGE_ID, MESSAGES.AUTHOR_ID, authorOrder)
+                .from(MESSAGES)
+                .where(MESSAGES.ROOT_MESSAGE_ID.`in`(rootMessageIds))
+                .and(MessageConditions.visibleReply(viewerId))
+                .and(MESSAGES.ID.notIn(DSL.select(hiddenReplyId).from(hiddenReplies)))
+                .groupBy(MESSAGES.ROOT_MESSAGE_ID, MESSAGES.AUTHOR_ID)
+                .asTable("reply_authors")
+        val rootMessageId = replyAuthors.field(MESSAGES.ROOT_MESSAGE_ID)!!
+        val authorId = replyAuthors.field(MESSAGES.AUTHOR_ID)!!
+        return dsl.withRecursive(hiddenReplies)
+            .select(rootMessageId, authorId)
+            .from(replyAuthors)
+            .where(replyAuthors.field(authorOrder)!!.le(limit))
+            .orderBy(rootMessageId, replyAuthors.field(authorOrder))
+            .fetch()
+            .groupBy({ it.value1()!! }, { it.value2()!! })
+    }
+
     override fun findRoomsByMessageIds(messageIds: Collection<UUID>): Map<UUID, List<MessageRoomResponse>> {
         if (messageIds.isEmpty()) {
             return emptyMap()
@@ -122,6 +154,24 @@ class MessageJooqRepository(
             .orderBy(MESSAGE_ROOMS.MESSAGE_ID, MESSAGE_ROOMS.POSITION)
             .fetch()
             .groupBy({ it.value1()!! }, { MessageRoomResponse(id = it.value2()!!, name = it.value3()!!) })
+    }
+
+    /** 지운 답글과 그 아래 답글의 id를 한 단에 한 행씩 모은다. 답글마다 한 행이면 PostgreSQL이 행 수를 크게 어림해 훨씬 느린 계획을 고른다. */
+    private fun hiddenRepliesQuery(rootMessageIds: Collection<UUID>): CommonTableExpression<*> {
+        val hiddenReplies = DSL.name("hidden_replies")
+        val parentIds = DSL.field(hiddenReplies.append("ids"), MESSAGES.ID.dataType.array())
+
+        fun replyIds(condition: Condition) =
+            DSL.array(dsl.select(MESSAGES.ID).from(MESSAGES).where(MESSAGES.ROOT_MESSAGE_ID.`in`(rootMessageIds)).and(condition))
+
+        return hiddenReplies.fields("ids").`as`(
+            dsl.select(replyIds(MESSAGES.DELETED_AT_UTC.isNotNull))
+                .unionAll(
+                    dsl.select(replyIds(MESSAGES.PARENT_MESSAGE_ID.eq(DSL.any(parentIds)).and(MESSAGES.DELETED_AT_UTC.isNull)))
+                        .from(DSL.table(hiddenReplies))
+                        .where(DSL.cardinality(parentIds).gt(0)),
+                ),
+        )
     }
 
     private fun insertMessage(
