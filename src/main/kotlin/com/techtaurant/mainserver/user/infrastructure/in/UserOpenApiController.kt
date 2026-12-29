@@ -6,6 +6,7 @@ import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.post.application.PostListReadService
 import com.techtaurant.mainserver.post.dto.PostListItemResponse
 import com.techtaurant.mainserver.post.entity.PostPeriod
+import com.techtaurant.mainserver.post.entity.PostPublishTarget
 import com.techtaurant.mainserver.post.entity.PostSortType
 import com.techtaurant.mainserver.security.SecurityConstants
 import com.techtaurant.mainserver.user.application.UserFollowService
@@ -93,6 +94,7 @@ class UserOpenApiController(
         @RequestParam(defaultValue = "ALL") period: PostPeriod,
         @RequestParam(defaultValue = "LATEST") sort: PostSortType,
         @RequestParam(required = false) categoryId: UUID?,
+        @RequestParam(required = false) publishTarget: PostPublishTarget?,
         @AuthenticationPrincipal currentUserId: UUID?,
     ): ApiResponse<CursorPageResponse<PostListItemResponse>> {
         return ApiResponse.ok(
@@ -103,6 +105,7 @@ class UserOpenApiController(
                 sortType = sort,
                 authorId = userId,
                 categoryId = categoryId,
+                publishTarget = publishTarget,
                 currentUserId = currentUserId,
             ),
         )

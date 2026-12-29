@@ -6,6 +6,7 @@ import com.techtaurant.mainserver.post.dto.PostForMessageSummary
 import com.techtaurant.mainserver.post.dto.PostForSitemap
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.PostPeriod
+import com.techtaurant.mainserver.post.entity.PostPublishTarget
 import com.techtaurant.mainserver.post.entity.PostSortType
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import java.time.Instant
@@ -129,6 +130,7 @@ interface PostRepository {
      * @param tagIds 태그 UUID 필터 (여러 개 전달 시 OR 조건)
      * @param keyword 제목 또는 본문 부분 일치 검색어 (null이면 미적용, 대소문자 무시)
      * @param organizationId 발행 조직 ID 필터 (null이면 미적용)
+     * @param publishTarget authorId 사용자의 발행 대상 필터 (null이면 미적용, statuses와 visibleToUserId 대신 viewerId에게 보이는 글만 조회)
      * @return 실제 정렬값을 포함한 게시물 목록
      */
     fun findPostsWithConditions(
@@ -144,12 +146,18 @@ interface PostRepository {
         viewerId: UUID? = null,
         keyword: String? = null,
         organizationId: UUID? = null,
+        publishTarget: PostPublishTarget? = null,
     ): List<PostWithSortValue>
 
     fun countVisiblePostsByOrganizationIds(
         organizationIds: List<UUID>,
         viewerId: UUID?,
     ): Map<UUID, Long>
+
+    fun countVisiblePostsByUserId(
+        userId: UUID,
+        viewerId: UUID?,
+    ): Map<PostPublishTarget, Long>
 
     fun findPostDetailByIdForViewer(
         postId: UUID,

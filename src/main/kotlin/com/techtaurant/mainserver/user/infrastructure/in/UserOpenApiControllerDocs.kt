@@ -9,6 +9,7 @@ import com.techtaurant.mainserver.common.swagger.ApiErrorCodeResponses
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.post.dto.PostListItemResponse
 import com.techtaurant.mainserver.post.entity.PostPeriod
+import com.techtaurant.mainserver.post.entity.PostPublishTarget
 import com.techtaurant.mainserver.post.entity.PostSortType
 import com.techtaurant.mainserver.security.jwt.JwtStatus
 import com.techtaurant.mainserver.user.dto.UserFollowCountResponse
@@ -141,6 +142,12 @@ interface UserOpenApiControllerDocs {
         @Parameter(description = "기간 필터 (WEEK: 7일, MONTH: 30일, YEAR: 365일, ALL: 전체)") period: PostPeriod,
         @Parameter(description = "정렬 기준 (LATEST: 작성일 최신순, UPDATED: 최근 수정순, VIEW: 조회순, LIKE: 추천순, COMMENT: 댓글순)") sort: PostSortType,
         @Parameter(description = "카테고리 ID 필터 (하위 카테고리의 글을 포함한다, 생략 시 전체)") categoryId: UUID?,
+        @Parameter(
+            description =
+                "발행 대상 필터 (PERSONAL: 이 사용자가 쓴 개인 글, ORGANIZATION: 이 사용자가 쓰거나 공동 저자인 조직 글, " +
+                    "생략 시 이 사용자가 쓴 글 전체)",
+        )
+        publishTarget: PostPublishTarget?,
         currentUserId: UUID?,
     ): ApiResponse<CursorPageResponse<PostListItemResponse>>
 }

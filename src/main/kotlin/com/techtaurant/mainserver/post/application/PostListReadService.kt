@@ -9,6 +9,7 @@ import com.techtaurant.mainserver.post.dto.PostListData
 import com.techtaurant.mainserver.post.dto.PostListItemResponse
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.PostPeriod
+import com.techtaurant.mainserver.post.entity.PostPublishTarget
 import com.techtaurant.mainserver.post.entity.PostSortType
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.series.infrastructure.out.SeriesPostRepository
@@ -58,6 +59,7 @@ class PostListReadService(
      * @param currentUserId 현재 로그인 사용자 ID (비회원이면 null)
      * @param authorId 작성자 필터 (null이면 전체 조회)
      * @param categoryId 카테고리 필터 (null이면 전체, authorId 지정 시에만 적용)
+     * @param publishTarget 발행 대상 필터 (null이면 작성한 글 전체, authorId 지정 시에만 적용)
      * @param tagIds 태그 UUID 필터 (여러 개 전달 시 OR 조건)
      * @param keyword 제목 또는 본문 부분 일치 검색어 (null이면 미적용)
      * @return 커서 기반 페이지 응답
@@ -70,10 +72,11 @@ class PostListReadService(
         currentUserId: UUID? = null,
         authorId: UUID? = null,
         categoryId: UUID? = null,
+        publishTarget: PostPublishTarget? = null,
         tagIds: List<UUID>? = null,
         keyword: String? = null,
     ): CursorPageResponse<PostListItemResponse> {
-        val visibilityScope = PostVisibilityScope.from(currentUserId = currentUserId, authorId = authorId)
+        val visibilityScope = PostVisibilityScope.from(currentUserId = currentUserId, authorId = authorId, publishTarget = publishTarget)
         val postPage =
             getPostPage(
                 cursor = cursor,
@@ -188,6 +191,7 @@ class PostListReadService(
                 viewerId = visibilityScope.viewerId,
                 keyword = keyword,
                 organizationId = visibilityScope.organizationId,
+                publishTarget = visibilityScope.publishTarget,
             )
         val hasNext = sortedPosts.size > size
         val contentWithSortValues = sortedPosts.take(size)

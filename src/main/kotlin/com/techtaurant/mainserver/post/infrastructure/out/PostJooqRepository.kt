@@ -4,6 +4,7 @@ import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.jooq.containsIgnoreCase
 import com.techtaurant.mainserver.jooq.tables.Categories.Companion.CATEGORIES
+import com.techtaurant.mainserver.jooq.tables.PostCoauthors.Companion.POST_COAUTHORS
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats.Companion.POST_DAILY_STATS
 import com.techtaurant.mainserver.jooq.tables.PostTags.Companion.POST_TAGS
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
@@ -20,6 +21,7 @@ import com.techtaurant.mainserver.post.dto.PostForSitemap
 import com.techtaurant.mainserver.post.entity.Category
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.PostPeriod
+import com.techtaurant.mainserver.post.entity.PostPublishTarget
 import com.techtaurant.mainserver.post.entity.PostSortType
 import com.techtaurant.mainserver.post.entity.Tag
 import com.techtaurant.mainserver.post.enums.PostStatus
@@ -217,6 +219,7 @@ class PostJooqRepository(
         viewerId: UUID?,
         keyword: String?,
         organizationId: UUID?,
+        publishTarget: PostPublishTarget?,
     ): List<PostWithSortValue> {
         val rankedPostIds =
             when (sortType) {
@@ -234,6 +237,7 @@ class PostJooqRepository(
                         viewerId,
                         keyword,
                         organizationId,
+                        publishTarget,
                     )
                 else ->
                     findStatRankedPostIds(
@@ -249,6 +253,7 @@ class PostJooqRepository(
                         viewerId,
                         keyword,
                         organizationId,
+                        publishTarget,
                     )
             }
 
@@ -274,6 +279,18 @@ class PostJooqRepository(
                 .fetch()
                 .associate { it.value1() to it.value2().toLong() }
         return organizationIds.associateWith { postCountByOrganizationId[it] ?: 0L }
+    }
+
+    override fun countVisiblePostsByUserId(
+        userId: UUID,
+        viewerId: UUID?,
+    ): Map<PostPublishTarget, Long> {
+        val postCountByTarget =
+            PostPublishTarget.entries.associateWith { publishTarget ->
+                DSL.field(DSL.selectCount().from(POSTS).where(visiblePublishTargetCondition(userId, publishTarget, viewerId)))
+            }
+        val postCounts = dsl.select(postCountByTarget.values).fetchSingle()
+        return postCountByTarget.mapValues { (_, postCount) -> requireNotNull(postCounts[postCount]).toLong() }
     }
 
     override fun findPostDetailByIdForViewer(
@@ -419,6 +436,7 @@ class PostJooqRepository(
         viewerId: UUID?,
         keyword: String?,
         organizationId: UUID?,
+        publishTarget: PostPublishTarget?,
     ): List<RankedPostId> {
         val sortField = temporalSortField(sortType)
         val conditions =
@@ -431,6 +449,7 @@ class PostJooqRepository(
                 viewerId,
                 keyword,
                 organizationId,
+                publishTarget,
             ).toMutableList()
         period.days?.let {
                 days ->
@@ -464,6 +483,7 @@ class PostJooqRepository(
         viewerId: UUID?,
         keyword: String?,
         organizationId: UUID?,
+        publishTarget: PostPublishTarget?,
     ): List<RankedPostId> {
         val sortValue = dailyStatSum(sortType)
         val conditions =
@@ -476,6 +496,7 @@ class PostJooqRepository(
                 viewerId,
                 keyword,
                 organizationId,
+                publishTarget,
             ).toMutableList()
         period.days?.let { days -> conditions += POST_DAILY_STATS.STAT_DATE.ge(statsCutoffDate(days)) }
         val cursorCondition = cursor?.let { statsCursorCondition(it, sortValue) }
@@ -500,23 +521,53 @@ class PostJooqRepository(
         viewerId: UUID?,
         keyword: String?,
         organizationId: UUID?,
+        publishTarget: PostPublishTarget?,
     ): List<Condition> {
         val conditions = mutableListOf<Condition>()
-        conditions += visibilityCondition(statuses, visibleToUserId)
-        authorId?.let { conditions += POSTS.AUTHOR_ID.eq(it) }
+        if (publishTarget != null) {
+            conditions += visiblePublishTargetCondition(requireNotNull(authorId), publishTarget, viewerId)
+        } else {
+            conditions += visibilityCondition(statuses, visibleToUserId)
+            authorId?.let { conditions += POSTS.AUTHOR_ID.eq(it) }
+            viewerId?.let { userId ->
+                conditions +=
+                    DSL.notExists(
+                        dsl.selectOne().from(USER_BANS)
+                            .where(USER_BANS.USER_ID.eq(userId).and(USER_BANS.BANNED_USER_ID.eq(POSTS.AUTHOR_ID))),
+                    )
+            }
+        }
         categoryId?.let { conditions += categoryCondition(it) }
         organizationId?.let { conditions += POSTS.ORGANIZATION_ID.eq(it) }
         keyword?.let { conditions += containsIgnoreCase(POSTS.TITLE, it).or(containsIgnoreCase(POSTS.CONTENT, it)) }
         tagIds?.takeIf { it.isNotEmpty() }?.let { ids ->
             conditions += DSL.exists(dsl.selectOne().from(POST_TAGS).where(POST_TAGS.POST_ID.eq(POSTS.ID).and(POST_TAGS.TAG_ID.`in`(ids))))
         }
-        viewerId?.let { userId ->
-            conditions +=
-                DSL.notExists(
-                    dsl.selectOne().from(USER_BANS).where(USER_BANS.USER_ID.eq(userId).and(USER_BANS.BANNED_USER_ID.eq(POSTS.AUTHOR_ID))),
+        return conditions
+    }
+
+    private fun visiblePublishTargetCondition(
+        userId: UUID,
+        publishTarget: PostPublishTarget,
+        viewerId: UUID?,
+    ): Condition = publishTargetCondition(userId, publishTarget).and(visibleToViewerCondition(viewerId))
+
+    private fun publishTargetCondition(
+        userId: UUID,
+        publishTarget: PostPublishTarget,
+    ): Condition =
+        when (publishTarget) {
+            PostPublishTarget.PERSONAL -> POSTS.ORGANIZATION_ID.isNull.and(POSTS.AUTHOR_ID.eq(userId))
+            PostPublishTarget.ORGANIZATION ->
+                POSTS.ORGANIZATION_ID.isNotNull.and(
+                    POSTS.AUTHOR_ID.eq(userId).or(isCoauthorCondition(userId)),
                 )
         }
-        return conditions
+
+    // PostgreSQL은 OR로 묶인 IN (SELECT ...)에 posts의 색인을 쓰지 못하므로 배열로 비교한다.
+    private fun isCoauthorCondition(userId: UUID): Condition {
+        val coauthoredPostIds = DSL.select(POST_COAUTHORS.POST_ID).from(POST_COAUTHORS).where(POST_COAUTHORS.USER_ID.eq(userId))
+        return POSTS.ID.eq(DSL.any(DSL.array(coauthoredPostIds)))
     }
 
     private fun categoryCondition(categoryId: UUID): Condition {
