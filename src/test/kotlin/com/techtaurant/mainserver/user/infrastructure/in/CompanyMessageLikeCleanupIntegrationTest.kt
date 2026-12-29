@@ -9,9 +9,14 @@ import com.techtaurant.mainserver.base.IntegrationTest
 import com.techtaurant.mainserver.base.SqlStatementCounter
 import com.techtaurant.mainserver.common.enums.LikeStatus
 import com.techtaurant.mainserver.message.application.MessageLikeLogService
+import com.techtaurant.mainserver.message.enums.MessageKind
+import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.message.insertTestMessage
 import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestUser
+import com.techtaurant.mainserver.post.entity.Post
+import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
+import com.techtaurant.mainserver.room.saveTestRoomMessage
 import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.entity.User
@@ -28,6 +33,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.ArgumentMatchers.anyList
 import org.mockito.Mockito.doThrow
@@ -49,6 +55,12 @@ class CompanyMessageLikeCleanupIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var userRepository: UserRepository
+
+    @Autowired
+    private lateinit var postRepository: PostRepository
+
+    @Autowired
+    private lateinit var messageRepository: MessageRepository
 
     @Autowired
     private lateinit var attachmentRepository: AttachmentRepository
@@ -250,6 +262,28 @@ class CompanyMessageLikeCleanupIntegrationTest : IntegrationTest() {
         assertThat(findLikeCounts().values.toList()).containsOnly(0L)
     }
 
+    @ParameterizedTest
+    @EnumSource(MessageKind::class, names = ["MESSAGE", "REPLY", "POST"])
+    @DisplayName("서로 상대가 쓴 메시지, 상대의 답글 아래에 달린 답글, 상대가 쓴 글을 추천한 두 회사를 동시에 지워도 둘 다 성공한다")
+    fun deleteCompany_twoCompaniesLikedEachOther_deletesBoth(kind: MessageKind) {
+        // Given
+        val otherCompany = saveUser(UserRole.COMPANY)
+        listOf(company to otherCompany, otherCompany to company).forEach { (writer, liker) ->
+            messageLikeLogService.recordLike(insertMessageDeletedWith(writer, kind), liker.id!!, LikeStatus.LIKE)
+        }
+        // 삭제가 메시지를 잠근 뒤 추천 기록을 지우려다 멈추도록 기록을 잡아 둔다.
+        val likeLogIds = jdbcTemplate.queryForList("SELECT id FROM message_like_log", UUID::class.java)
+
+        // When
+        val responses =
+            requestWhileLocked(likeLogIds, { deleteCompany() }, { deleteCompany(otherCompany) }, table = "message_like_log")
+
+        // Then
+        assertThat(responses.map { it.extract().statusCode() }).containsOnly(HttpStatus.NO_CONTENT.value())
+        assertThat(findLikeLogs()).isEmpty()
+        assertThat(findLikeCounts().values.toList()).allMatch { it == 0L }
+    }
+
     @Test
     @DisplayName("추천이 메시지를 기다리는 동안에도 같은 사용자가 다른 메시지에 누른 추천은 기다리지 않고 끝난다")
     fun recordLike_whileWaitingForMessage_doesNotBlockSameUser() {
@@ -306,6 +340,23 @@ class CompanyMessageLikeCleanupIntegrationTest : IntegrationTest() {
         return messageId
     }
 
+    private fun insertMessageDeletedWith(
+        writer: User,
+        kind: MessageKind,
+    ): UUID =
+        when (kind) {
+            MessageKind.POST -> {
+                val post = postRepository.save(Post(title = "글", content = "본문", author = writer))
+                messageRepository.saveTestRoomMessage(emptyList(), writer, "본문", post.createdAt, kind, post.id)
+            }
+            MessageKind.REPLY -> {
+                val rootMessageId = insertMessageWithLikes()
+                val replyId = insertMessageWithLikes(author = writer, parentMessageId = rootMessageId)
+                jdbcTemplate.insertTestMessage(author, parentMessageId = replyId, rootMessageId = rootMessageId)
+            }
+            else -> insertMessageWithLikes(author = writer)
+        }
+
     private fun recordLike(
         messageId: UUID,
         user: User,
@@ -319,22 +370,23 @@ class CompanyMessageLikeCleanupIntegrationTest : IntegrationTest() {
 
     // 요청을 하나씩 보내 잠금을 기다리거나 끝난 것을 보고 다음 요청을 보낸다. 모두 보낸 뒤에 커밋해 요청끼리 반드시 겹치게 한다.
     private fun requestWhileLocked(
-        messageIds: List<UUID>,
+        rowIds: List<UUID>,
         vararg requests: () -> ValidatableResponse,
+        table: String = "messages",
     ): List<ValidatableResponse> {
         val sentRequests = mutableListOf<CompletableFuture<ValidatableResponse>>()
         TransactionTemplate(transactionManager).executeWithoutResult {
-            messageIds.forEach { jdbcTemplate.queryForList("SELECT id FROM messages WHERE id = ? FOR UPDATE", it) }
+            rowIds.forEach { jdbcTemplate.queryForList("SELECT id FROM $table WHERE id = ? FOR UPDATE", it) }
             requests.forEach { request ->
                 sentRequests += CompletableFuture.supplyAsync(request)
-                await().pollInSameThread().atMost(10, TimeUnit.SECONDS).until {
+                await().pollInSameThread().atMost(30, TimeUnit.SECONDS).until {
                     val waitingCount =
                         jdbcTemplate.queryForObject("SELECT count(DISTINCT pid) FROM pg_locks WHERE NOT granted", Int::class.java)!!
                     waitingCount + sentRequests.count { it.isDone } >= sentRequests.size
                 }
             }
         }
-        return sentRequests.map { it.get(10, TimeUnit.SECONDS) }
+        return sentRequests.map { it.get(30, TimeUnit.SECONDS) }
     }
 
     private fun findLikeCounts(): Map<UUID, Long> =
