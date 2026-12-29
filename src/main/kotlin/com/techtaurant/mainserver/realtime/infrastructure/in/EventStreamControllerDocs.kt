@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.MediaType
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import java.util.UUID
@@ -42,5 +43,6 @@ interface EventStreamControllerDocs {
     fun openEventStream(
         userId: UUID,
         @Parameter(description = "페이지를 열 때 만든 UUID. 같은 값으로 다시 열면 이전 연결이 닫힙니다") connectionId: UUID,
+        @Parameter(hidden = true) request: HttpServletRequest,
     ): SseEmitter
 }

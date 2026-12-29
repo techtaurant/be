@@ -11,6 +11,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler
 
 const val REALTIME_HEARTBEAT_TASK_SCHEDULER = "realtimeHeartbeatTaskScheduler"
 const val REALTIME_SEND_TASK_EXECUTOR = "realtimeSendTaskExecutor"
+const val REALTIME_SEND_TIMEOUT_TASK_SCHEDULER = "realtimeSendTimeoutTaskScheduler"
 const val REALTIME_AFTER_COMMIT_TASK_EXECUTOR = "realtimeAfterCommitTaskExecutor"
 
 @Configuration(proxyBeanMethods = false)
@@ -31,6 +32,16 @@ class RealtimeConfig {
         ThreadPoolTaskExecutor().apply {
             corePoolSize = 4
             setThreadNamePrefix("realtime-send-")
+        }
+
+    // 컨텍스트가 닫히기 시작해도 보내던 이벤트의 제한 시간은 지켜야 톰캣이 열린 요청을 오래 기다리지 않는다.
+    @Bean(name = [REALTIME_SEND_TIMEOUT_TASK_SCHEDULER], defaultCandidate = false)
+    fun realtimeSendTimeoutTaskScheduler(): ThreadPoolTaskScheduler =
+        ThreadPoolTaskScheduler().apply {
+            poolSize = 1
+            isRemoveOnCancelPolicy = true
+            setAcceptTasksAfterContextClose(true)
+            setThreadNamePrefix("realtime-send-timeout-")
         }
 
     @Bean(name = [REALTIME_AFTER_COMMIT_TASK_EXECUTOR], defaultCandidate = false)
