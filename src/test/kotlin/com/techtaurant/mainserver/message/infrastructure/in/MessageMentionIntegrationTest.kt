@@ -116,6 +116,19 @@ class MessageMentionIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("본문에서 보이지 않는 공백으로, 이어 쓴 문단에서 바깥 괄호로 끝난 주소 바로 뒤에 쓴 아이디도 언급된다")
+    fun createMessage_handleRightAfterUrl_returnsMention() {
+        // Given
+        val expectedMentions = listOf(mentionOf(minjun), mentionOf(hana))
+
+        // When
+        val message = createMessage("https://example.com\uFEFF@minjun", continuedContents = listOf("(https://example.com/a)@hana"))
+
+        // Then
+        assertThat(message.mentions()).containsExactlyInAnyOrderElementsOf(expectedMentions)
+    }
+
+    @Test
     @DisplayName("아무도 부르지 않은 메시지와, 답글에 단 답글은 언급이 null이 아니라 빈 배열이다")
     fun createMessage_noHandle_returnsEmptyMentions() {
         // When
