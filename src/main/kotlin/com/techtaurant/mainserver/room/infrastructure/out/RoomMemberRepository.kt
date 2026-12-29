@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.room.infrastructure.out
 
 import com.techtaurant.mainserver.room.entity.RoomMember
+import java.time.Instant
 import java.util.UUID
 
 interface RoomMemberRepository {
@@ -18,6 +19,13 @@ interface RoomMemberRepository {
     fun unmute(
         roomId: UUID,
         userId: UUID,
+    )
+
+    /** 참여한 방의 읽은 위치를 앞으로만 옮긴다. */
+    fun advanceLastReadAt(
+        roomId: UUID,
+        userId: UUID,
+        lastReadAt: Instant,
     )
 
     fun findTagIdsWithMembers(tagIds: Collection<UUID>): Set<UUID>

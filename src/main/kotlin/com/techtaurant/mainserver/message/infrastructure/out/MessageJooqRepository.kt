@@ -143,6 +143,17 @@ class MessageJooqRepository(
             .groupBy({ it.value1()!! }, { it.value2()!! })
     }
 
+    override fun findPostedAt(
+        messageId: UUID,
+        roomId: UUID,
+    ): Instant? =
+        dsl.select(MESSAGE_ROOMS.CREATED_AT_UTC)
+            .from(MESSAGE_ROOMS)
+            .where(MESSAGE_ROOMS.MESSAGE_ID.eq(messageId))
+            .and(MESSAGE_ROOMS.TAG_ID.eq(roomId))
+            .fetchOne(MESSAGE_ROOMS.CREATED_AT_UTC)
+            ?.toInstant()
+
     override fun findRoomsByMessageIds(messageIds: Collection<UUID>): Map<UUID, List<MessageRoomResponse>> {
         if (messageIds.isEmpty()) {
             return emptyMap()

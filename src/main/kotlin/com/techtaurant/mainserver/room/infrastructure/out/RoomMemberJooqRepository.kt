@@ -9,6 +9,7 @@ import org.jooq.DSLContext
 import org.jooq.InsertSetMoreStep
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
@@ -73,6 +74,22 @@ class RoomMemberJooqRepository(
             .where(ROOM_MEMBERS.TAG_ID.eq(roomId))
             .and(ROOM_MEMBERS.USER_ID.eq(userId))
             .and(ROOM_MEMBERS.IS_MUTED.eq(true))
+            .execute()
+    }
+
+    override fun advanceLastReadAt(
+        roomId: UUID,
+        userId: UUID,
+        lastReadAt: Instant,
+    ) {
+        val lastReadAtUtc = lastReadAt.atOffset(ZoneOffset.UTC)
+        dsl.update(ROOM_MEMBERS)
+            .set(ROOM_MEMBERS.LAST_READ_AT_UTC, lastReadAtUtc)
+            .set(ROOM_MEMBERS.UPDATED_AT_UTC, OffsetDateTime.now(ZoneOffset.UTC))
+            .where(ROOM_MEMBERS.TAG_ID.eq(roomId))
+            .and(ROOM_MEMBERS.USER_ID.eq(userId))
+            .and(ROOM_MEMBERS.JOINED_AT_UTC.isNotNull)
+            .and(ROOM_MEMBERS.LAST_READ_AT_UTC.lt(lastReadAtUtc))
             .execute()
     }
 

@@ -1,6 +1,8 @@
 package com.techtaurant.mainserver.room.application
 
 import com.techtaurant.mainserver.common.exception.ApiException
+import com.techtaurant.mainserver.message.enums.MessageStatus
+import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.room.entity.RoomMember
 import com.techtaurant.mainserver.room.enums.RoomStatus
 import com.techtaurant.mainserver.room.infrastructure.out.RoomMemberRepository
@@ -17,6 +19,7 @@ class RoomMembershipService(
     private val roomRepository: RoomRepository,
     private val roomMemberRepository: RoomMemberRepository,
     private val userRepository: UserRepository,
+    private val messageRepository: MessageRepository,
 ) {
     @Transactional
     fun joinRoom(
@@ -59,6 +62,19 @@ class RoomMembershipService(
         validateRoomExists(roomId)
 
         roomMemberRepository.unmute(roomId, userId)
+    }
+
+    @Transactional
+    fun markRoomRead(
+        userId: UUID,
+        roomId: UUID,
+        lastReadMessageId: UUID,
+    ) {
+        validateRoomExists(roomId)
+        val lastReadAt =
+            messageRepository.findPostedAt(lastReadMessageId, roomId) ?: throw ApiException(MessageStatus.MESSAGE_NOT_FOUND)
+
+        roomMemberRepository.advanceLastReadAt(roomId, userId, lastReadAt)
     }
 
     @Transactional
