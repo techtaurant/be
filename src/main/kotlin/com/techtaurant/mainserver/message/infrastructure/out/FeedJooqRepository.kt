@@ -1,6 +1,9 @@
 package com.techtaurant.mainserver.message.infrastructure.out
 
 import com.techtaurant.mainserver.jooq.tables.Messages.Companion.MESSAGES
+import com.techtaurant.mainserver.jooq.tables.OrganizationFollows.Companion.ORGANIZATION_FOLLOWS
+import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
+import com.techtaurant.mainserver.jooq.tables.UserFollows.Companion.USER_FOLLOWS
 import com.techtaurant.mainserver.message.dto.FeedCursor
 import com.techtaurant.mainserver.message.enums.FeedPeriod
 import com.techtaurant.mainserver.message.enums.FeedSortType
@@ -26,6 +29,7 @@ class FeedJooqRepository(
         period: FeedPeriod,
         cursor: FeedCursor?,
         limit: Int,
+        followerId: UUID?,
     ): List<FeedCursor> {
         val countField = countFieldOf(sort)
         val orderFields = listOfNotNull(countField, MESSAGES.CREATED_AT_UTC, MESSAGES.ID)
@@ -35,6 +39,7 @@ class FeedJooqRepository(
             .and(isKindIn(kinds))
             .and(isCreatedWithin(period))
             .and(isAfter(cursor, countField))
+            .and(isFollowedBy(followerId))
             .orderBy(orderFields.map { it.desc() })
             .limit(limit)
             .fetch {
@@ -66,6 +71,28 @@ class FeedJooqRepository(
     private fun isCreatedWithin(period: FeedPeriod): Condition {
         val days = period.days ?: return DSL.noCondition()
         return MESSAGES.CREATED_AT_UTC.ge(Instant.now().minus(days, ChronoUnit.DAYS).atOffset(ZoneOffset.UTC))
+    }
+
+    private fun isFollowedBy(followerId: UUID?): Condition {
+        if (followerId == null) {
+            return DSL.noCondition()
+        }
+        val followsAuthor =
+            DSL.exists(
+                DSL.selectOne()
+                    .from(USER_FOLLOWS)
+                    .where(USER_FOLLOWS.FOLLOWER_ID.eq(followerId))
+                    .and(USER_FOLLOWS.FOLLOWING_ID.eq(MESSAGES.AUTHOR_ID)),
+            )
+        val followsPostOrganization =
+            DSL.exists(
+                DSL.selectOne()
+                    .from(POSTS)
+                    .join(ORGANIZATION_FOLLOWS).on(ORGANIZATION_FOLLOWS.ORGANIZATION_ID.eq(POSTS.ORGANIZATION_ID))
+                    .where(POSTS.ID.eq(MESSAGES.POST_ID))
+                    .and(ORGANIZATION_FOLLOWS.USER_ID.eq(followerId)),
+            )
+        return followsAuthor.or(MESSAGES.KIND.eq(MessageKind.POST).and(followsPostOrganization))
     }
 
     private fun isAfter(
