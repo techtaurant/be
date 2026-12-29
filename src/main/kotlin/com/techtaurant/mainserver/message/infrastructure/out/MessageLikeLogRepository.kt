@@ -12,6 +12,8 @@ interface MessageLikeLogRepository {
         userId: UUID,
     )
 
+    fun deleteAllByUserIdAndRevertLikeCount(userId: UUID)
+
     fun findByMessageIdInAndUserId(
         messageIds: Collection<UUID>,
         userId: UUID,

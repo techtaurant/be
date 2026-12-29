@@ -25,6 +25,13 @@ class UserJooqRepository(
     override fun findByIdForUpdate(id: UUID): Optional<User> =
         Optional.ofNullable(dsl.selectFrom(USERS).where(USERS.ID.eq(id)).forNoKeyUpdate().fetchOne()?.toUser())
 
+    // FOR NO KEY UPDATE는 외래 키 검사와 existsByIdForKeyShare의 FOR KEY SHARE를 막지 못한다.
+    override fun findByIdForDelete(id: UUID): Optional<User> =
+        Optional.ofNullable(dsl.selectFrom(USERS).where(USERS.ID.eq(id)).forUpdate().fetchOne()?.toUser())
+
+    override fun existsByIdForKeyShare(id: UUID): Boolean =
+        dsl.select(USERS.ID).from(USERS).where(USERS.ID.eq(id)).forKeyShare().fetchOne() != null
+
     override fun findAllById(ids: Iterable<UUID>): List<User> {
         val userIds = ids.toList()
         if (userIds.isEmpty()) {

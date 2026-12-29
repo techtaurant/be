@@ -2,9 +2,11 @@ package com.techtaurant.mainserver.message.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.jooq.tables.MessageLikeLog.Companion.MESSAGE_LIKE_LOG
+import com.techtaurant.mainserver.jooq.tables.Messages.Companion.MESSAGES
 import com.techtaurant.mainserver.jooq.tables.records.MessageLikeLogRecord
 import com.techtaurant.mainserver.message.entity.MessageLikeLog
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import java.time.ZoneOffset
 import java.util.UUID
@@ -35,6 +37,22 @@ class MessageLikeLogJooqRepository(
     ) {
         dsl.deleteFrom(MESSAGE_LIKE_LOG)
             .where(MESSAGE_LIKE_LOG.MESSAGE_ID.eq(messageId).and(MESSAGE_LIKE_LOG.USER_ID.eq(userId)))
+            .execute()
+    }
+
+    override fun deleteAllByUserIdAndRevertLikeCount(userId: UUID) {
+        val deletedLogs =
+            DSL.name("deleted_logs").`as`(
+                dsl.deleteFrom(MESSAGE_LIKE_LOG)
+                    .where(MESSAGE_LIKE_LOG.USER_ID.eq(userId))
+                    .returning(MESSAGE_LIKE_LOG.MESSAGE_ID, MESSAGE_LIKE_LOG.IS_LIKED),
+            )
+        val score = DSL.`when`(deletedLogs.field(MESSAGE_LIKE_LOG.IS_LIKED)!!.isTrue, 1L).otherwise(-1L)
+        dsl.with(deletedLogs)
+            .update(MESSAGES)
+            .set(MESSAGES.LIKE_COUNT, MESSAGES.LIKE_COUNT.minus(score))
+            .from(deletedLogs)
+            .where(MESSAGES.ID.eq(deletedLogs.field(MESSAGE_LIKE_LOG.MESSAGE_ID)))
             .execute()
     }
 

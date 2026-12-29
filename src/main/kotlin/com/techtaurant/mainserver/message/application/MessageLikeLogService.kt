@@ -26,7 +26,8 @@ class MessageLikeLogService(
         likeStatus: LikeStatus,
     ): Boolean {
         // 탈퇴한 사용자의 토큰도 인증 필터를 통과하므로 기록하기 전에 사용자가 있는지 확인한다.
-        if (!userRepository.existsById(userId)) {
+        // 계정 삭제가 사용자, 메시지 순서로 잠그므로 여기서도 메시지보다 사용자를 먼저 잠근다.
+        if (!userRepository.existsByIdForKeyShare(userId)) {
             throw ApiException(UserStatus.USER_NOT_FOUND)
         }
         messageAccessService.getAccessibleMessage(messageId, userId)
@@ -46,6 +47,12 @@ class MessageLikeLogService(
         }
         messageRepository.addLikeCount(messageId, difference)
         return true
+    }
+
+    @Transactional
+    fun deleteLikesByUserId(userId: UUID) {
+        messageRepository.lockLikedMessages(userId)
+        messageLikeLogRepository.deleteAllByUserIdAndRevertLikeCount(userId)
     }
 
     private fun findLikeStatus(
