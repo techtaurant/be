@@ -29,6 +29,11 @@ interface MessageRepository {
         difference: Long,
     )
 
+    fun addRepostCount(
+        id: UUID,
+        difference: Long,
+    )
+
     fun findById(id: UUID): Message?
 
     fun findByIdForUpdate(id: UUID): Message?

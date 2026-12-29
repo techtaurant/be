@@ -42,6 +42,12 @@ data class MessageResponse(
     @field:Schema(description = "리포스트 수", example = "0", requiredMode = Schema.RequiredMode.REQUIRED)
     val repostCount: Long,
     @field:Schema(
+        description = "보는 사람이 리포스트했는지. 로그인하지 않았거나 답글이면 false입니다",
+        example = "false",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val isReposted: Boolean = false,
+    @field:Schema(
         description = "답글이 달린 부모 메시지 ID. 맨 위 메시지는 null입니다",
         requiredMode = Schema.RequiredMode.NOT_REQUIRED,
         nullable = true,
