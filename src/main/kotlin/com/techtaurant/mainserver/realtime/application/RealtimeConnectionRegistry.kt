@@ -26,6 +26,7 @@ class RealtimeConnectionRegistry(
     fun openConnection(
         userId: UUID,
         connectionId: UUID,
+        sendWithinTimeout: (send: () -> Unit) -> Unit = { send -> send() },
     ): RealtimeConnection {
         val connection =
             RealtimeConnection(
@@ -34,6 +35,7 @@ class RealtimeConnectionRegistry(
                 connectedEvent = createConnectedEvent(),
                 sendExecutor = sendExecutor,
                 onSendFailure = ::remove,
+                sendWithinTimeout = sendWithinTimeout,
             )
         connection.emitter.onCompletion { remove(connection) }
 
@@ -95,7 +97,7 @@ class RealtimeConnectionRegistry(
     }
 
     // 같은 키로 새로 등록된 연결은 남긴다.
-    private fun remove(connection: RealtimeConnection) {
+    fun remove(connection: RealtimeConnection) {
         connections.remove(connection.key, connection)
     }
 

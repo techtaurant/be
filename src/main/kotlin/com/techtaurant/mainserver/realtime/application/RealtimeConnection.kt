@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.realtime.application
 
+import org.springframework.http.server.ServerHttpResponse
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import java.io.IOException
 import java.time.Duration
@@ -15,15 +16,26 @@ class RealtimeConnection(
     connectedEvent: SseEmitter.SseEventBuilder,
     private val sendExecutor: Executor,
     private val onSendFailure: (RealtimeConnection) -> Unit,
+    private val sendWithinTimeout: (send: () -> Unit) -> Unit,
 ) {
-    val emitter = SseEmitter(lifetime.toMillis())
-    private val pendingEvents = ArrayDeque(listOf(connectedEvent))
+    val emitter: SseEmitter =
+        object : SseEmitter(lifetime.toMillis()) {
+            // 전송 제한 시간이 소켓을 끊으므로, 응답이 끝난 소켓을 다음 요청이 다시 쓰지 않게 한다.
+            override fun extendResponse(outputMessage: ServerHttpResponse) {
+                super.extendResponse(outputMessage)
+                outputMessage.headers.setConnection("close")
+            }
+        }
+    private val pendingEvents = ArrayDeque<SseEmitter.SseEventBuilder>()
     private var isSending = false
     private var isClosed = false
 
     init {
         // 이 콜백이 끝나기 전에 complete()를 부르지 않으면 AsyncRequestTimeoutException이 ERROR로 남는다.
         emitter.onTimeout { emitter.complete() }
+        // 여기서 끝내지 않으면 제한 시간에 끊긴 전송의 예외가 전역 예외 처리까지 가서 ERROR로 남는다.
+        emitter.onError { emitter.complete() }
+        emitter.send(connectedEvent)
     }
 
     fun enqueue(event: SseEmitter.SseEventBuilder): Boolean {
@@ -60,12 +72,17 @@ class RealtimeConnection(
 
     private fun sendPendingEvents() {
         try {
-            generateSequence { takeNextEvent() }.forEach { emitter.send(it) }
+            generateSequence { takeNextEvent() }.forEach { event -> sendWithinTimeout { emitter.send(event) } }
         } catch (_: IOException) {
             // 뒷정리는 서블릿 컨테이너가 하므로 complete()를 부르지 않는다.
             onSendFailure(this)
             return
         } catch (_: IllegalStateException) {
+            onSendFailure(this)
+            emitter.complete()
+            return
+        } catch (_: RejectedExecutionException) {
+            // 제한 시간 스케줄러도 서버를 종료할 때만 거절한다.
             onSendFailure(this)
             emitter.complete()
             return
