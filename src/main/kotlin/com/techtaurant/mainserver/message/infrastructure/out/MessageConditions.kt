@@ -37,7 +37,9 @@ object MessageConditions {
                 .from(POSTS)
                 .where(POSTS.ID.eq(messages.POST_ID))
                 .and(visibleToViewerCondition(viewerId = null))
-                .and(isNotBannedBy(viewerId, POSTS.AUTHOR_ID)),
+                .and(isNotBannedBy(viewerId, POSTS.AUTHOR_ID))
+                // 없으면 PostgreSQL이 한 쪽을 읽을 때마다 글 표를 통째로 읽는다.
+                .offset(0),
         )
 
     private fun isNotBannedBy(
