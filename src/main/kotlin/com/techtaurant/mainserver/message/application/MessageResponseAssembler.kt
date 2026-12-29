@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.message.application
 
 import com.techtaurant.mainserver.common.enums.LikeStatus
+import com.techtaurant.mainserver.message.dto.MessagePostSummaryResponse
 import com.techtaurant.mainserver.message.dto.MessageResponse
 import com.techtaurant.mainserver.message.entity.Message
 import com.techtaurant.mainserver.message.infrastructure.out.MessageLikeLogRepository
@@ -39,7 +40,9 @@ class MessageResponseAssembler(
         val roomsByMessageId = messageRepository.findRoomsByMessageIds(messages.map { it.topMessageId() }.distinct())
         val likeStatusByMessageId = findLikeStatuses(messages, viewerId)
         val mentionsByMessageId = messageMentionRepository.findByMessageIds(messages.map { it.id!! })
-        val postSummaryById = messagePostSummaryReadService.getPostSummaries(messages.mapNotNull { it.postId }.distinct())
+        val postSummaryById =
+            messagePostSummaryReadService.getPostSummaries(messages.mapNotNull { it.postId }.distinct())
+                .mapValues { (_, postSummary) -> selectVisibleCoauthors(postSummary, bannedUserIds) }
 
         return messages.map { message ->
             MessageResponse(
@@ -62,6 +65,11 @@ class MessageResponseAssembler(
             )
         }.map { if (it.author.id in bannedUserIds) maskBannedReply(it) else maskBannedMentions(it, bannedUserIds) }
     }
+
+    private fun selectVisibleCoauthors(
+        postSummary: MessagePostSummaryResponse,
+        bannedUserIds: Set<UUID>,
+    ): MessagePostSummaryResponse = postSummary.copy(coauthors = postSummary.coauthors.filterNot { it.id in bannedUserIds })
 
     // 아이디는 바뀔 수 있어 쓸 때 저장한 언급으로 누구를 가릴지 정한다.
     private fun maskBannedMentions(
