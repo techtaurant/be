@@ -78,6 +78,9 @@ class FeedReadService(
         messageIds: List<UUID>,
         viewerId: UUID?,
     ): List<FeedMessageResponse> {
+        if (messageIds.isEmpty()) {
+            return emptyList()
+        }
         val messageById = messageRepository.findByIds(messageIds).associateBy { it.id }
         val messages = messageResponseAssembler.assemble(messageIds.map { messageById.getValue(it) }, viewerId)
         val replyAuthorsByMessageId = messageReplyAuthorReadService.getReplyAuthors(messageIds, viewerId)
