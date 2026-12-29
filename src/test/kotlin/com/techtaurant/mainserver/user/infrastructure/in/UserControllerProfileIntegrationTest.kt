@@ -1,11 +1,18 @@
 package com.techtaurant.mainserver.user.infrastructure.`in`
 
+import com.techtaurant.mainserver.attachment.application.S3StorageService
+import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
+import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
 import com.techtaurant.mainserver.attachment.infrastructure.out.AttachmentRepository
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.organization.requestAs
+import com.techtaurant.mainserver.organization.saveTestAttachment
+import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.security.jwt.JwtConstants
 import com.techtaurant.mainserver.security.jwt.JwtStatus
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
+import com.techtaurant.mainserver.user.application.UserWriteService
 import com.techtaurant.mainserver.user.dto.UpdateUserRequest
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserRole
@@ -14,14 +21,31 @@ import com.techtaurant.mainserver.user.infrastructure.out.UserBanRepository
 import com.techtaurant.mainserver.user.infrastructure.out.UserFollowRepository
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import io.restassured.RestAssured.given
+import io.restassured.response.ValidatableResponse
+import org.assertj.core.api.Assertions.assertThat
+import org.awaitility.Awaitility.await
 import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.hasEntry
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
+import org.mockito.ArgumentMatchers.anyLong
+import org.mockito.ArgumentMatchers.anyString
+import org.mockito.Mockito.doReturn
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 @DisplayName("UserController profile 통합 테스트")
 class UserControllerProfileIntegrationTest : IntegrationTest() {
@@ -39,6 +63,18 @@ class UserControllerProfileIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var jwtTokenProvider: JwtTokenProvider
+
+    @Autowired
+    private lateinit var userWriteService: UserWriteService
+
+    @Autowired
+    private lateinit var transactionManager: PlatformTransactionManager
+
+    @Autowired
+    private lateinit var jdbcTemplate: JdbcTemplate
+
+    @MockitoBean
+    private lateinit var s3StorageService: S3StorageService
 
     private lateinit var testUser: User
     private lateinit var accessToken: String
@@ -140,5 +176,215 @@ class UserControllerProfileIntegrationTest : IntegrationTest() {
             .statusCode(HttpStatus.UNAUTHORIZED.value())
             .body("status", equalTo(JwtStatus.AUTHENTICATION_REQUIRED.getCustomStatusCode()))
             .body("message", equalTo("認証が必要です"))
+    }
+
+    @Test
+    @DisplayName("줄바꿈이 든 소개를 저장한 뒤 이름만 바꾸면 소개가 남고, 빈 소개를 보내면 소개가 지워진다")
+    fun updateMe_bioSavedThenOmittedThenEmpty_keepsThenClearsBio() {
+        // Given
+        val bio = "DB와 로그를 봅니다\n\n주말에는 글을 씁니다"
+
+        // When
+        val bioAfterSave = updateMe(UpdateUserRequest(bio = "  $bio\n")).bio
+        val bioAfterRename = updateMe(UpdateUserRequest(name = "새이름")).bio
+        val bioAfterClear = updateMe(UpdateUserRequest(bio = "")).bio
+
+        // Then
+        assertAll(
+            { assertThat(bioAfterSave).isEqualTo(bio) },
+            { assertThat(bioAfterRename).isEqualTo(bio) },
+            { assertThat(bioAfterClear).isNull() },
+        )
+    }
+
+    @Test
+    @DisplayName("공백뿐인 소개를 보내면 소개가 지워진다")
+    fun updateMe_blankBio_clearsBio() {
+        // Given
+        saveTestUserWith(bio = "기존 소개")
+
+        // When
+        val updatedUser = updateMe(UpdateUserRequest(bio = " \n "))
+
+        // Then
+        assertThat(updatedUser.bio).isNull()
+    }
+
+    @Test
+    @DisplayName("이모지 30개인 이름과 이모지 160개인 소개는 앞뒤 공백을 빼고 저장된다")
+    fun updateMe_longestEmojiNameAndBio_savesTrimmedNameAndBio() {
+        // Given
+        val longestName = "😀".repeat(30)
+        val longestBio = "😀".repeat(160)
+
+        // When
+        val updatedUser = updateMe(UpdateUserRequest(name = " $longestName ", bio = " $longestBio "))
+
+        // Then
+        assertAll(
+            { assertThat(updatedUser.name).isEqualTo(longestName) },
+            { assertThat(updatedUser.bio).isEqualTo(longestBio) },
+        )
+    }
+
+    @Test
+    @DisplayName("앞뒤 공백을 뺀 소개가 161자면 400을 받고 이름과 소개가 모두 그대로다")
+    fun updateMe_bioLongerThanLimit_returnsBadRequestAndChangesNothing() {
+        // Given
+        saveTestUserWith(bio = "기존 소개")
+
+        // When
+        val response = patchMe(UpdateUserRequest(name = "새이름", bio = " ${"가".repeat(161)} "))
+
+        // Then
+        response.statusCode(HttpStatus.BAD_REQUEST.value()).body("status", equalTo(BAD_REQUEST_STATUS))
+        val unchangedUser = findTestUser()
+        assertAll(
+            { assertThat(unchangedUser.name).isEqualTo("테스트사용자") },
+            { assertThat(unchangedUser.bio).isEqualTo("기존 소개") },
+        )
+    }
+
+    @ParameterizedTest(name = "지금 이름이 {0}자")
+    @ValueSource(ints = [6, 40])
+    @DisplayName("이름을 31자로 바꾸면 지금 이름의 길이와 관계없이 400을 받고 이름이 그대로다")
+    fun updateMe_nameLongerThanLimit_returnsBadRequestAndKeepsName(currentNameLength: Int) {
+        // Given
+        val currentName = "가".repeat(currentNameLength)
+        saveTestUserWith(name = currentName)
+
+        // When
+        val response = patchMe(UpdateUserRequest(name = "나".repeat(31)))
+
+        // Then
+        response.statusCode(HttpStatus.BAD_REQUEST.value()).body("status", equalTo(BAD_REQUEST_STATUS))
+        assertThat(findTestUser().name).isEqualTo(currentName)
+    }
+
+    @ParameterizedTest(name = "저장된 이름의 앞뒤=[{0}], 보낸 이름의 앞뒤=[{1}] (null은 생략)")
+    @CsvSource("'',", "'',''", "' ',''", "'',' '")
+    @DisplayName("이름이 40자인 사람이 이름을 생략하거나 지금 이름을 그대로 보내면 이름은 그대로이고 소개와 사진만 바뀐다")
+    fun updateMe_longNameOmittedOrUnchanged_updatesOnlyBioAndProfileImage(
+        storedNamePadding: String,
+        sentNamePadding: String?,
+    ) {
+        // Given
+        doReturn("https://cdn.example.com/profile.png").`when`(s3StorageService).generatePresignedDownloadUrl(anyString(), anyLong())
+        val longName = "가".repeat(40)
+        val storedName = storedNamePadding + longName + storedNamePadding
+        saveTestUserWith(name = storedName, bio = "기존 소개")
+        val newProfileImageId = saveProfileImage()
+
+        // When
+        val updatedUser =
+            updateMe(
+                UpdateUserRequest(
+                    name = sentNamePadding?.let { it + longName + it },
+                    bio = "새 소개",
+                    serviceProfileImageAttachmentId = newProfileImageId.toString(),
+                ),
+            )
+
+        // Then
+        assertAll(
+            { assertThat(updatedUser.name).isEqualTo(storedName) },
+            { assertThat(updatedUser.bio).isEqualTo("새 소개") },
+            { assertThat(updatedUser.serviceProfileImageAttachmentId).isEqualTo(newProfileImageId) },
+        )
+    }
+
+    @Test
+    @DisplayName("다른 사람이 쓰는 이름을 새 소개, 새 사진과 함께 보내면 409와 1009를 받고 소개와 사진도 그대로다")
+    fun updateMe_nameTakenByAnotherUser_keepsBioAndProfileImage() {
+        // Given
+        userRepository.saveTestUser(name = "중복닉네임")
+        val currentProfileImageId = saveProfileImage()
+        saveTestUserWith(bio = "기존 소개", profileImageId = currentProfileImageId)
+        val newProfileImageId = saveProfileImage()
+
+        // When
+        val response =
+            patchMe(
+                UpdateUserRequest(
+                    name = "중복닉네임",
+                    bio = "새 소개",
+                    serviceProfileImageAttachmentId = newProfileImageId.toString(),
+                ),
+            )
+
+        // Then
+        response.statusCode(HttpStatus.CONFLICT.value()).body("status", equalTo(USER_NAME_ALREADY_EXISTS_STATUS))
+        val unchangedUser = findTestUser()
+        assertAll(
+            { assertThat(unchangedUser.name).isEqualTo("테스트사용자") },
+            { assertThat(unchangedUser.bio).isEqualTo("기존 소개") },
+            { assertThat(unchangedUser.serviceProfileImageAttachmentId).isEqualTo(currentProfileImageId) },
+            { assertThat(attachmentRepository.existsById(currentProfileImageId)).isTrue() },
+        )
+    }
+
+    @Test
+    @DisplayName("이름을 바꾸는 요청과 소개를 바꾸는 요청이 겹쳐도 두 값이 모두 남는다")
+    fun updateMe_nameAndBioChangedByOverlappingRequests_keepsBothChanges() {
+        // Given
+        saveTestUserWith(bio = "기존 소개")
+
+        // When
+        val bioRequest =
+            TransactionTemplate(transactionManager).execute {
+                // 이름을 바꾼 요청이 아직 커밋하지 않은 순간에 소개를 바꾸는 요청이 끼어들게 한다.
+                userWriteService.updateMe(testUser.id!!, UpdateUserRequest(name = "새이름"))
+                CompletableFuture
+                    .supplyAsync { patchMe(UpdateUserRequest(bio = "새 소개")).extract().statusCode() }
+                    .also { awaitRequestWaitingForThisTransaction() }
+            }
+
+        // Then
+        assertThat(bioRequest).succeedsWithin(10, TimeUnit.SECONDS).isEqualTo(HttpStatus.OK.value())
+        val updatedUser = findTestUser()
+        assertAll(
+            { assertThat(updatedUser.name).isEqualTo("새이름") },
+            { assertThat(updatedUser.bio).isEqualTo("새 소개") },
+        )
+    }
+
+    private fun awaitRequestWaitingForThisTransaction() {
+        await().pollInSameThread().atMost(10, TimeUnit.SECONDS).until {
+            jdbcTemplate.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pg_backend_pid() = ANY (pg_blocking_pids(pid)))",
+                Boolean::class.java,
+            )
+        }
+    }
+
+    private fun patchMe(request: UpdateUserRequest): ValidatableResponse =
+        jwtTokenProvider.requestAs(testUser).contentType("application/json").body(request).patch("/api/users/me").then()
+
+    private fun updateMe(request: UpdateUserRequest): User {
+        val response = patchMe(request).statusCode(HttpStatus.OK.value())
+        val updatedUser = findTestUser()
+        response.body("data.name", equalTo(updatedUser.name)).body("data", hasEntry("bio", updatedUser.bio))
+        return updatedUser
+    }
+
+    private fun findTestUser(): User = userRepository.findById(testUser.id!!).orElseThrow()
+
+    private fun saveTestUserWith(
+        name: String = testUser.name,
+        bio: String? = null,
+        profileImageId: UUID? = null,
+    ) {
+        testUser.name = name
+        testUser.bio = bio
+        testUser.serviceProfileImageAttachmentId = profileImageId
+        userRepository.save(testUser)
+    }
+
+    private fun saveProfileImage(): UUID =
+        attachmentRepository.saveTestAttachment(testUser.id, AttachmentReferenceType.USER, status = AttachmentStatus.CONFIRMED).id!!
+
+    companion object {
+        private const val BAD_REQUEST_STATUS = 400
+        private const val USER_NAME_ALREADY_EXISTS_STATUS = 1009
     }
 }

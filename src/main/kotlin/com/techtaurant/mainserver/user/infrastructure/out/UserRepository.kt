@@ -9,6 +9,8 @@ import java.util.UUID
 interface UserRepository {
     fun findById(id: UUID): Optional<User>
 
+    fun findByIdForUpdate(id: UUID): Optional<User>
+
     fun findAllById(ids: Iterable<UUID>): List<User>
 
     fun findAll(): List<User>

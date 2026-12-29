@@ -55,7 +55,7 @@ class UserWriteServiceTest {
                 handle = "hana.dev",
             ).apply { id = UUID.randomUUID() }
 
-        every { userRepository.findById(user.id!!) } returns Optional.of(user)
+        every { userRepository.findByIdForUpdate(user.id!!) } returns Optional.of(user)
         every {
             userResponseAssembler.assemble(any<User>())
         } answers {
@@ -200,7 +200,7 @@ class UserWriteServiceTest {
                 function.name == "updateUserRole"
             } ?: error("updateUserRole 메서드가 없습니다")
         val missingUserId = UUID.randomUUID()
-        every { userRepository.findById(missingUserId) } returns Optional.empty()
+        every { userRepository.findByIdForUpdate(missingUserId) } returns Optional.empty()
 
         assertThatThrownBy {
             method.call(userWriteService, missingUserId, UserRole.ADMIN)
