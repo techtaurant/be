@@ -34,6 +34,12 @@ interface RoomTimelineControllerDocs {
         @Parameter(description = "볼 메시지 종류. 쉼표로 여러 개를 보내고, 생략하면 전체입니다. 답글은 맨 위에 오지 않아 REPLY만 보내면 비어 있습니다")
         kinds: List<MessageKind>?,
         @Parameter(description = "앞 응답의 previousCursor나 nextCursor. 생략하면 가장 최근 대화입니다") cursor: String?,
+        @Parameter(
+            description =
+                "가운데에 두고 열 메시지나 답글의 ID. 답글이면 맨 위 메시지를 가운데에 둡니다. cursor와 함께 보내면 무시합니다. " +
+                    "이 방에서 볼 수 없거나 kinds에 맞지 않으면 최근 대화를 돌려줍니다",
+        )
+        aroundMessageId: UUID?,
         @Parameter(description = "한 번에 읽을 대화의 수 (1-100, 기본값 20)") @Min(1) @Max(100) size: Int,
         @Parameter(hidden = true) viewerId: UUID?,
     ): ApiResponse<RoomTimelineResponse>

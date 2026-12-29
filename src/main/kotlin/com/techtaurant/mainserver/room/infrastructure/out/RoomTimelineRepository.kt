@@ -14,4 +14,11 @@ interface RoomTimelineRepository {
         cursor: MessageTimelineCursor?,
         limit: Int,
     ): List<MessageTimelinePosition>
+
+    /** 맨 위 메시지가 이 방에 올라온 자리를 준다. 이 방에 없거나 볼 수 없으면 null이다. */
+    fun findRootMessage(
+        roomId: UUID,
+        viewerId: UUID?,
+        rootMessageId: UUID,
+    ): MessageTimelinePosition?
 }
