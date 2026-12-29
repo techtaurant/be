@@ -8,6 +8,7 @@ import com.techtaurant.mainserver.realtime.RealtimeIntegrationTest
 import com.techtaurant.mainserver.realtime.ReceivedEvent
 import com.techtaurant.mainserver.realtime.ServerErrorLogRecorder
 import com.techtaurant.mainserver.realtime.TestEventStream
+import com.techtaurant.mainserver.security.jwt.JwtConstants
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import org.assertj.core.api.Assertions.assertThat
@@ -20,7 +21,11 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import org.springframework.test.context.TestPropertySource
+import java.net.InetAddress
+import java.net.Socket
+import java.net.SocketException
 import java.time.Duration
+import java.util.UUID
 import java.util.concurrent.TimeoutException
 
 @DisplayName("느린 브라우저의 실시간 전송 제한 시간 통합 테스트")
@@ -64,7 +69,7 @@ class SlowBrowserRealtimeIntegrationTest : RealtimeIntegrationTest() {
         awaitAsyncRequests(1)
         // 오류로 끊기든 정상으로 끝나든 브라우저는 다시 연결하므로, 끝나지 않는 것만 실패다.
         slowStreams.forEach { stream ->
-            assertThat(runCatching { stream.readUntilEnd() }.exceptionOrNull()).isNotInstanceOf(TimeoutException::class.java)
+            assertThat(runCatching { stream.readUntilEnd() }.exceptionOrNull() is TimeoutException).isFalse()
         }
         broadcast("small-event", "{}", user)
         assertThat(nextEvent(otherStream).name).isEqualTo("small-event")
@@ -141,6 +146,46 @@ class SlowBrowserRealtimeIntegrationTest : RealtimeIntegrationTest() {
         }
         broadcast("small-event", "{}", user)
         assertThat(nextEvent(stream).name).isEqualTo("small-event")
+    }
+
+    @Test
+    @DisplayName("스트림에 쓴 소켓은 다음 요청이 다시 쓰지 않아, 이어 보낸 요청은 응답 없이 연결만 끝난다")
+    fun openEventStream_nextRequestOnSameSocket_closesSocketWithoutServingIt() {
+        Socket(InetAddress.getLoopbackAddress(), port).use { socket ->
+            // Given
+            socket.soTimeout = 10_000
+            val streamRequest = getRequest("/api/events/stream?connectionId=${UUID.randomUUID()}")
+            // 다시 쓰는 서버라면 이 요청에 답한 뒤 소켓을 닫아 본문의 끝을 알 수 있다.
+            val nextRequest = getRequest("/api/notifications/unread-count", "Connection: close")
+            socket.getOutputStream().write((streamRequest + nextRequest).toByteArray())
+            val lines = generateSequence(socket.getInputStream().bufferedReader()::readLine).iterator()
+            val linesUntilConnected = lines.asSequence().takeWhile { it != "event:connected" }.toList()
+
+            // When
+            connectionRegistry.closeAllConnections()
+
+            // Then
+            val linesUntilClosed = readUntilSocketCloses(lines)
+            assertThat((linesUntilConnected + linesUntilClosed).filter { it.startsWith("HTTP/1.1") }).hasSize(1)
+        }
+    }
+
+    private fun getRequest(
+        path: String,
+        vararg headers: String,
+    ): String =
+        listOf("GET $path HTTP/1.1", "Host: localhost", "Cookie: ${JwtConstants.ACCESS_TOKEN_COOKIE}=$accessToken", *headers)
+            .joinToString(separator = "\r\n", postfix = "\r\n\r\n")
+
+    // 읽지 않은 요청이 남은 소켓을 서버가 닫으면 운영체제가 끝 대신 연결 재설정을 알릴 수 있다.
+    private fun readUntilSocketCloses(lines: Iterator<String>): List<String> {
+        val receivedLines = mutableListOf<String>()
+        try {
+            lines.forEach { receivedLines += it }
+        } catch (_: SocketException) {
+            return receivedLines
+        }
+        return receivedLines
     }
 
     private fun broadcast(

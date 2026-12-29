@@ -101,17 +101,31 @@ class RealtimeConnectionQueueTest {
     @DisplayName("등록과 connected 사이에 심장 박동이 돌아도 첫 이벤트는 retry가 담긴 connected다")
     fun openConnection_heartbeatDuringRegistration_sendsConnectedFirst() {
         // Given
-        val previousResponse = StallableResponse().also { it.receive(registry.openConnection(userId, connectionId)) }
+        // 전송을 맡은 스레드가 곧바로 도는 것과 같은 순서를 늘 만든다.
+        val registrySendingAtOnce = RealtimeConnectionRegistry(RealtimeProperties()) { it.run() }
+        val previousResponse = StallableResponse().also { it.receive(registrySendingAtOnce.openConnection(userId, connectionId)) }
         // 같은 connectionId로 다시 열면 새 연결을 등록한 바로 뒤에 이전 연결이 닫힌다.
-        previousResponse.onEnd { registry.sendHeartbeats() }
+        previousResponse.onEnd { registrySendingAtOnce.sendHeartbeats() }
 
         // When
-        val newResponse = StallableResponse().also { it.receive(registry.openConnection(userId, connectionId)) }
-        registry.sendHeartbeats()
+        val newResponse = StallableResponse().also { it.receive(registrySendingAtOnce.openConnection(userId, connectionId)) }
 
         // Then
-        await().until { newResponse.countHeartbeats() > 0 }
+        assertThat(newResponse.countHeartbeats()).isEqualTo(1)
         assertThat(newResponse.contentAsString).matches("(?s)retry:\\d+\nevent:connected\ndata:\\{}\n\n.*")
+    }
+
+    @Test
+    @DisplayName("전송 실행기가 돌지 않아도 connected를 받아, 응답 헤더를 요청 스레드와 전송 스레드가 함께 쓰지 않는다")
+    fun openConnection_sendExecutorNeverRuns_receivesConnected() {
+        // Given
+        val registryWithoutSending = RealtimeConnectionRegistry(RealtimeProperties()) { }
+
+        // When
+        val response = StallableResponse().also { it.receive(registryWithoutSending.openConnection(userId, connectionId)) }
+
+        // Then
+        assertThat(response.contentAsString).matches("retry:\\d+\nevent:connected\ndata:\\{}\n\n")
     }
 
     private fun openStalledConnection() {

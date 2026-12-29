@@ -5,11 +5,20 @@ import com.techtaurant.mainserver.realtime.RealtimeIntegrationTest
 import com.techtaurant.mainserver.realtime.ServerErrorLogRecorder
 import com.techtaurant.mainserver.realtime.application.RealtimeEvent
 import io.restassured.path.json.JsonPath
+import jakarta.servlet.Filter
+import jakarta.servlet.http.HttpServletResponse
+import jakarta.servlet.http.HttpServletResponseWrapper
 import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
+import org.springframework.security.authentication.TestingAuthenticationToken
+import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder
+import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import java.io.IOException
 import java.util.UUID
 
 @DisplayName("실시간 연결 통합 테스트")
@@ -96,6 +105,32 @@ class EventStreamIntegrationTest : RealtimeIntegrationTest() {
         // 20초마다 도는 심장 박동이 사이에 끼어들 수 있다.
         val receivedNames = generateSequence { stream.nextEvent().name }.filter { it != "heartbeat" }.take(50).toList()
         assertThat(receivedNames).isEqualTo(sentNames)
+    }
+
+    @Test
+    @DisplayName("브라우저가 연결을 열자마자 끊어 첫 전송이 실패하면 심장 박동을 기다리지 않고 등록이 지워진다")
+    fun openEventStream_firstSendFails_removesConnectionAtOnce() {
+        // Given
+        val disconnectBrowser =
+            Filter { request, response, chain ->
+                val disconnectedResponse =
+                    object : HttpServletResponseWrapper(response as HttpServletResponse) {
+                        override fun flushBuffer(): Unit = throw IOException("Broken pipe")
+                    }
+                chain.doFilter(request, disconnectedResponse)
+            }
+        val mockMvc = MockMvcBuilders.webAppContextSetup(applicationContext).addFilters<DefaultMockMvcBuilder>(disconnectBrowser).build()
+        SecurityContextHolder.getContext().authentication = TestingAuthenticationToken(user.id, null)
+
+        // When
+        try {
+            mockMvc.perform(get("/api/events/stream").param("connectionId", UUID.randomUUID().toString()))
+        } finally {
+            SecurityContextHolder.clearContext()
+        }
+
+        // Then
+        assertThat(connectionRegistry.countOpenConnections()).isZero()
     }
 
     @Test
