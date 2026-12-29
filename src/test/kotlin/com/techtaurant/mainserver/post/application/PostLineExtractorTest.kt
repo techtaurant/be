@@ -426,6 +426,71 @@ class PostLineExtractorTest {
                     "- 항목\n\n      - 코드\n\n        ~~~\n\n뒤 문단",
                     listOf(1 to false, 3 to false, 5 to false, 7 to false),
                 ),
+                arguments(
+                    "빈 줄 없이 나온 제목이 목록을 끝내면 네 칸 들여 쓴 울타리 표시는 코드를 열지 않는다",
+                    "- 항목\n## 제목\n\n    ~~~mermaid\n\n뒤 문단",
+                    listOf(1 to false, 4 to false, 6 to false),
+                ),
+                arguments(
+                    "빈 줄 없이 나온 구분선이 목록을 끝내면 네 칸 들여 쓴 울타리 표시는 코드를 열지 않는다",
+                    "- 항목\n***\n\n    ~~~mermaid\n\n뒤 문단",
+                    listOf(1 to false, 2 to false, 4 to false, 6 to false),
+                ),
+                arguments(
+                    "목록 표시처럼 보이는 구분선이 목록을 끝내면 네 칸 들여 쓴 울타리 표시는 코드를 열지 않는다",
+                    "- 항목\n* * *\n\n    ~~~mermaid\n\n뒤 문단",
+                    listOf(1 to false, 2 to false, 4 to false, 6 to false),
+                ),
+                arguments(
+                    "빈 줄 없이 나온 인용이 목록을 끝내면 네 칸 들여 쓴 울타리 표시는 코드를 열지 않는다",
+                    "- 항목\n> 인용\n\n    ~~~mermaid\n\n뒤 문단",
+                    listOf(1 to false, 2 to false, 4 to false, 6 to false),
+                ),
+                arguments(
+                    "빈 줄 없이 나온 제목이 안쪽 항목만 끝내면 울타리의 들여쓰기는 바깥 항목 내용에서 잰다",
+                    "- 바깥 항목\n  1. 안쪽 항목\n  ## 제목\n\n      ~~~mermaid\n\n뒤 문단",
+                    listOf(1 to false, 2 to false, 5 to false, 7 to false),
+                ),
+                arguments(
+                    "항목에 속한 제목 뒤에 덜 들여 쓴 글은 빈 줄이 없어도 목록을 끝낸다",
+                    "- 항목\n  ## 제목\n문단\n\n    ~~~mermaid\n\n뒤 문단",
+                    listOf(1 to false, 3 to false, 5 to false, 7 to false),
+                ),
+                arguments(
+                    "목록 표시 뒤가 다섯 칸 비면 울타리 표시는 코드를 열지 않는다",
+                    "-     ~~~mermaid\n\n뒤 문단",
+                    listOf(1 to false, 3 to false),
+                ),
+                arguments(
+                    "목록 표시 뒤가 네 칸 비면 항목에서 연 울타리로 본다",
+                    "-    ~~~js\n     run()\n     ~~~\n\n뒤 문단",
+                    listOf(2 to true, 5 to false),
+                ),
+                arguments(
+                    "목록 표시 뒤가 다섯 칸 비면 항목 내용은 표시 한 칸 뒤에서 시작한다",
+                    "-     코드\n\n      ~~~mermaid\n\n뒤 문단",
+                    listOf(1 to false, 3 to false, 5 to false),
+                ),
+                arguments(
+                    "목록 표시 뒤가 다섯 칸 비면 그 뒤의 인용 표시도 코드로 본다",
+                    "-     > ~~~mermaid\n\n뒤 문단",
+                    listOf(1 to false, 3 to false),
+                ),
+                arguments(
+                    "글이 없는 목록 표시 다음 줄에서 시작한 항목의 울타리로 본다",
+                    "-\n  글\n\n    ~~~js\n    run()\n    ~~~\n\n뒤 문단",
+                    listOf(1 to false, 2 to false, 5 to true, 8 to false),
+                ),
+                arguments(
+                    "글이 없는 목록 표시 뒤에 빈 줄이 나오면 네 칸 들여 쓴 울타리 표시는 코드를 열지 않는다",
+                    "-\n\n    ~~~mermaid\n\n뒤 문단",
+                    listOf(1 to false, 3 to false, 5 to false),
+                ),
+                arguments(
+                    "문단 바로 뒤에 글이 없는 목록 표시는 울타리의 기준 칸을 바꾸지 않는다",
+                    "- 바깥 항목\n  -\n    글\n\n      ~~~mermaid\n\n뒤 문단",
+                    listOf(1 to false, 2 to false, 3 to false, 5 to false, 7 to false),
+                ),
             )
     }
 }
