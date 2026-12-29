@@ -98,7 +98,7 @@ class PostDetailReadService(
         if (deletedPostRepository.existsByPostId(postId)) PostStatus.POST_DELETED else PostStatus.POST_NOT_FOUND
 
     // 공동 저자는 글을 고칠 수 있으므로 비공개·임시 저장 글도 작성자처럼 읽을 수 있어야 한다.
-    private fun isWriter(
+    fun isWriter(
         post: Post,
         userId: UUID,
     ): Boolean = post.author.id == userId || userId in postCoauthorRepository.findCoauthorIdsByPostId(post.id!!)
