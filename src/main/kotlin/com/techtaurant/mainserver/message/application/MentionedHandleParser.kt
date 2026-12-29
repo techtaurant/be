@@ -6,6 +6,22 @@ import org.springframework.stereotype.Component
 class MentionedHandleParser {
     fun parse(text: String): List<String> = findMentionedHandles(text).map { it.value.lowercase() }.distinct()
 
+    fun replaceMentions(
+        text: String,
+        mentionedHandles: Set<String>,
+        replacement: String,
+    ): String {
+        val mentionsToReplace = findMentionedHandles(text).filter { it.value.lowercase() in mentionedHandles }
+        val replacedText = StringBuilder(text)
+        // 앞에서부터 바꾸면 뒤의 자리가 밀린다.
+        for (mentionedHandle in mentionsToReplace.asReversed()) {
+            val atSignIndex = mentionedHandle.range.first - 1
+            val mentionEnd = mentionedHandle.range.last + 1
+            replacedText.replace(atSignIndex, mentionEnd, replacement)
+        }
+        return replacedText.toString()
+    }
+
     // 화면이 본문에서 주소와 아이디를 찾는 규칙과 같아야 한다. 주소를 건너뛰어야 주소 안의 @를 아이디로 보지 않는다.
     private fun findMentionedHandles(text: String): List<MatchGroup> {
         val mentionedHandles = mutableListOf<MatchGroup>()
