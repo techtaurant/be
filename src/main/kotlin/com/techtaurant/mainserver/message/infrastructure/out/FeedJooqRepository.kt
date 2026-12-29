@@ -11,6 +11,8 @@ import com.techtaurant.mainserver.message.enums.MessageKind
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
+import org.jooq.conf.SettingsTools
+import org.jooq.conf.StatementType
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import java.time.Instant
@@ -132,7 +134,10 @@ class FeedJooqRepository(
                 .asTable("followed_messages")
         val createdAt = followedMessages.field(MESSAGES.CREATED_AT_UTC)!!
         val id = followedMessages.field(MESSAGES.ID)!!
-        return dsl.select(createdAt, id)
+        // 값을 바인딩하면 PostgreSQL이 값을 보지 않고 세운 계획을 다시 써서 글마다 차단 목록을 모두 읽는다.
+        val inlinedValues = SettingsTools.clone(dsl.settings()).withStatementType(StatementType.STATIC_STATEMENT)
+        return DSL.using(dsl.configuration().derive(inlinedValues))
+            .select(createdAt, id)
             .from(followedMessages)
             .orderBy(createdAt.desc(), id.desc())
             .limit(limit)
