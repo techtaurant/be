@@ -1,7 +1,10 @@
 package com.techtaurant.mainserver.message.application
 
+import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.message.entity.Message
+import com.techtaurant.mainserver.message.enums.MessageStatus
 import com.techtaurant.mainserver.message.infrastructure.out.MessageMentionRepository
+import com.techtaurant.mainserver.user.infrastructure.out.UserBanRepository
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -11,6 +14,7 @@ import java.util.UUID
 class MessageMentionWriteService(
     private val mentionedHandleParser: MentionedHandleParser,
     private val messageMentionRepository: MessageMentionRepository,
+    private val userBanRepository: UserBanRepository,
     private val userRepository: UserRepository,
 ) {
     @Transactional
@@ -18,7 +22,11 @@ class MessageMentionWriteService(
         val writtenText = (listOf(message.content) + message.continuedContents).joinToString("\n")
         val mentionedHandles = mentionedHandleParser.parse(writtenText)
         val mentionedUsers = userRepository.findByHandleIn(mentionedHandles)
+        val mentionedUserIds = mentionedUsers.map { it.id!! }
+        if (userBanRepository.existsBanBetween(message.authorId, mentionedUserIds)) {
+            throw ApiException(MessageStatus.MESSAGE_MENTION_NOT_ALLOWED)
+        }
         messageMentionRepository.insertIfAbsent(message, mentionedUsers)
-        return mentionedUsers.map { it.id!! }
+        return mentionedUserIds
     }
 }

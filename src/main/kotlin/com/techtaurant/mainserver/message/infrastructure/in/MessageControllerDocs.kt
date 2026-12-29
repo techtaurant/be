@@ -22,7 +22,11 @@ interface MessageControllerDocs {
     )
     @SwaggerApiResponse(responseCode = "201", description = "작성 성공")
     @ApiErrorResponses(
-        messages = [MessageStatus.MESSAGE_CONTENT_REQUIRED, MessageStatus.MESSAGE_ROOM_NOT_FOUND],
+        messages = [
+            MessageStatus.MESSAGE_CONTENT_REQUIRED,
+            MessageStatus.MESSAGE_ROOM_NOT_FOUND,
+            MessageStatus.MESSAGE_MENTION_NOT_ALLOWED,
+        ],
         users = [UserStatus.USER_NOT_FOUND],
         includeAuthenticationErrors = true,
         includeValidationError = true,
@@ -38,7 +42,12 @@ interface MessageControllerDocs {
     )
     @SwaggerApiResponse(responseCode = "201", description = "작성 성공")
     @ApiErrorResponses(
-        messages = [MessageStatus.MESSAGE_NOT_FOUND, MessageStatus.MESSAGE_ALREADY_DELETED, MessageStatus.MESSAGE_CONTENT_REQUIRED],
+        messages = [
+            MessageStatus.MESSAGE_NOT_FOUND,
+            MessageStatus.MESSAGE_ALREADY_DELETED,
+            MessageStatus.MESSAGE_CONTENT_REQUIRED,
+            MessageStatus.MESSAGE_MENTION_NOT_ALLOWED,
+        ],
         users = [UserStatus.USER_NOT_FOUND],
         includeAuthenticationErrors = true,
         includeValidationError = true,
