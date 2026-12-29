@@ -26,8 +26,11 @@ class UserJooqRepository(
         Optional.ofNullable(dsl.selectFrom(USERS).where(USERS.ID.eq(id)).forNoKeyUpdate().fetchOne()?.toUser())
 
     // FOR NO KEY UPDATE는 외래 키 검사와 existsByIdForKeyShare의 FOR KEY SHARE를 막지 못한다.
-    override fun findByIdForDelete(id: UUID): Optional<User> =
-        Optional.ofNullable(dsl.selectFrom(USERS).where(USERS.ID.eq(id)).forUpdate().fetchOne()?.toUser())
+    override fun findByIdForDelete(id: UUID): Optional<User> {
+        // 사용자를 지우면 딸린 메시지가 정해지지 않은 순서로 잠겨 서로 추천한 두 회사의 삭제가 교착하므로, 사용자 삭제는 한 번에 하나만 한다.
+        dsl.execute("SELECT pg_advisory_xact_lock(hashtext('users.delete'))")
+        return Optional.ofNullable(dsl.selectFrom(USERS).where(USERS.ID.eq(id)).forUpdate().fetchOne()?.toUser())
+    }
 
     override fun existsByIdForKeyShare(id: UUID): Boolean =
         dsl.select(USERS.ID).from(USERS).where(USERS.ID.eq(id)).forKeyShare().fetchOne() != null
