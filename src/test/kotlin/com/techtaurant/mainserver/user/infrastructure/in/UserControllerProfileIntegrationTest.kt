@@ -12,6 +12,7 @@ import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.security.jwt.JwtConstants
 import com.techtaurant.mainserver.security.jwt.JwtStatus
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
+import com.techtaurant.mainserver.user.application.UserWriteService
 import com.techtaurant.mainserver.user.dto.UpdateUserRequest
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserRole
@@ -22,7 +23,9 @@ import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import io.restassured.RestAssured.given
 import io.restassured.response.ValidatableResponse
 import org.assertj.core.api.Assertions.assertThat
+import org.awaitility.Awaitility.await
 import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.hasEntry
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -36,8 +39,13 @@ import org.mockito.Mockito.doReturn
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 @DisplayName("UserController profile 통합 테스트")
 class UserControllerProfileIntegrationTest : IntegrationTest() {
@@ -55,6 +63,15 @@ class UserControllerProfileIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var jwtTokenProvider: JwtTokenProvider
+
+    @Autowired
+    private lateinit var userWriteService: UserWriteService
+
+    @Autowired
+    private lateinit var transactionManager: PlatformTransactionManager
+
+    @Autowired
+    private lateinit var jdbcTemplate: JdbcTemplate
 
     @MockitoBean
     private lateinit var s3StorageService: S3StorageService
@@ -306,13 +323,47 @@ class UserControllerProfileIntegrationTest : IntegrationTest() {
         )
     }
 
+    @Test
+    @DisplayName("이름을 바꾸는 요청과 소개를 바꾸는 요청이 겹쳐도 두 값이 모두 남는다")
+    fun updateMe_nameAndBioChangedByOverlappingRequests_keepsBothChanges() {
+        // Given
+        saveTestUserWith(bio = "기존 소개")
+
+        // When
+        val bioRequest =
+            TransactionTemplate(transactionManager).execute {
+                // 이름을 바꾼 요청이 아직 커밋하지 않은 순간에 소개를 바꾸는 요청이 끼어들게 한다.
+                userWriteService.updateMe(testUser.id!!, UpdateUserRequest(name = "새이름"))
+                CompletableFuture
+                    .supplyAsync { patchMe(UpdateUserRequest(bio = "새 소개")).extract().statusCode() }
+                    .also { awaitRequestWaitingForThisTransaction() }
+            }
+
+        // Then
+        assertThat(bioRequest).succeedsWithin(10, TimeUnit.SECONDS).isEqualTo(HttpStatus.OK.value())
+        val updatedUser = findTestUser()
+        assertAll(
+            { assertThat(updatedUser.name).isEqualTo("새이름") },
+            { assertThat(updatedUser.bio).isEqualTo("새 소개") },
+        )
+    }
+
+    private fun awaitRequestWaitingForThisTransaction() {
+        await().pollInSameThread().atMost(10, TimeUnit.SECONDS).until {
+            jdbcTemplate.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pg_backend_pid() = ANY (pg_blocking_pids(pid)))",
+                Boolean::class.java,
+            )
+        }
+    }
+
     private fun patchMe(request: UpdateUserRequest): ValidatableResponse =
         jwtTokenProvider.requestAs(testUser).contentType("application/json").body(request).patch("/api/users/me").then()
 
     private fun updateMe(request: UpdateUserRequest): User {
         val response = patchMe(request).statusCode(HttpStatus.OK.value())
         val updatedUser = findTestUser()
-        response.body("data.name", equalTo(updatedUser.name)).body("data.bio", equalTo(updatedUser.bio))
+        response.body("data.name", equalTo(updatedUser.name)).body("data", hasEntry("bio", updatedUser.bio))
         return updatedUser
     }
 
