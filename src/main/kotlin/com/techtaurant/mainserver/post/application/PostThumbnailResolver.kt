@@ -3,6 +3,7 @@ package com.techtaurant.mainserver.post.application
 import com.techtaurant.mainserver.attachment.entity.Attachment
 import com.techtaurant.mainserver.post.entity.Post
 import org.springframework.stereotype.Component
+import java.util.UUID
 
 /**
  * 게시물 목록/알림에 노출할 썸네일 첨부를 결정합니다.
@@ -17,10 +18,16 @@ class PostThumbnailResolver {
     fun resolve(
         post: Post,
         confirmedAttachments: List<Attachment>,
+    ): Attachment? = resolve(post.thumbnailImage, post.referencedAttachmentIds(), confirmedAttachments)
+
+    fun resolve(
+        thumbnailImageId: UUID?,
+        referencedAttachmentIds: List<UUID>,
+        confirmedAttachments: List<Attachment>,
     ): Attachment? {
         val attachmentById = confirmedAttachments.associateBy { it.id }
-        post.thumbnailImage?.let { attachmentById[it] }?.let { return it }
+        thumbnailImageId?.let { attachmentById[it] }?.let { return it }
 
-        return post.referencedAttachmentIds().firstNotNullOfOrNull { attachmentById[it] }
+        return referencedAttachmentIds.firstNotNullOfOrNull { attachmentById[it] }
     }
 }

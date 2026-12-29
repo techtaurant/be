@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.techtaurant.mainserver.post.application.PostWithSortValue
 import com.techtaurant.mainserver.post.dto.PostCursor
+import com.techtaurant.mainserver.post.dto.PostForMessageSummary
 import com.techtaurant.mainserver.post.dto.PostForSitemap
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.PostPeriod
@@ -225,6 +226,12 @@ interface PostRepository {
         afterId: UUID?,
         limit: Int,
     ): List<PostForSitemap>
+
+    /**
+     * 메시지에 실을 글 요약에 필요한 값만 조회합니다. 상태와 관계없이 조회하며, 볼 수 있는 글인지는 호출부가 확인합니다.
+     * 본문은 통째로 읽지 않고 앞부분, 글자 수, 본문에 나온 순서대로의 첨부 ID만 읽습니다.
+     */
+    fun findPostsForMessageSummary(postIds: Collection<UUID>): List<PostForMessageSummary>
 
     /**
      * 공개 가능한 게시물 목록을 ID 목록으로 조회합니다.

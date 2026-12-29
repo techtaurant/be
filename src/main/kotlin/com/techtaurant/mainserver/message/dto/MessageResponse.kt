@@ -65,6 +65,12 @@ data class MessageResponse(
         requiredMode = Schema.RequiredMode.REQUIRED,
     )
     val isBanned: Boolean = false,
+    @field:Schema(
+        description = "메시지가 속한 글의 요약. 종류가 POST나 LINE일 때만 있고, 나머지는 null입니다",
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+        nullable = true,
+    )
+    val post: MessagePostSummaryResponse? = null,
     @field:Schema(description = "작성 시각", example = "2026-12-25T00:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED)
     val createdAt: Instant,
 )
