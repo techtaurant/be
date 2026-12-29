@@ -26,6 +26,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.Awaitility.await
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasEntry
+import org.hamcrest.Matchers.hasItems
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -348,6 +349,162 @@ class UserControllerProfileIntegrationTest : IntegrationTest() {
         )
     }
 
+    @Test
+    @DisplayName("아이디의 앞뒤 공백을 빼고 소문자로 바꿔 저장한다")
+    fun updateMe_handleWithSpacesAndCapitals_savesTrimmedLowercaseHandle() {
+        // When
+        val updatedUser = updateMe(UpdateUserRequest(handle = " Hana_Kim "))
+
+        // Then
+        assertThat(updatedUser.handle).isEqualTo("hana_kim")
+    }
+
+    @ParameterizedTest(name = "[{0}]")
+    @ValueSource(
+        strings = [
+            "", "ab", "abcdefghijklmnopqrstuvwxyz01234", "a b", "하나", "hana.", ".hana",
+            // U+0130은 소문자로 바꾸면 영문 i 뒤에 점 글자(U+0307)가 남는다.
+            "h\u0130na",
+            "admin", "Admin", "administrator", "buzzet", "techtaurant", "official", "support", "system", "everyone", "here",
+        ],
+    )
+    @DisplayName("형식에 맞지 않거나 예약된 아이디를 보내면 400을 받고 아이디가 그대로다")
+    fun updateMe_invalidOrReservedHandle_returnsBadRequestAndKeepsHandle(invalidHandle: String) {
+        // Given
+        saveTestUserWith(handle = "hana.dev")
+
+        // When
+        val response = patchMe(UpdateUserRequest(handle = invalidHandle))
+
+        // Then
+        response.statusCode(HttpStatus.BAD_REQUEST.value()).body("status", equalTo(BAD_REQUEST_STATUS))
+        assertThat(findTestUser().handle).isEqualTo("hana.dev")
+    }
+
+    @Test
+    @DisplayName("다른 사람이 쓰는 아이디를 새 이름, 소개, 사진과 함께 보내면 409와 1011을 받고 아무것도 바뀌지 않는다")
+    fun updateMe_handleTakenByAnotherUser_changesNothing() {
+        // Given
+        userRepository.saveTestUser(handle = "minji")
+        val currentProfileImageId = saveProfileImage()
+        saveTestUserWith(bio = "기존 소개", profileImageId = currentProfileImageId, handle = "hana.dev")
+        val newProfileImageId = saveProfileImage()
+
+        // When
+        val response =
+            patchMe(
+                UpdateUserRequest(
+                    name = "새이름",
+                    bio = "새 소개",
+                    handle = "minji",
+                    serviceProfileImageAttachmentId = newProfileImageId.toString(),
+                ),
+            )
+
+        // Then
+        response.statusCode(HttpStatus.CONFLICT.value()).body("status", equalTo(USER_HANDLE_ALREADY_EXISTS_STATUS))
+        val unchangedUser = findTestUser()
+        assertAll(
+            { assertThat(unchangedUser.handle).isEqualTo("hana.dev") },
+            { assertThat(unchangedUser.name).isEqualTo("테스트사용자") },
+            { assertThat(unchangedUser.bio).isEqualTo("기존 소개") },
+            { assertThat(unchangedUser.serviceProfileImageAttachmentId).isEqualTo(currentProfileImageId) },
+            { assertThat(attachmentRepository.existsById(currentProfileImageId)).isTrue() },
+        )
+    }
+
+    @Test
+    @DisplayName("다른 사람이 쓰는 이름을 쓸 수 있는 새 아이디와 함께 보내면 409와 1009를 받고 아이디도 그대로다")
+    fun updateMe_nameTakenWithAvailableHandle_returnsNameConflictAndKeepsHandle() {
+        // Given
+        userRepository.saveTestUser(name = "중복닉네임")
+        saveTestUserWith(handle = "hana.dev")
+
+        // When
+        val response = patchMe(UpdateUserRequest(name = "중복닉네임", handle = "hana_kim"))
+
+        // Then
+        response.statusCode(HttpStatus.CONFLICT.value()).body("status", equalTo(USER_NAME_ALREADY_EXISTS_STATUS))
+        val unchangedUser = findTestUser()
+        assertAll(
+            { assertThat(unchangedUser.name).isEqualTo("테스트사용자") },
+            { assertThat(unchangedUser.handle).isEqualTo("hana.dev") },
+        )
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["hana.dev", "admin"])
+    @DisplayName("지금 아이디를 그대로 보내면 예약된 아이디라도 받고 함께 보낸 소개를 저장한다")
+    fun updateMe_currentHandle_keepsHandleAndSavesBio(currentHandle: String) {
+        // Given
+        saveTestUserWith(handle = currentHandle)
+
+        // When
+        val updatedUser = updateMe(UpdateUserRequest(bio = "새 소개", handle = currentHandle))
+
+        // Then
+        assertAll(
+            { assertThat(updatedUser.handle).isEqualTo(currentHandle) },
+            { assertThat(updatedUser.bio).isEqualTo("새 소개") },
+        )
+    }
+
+    @Test
+    @DisplayName("한 사람이 아이디를 바꾸면 놓은 아이디를 다른 사람이 바로 쓸 수 있다")
+    fun updateMe_handleReleasedByAnotherUser_savesHandle() {
+        // Given
+        val otherUser = userRepository.saveTestUser()
+        saveTestUserWith(handle = "hana.dev")
+        updateMe(UpdateUserRequest(handle = "hana_kim"))
+
+        // When
+        val response = patchMe(UpdateUserRequest(handle = "hana.dev"), requester = otherUser)
+
+        // Then
+        response.statusCode(HttpStatus.OK.value()).body("data.handle", equalTo("hana.dev"))
+        assertThat(findTestUser().handle).isEqualTo("hana_kim")
+    }
+
+    @Test
+    @DisplayName("두 사람이 같은 아이디를 동시에 보내면 한 사람만 받고 다른 사람은 409와 1011을 받는다")
+    fun updateMe_sameHandleRequestedByTwoUsersAtOnce_onlyOneReceivesHandle() {
+        // Given
+        val otherUser = userRepository.saveTestUser(handle = "minji")
+
+        // When
+        val otherUserRequest =
+            TransactionTemplate(transactionManager).execute {
+                // 아이디를 바꾼 요청이 아직 커밋하지 않아 조회로는 겹침을 알 수 없는 순간에 다른 사람의 요청이 끼어들게 한다.
+                userWriteService.updateMe(testUser.id!!, UpdateUserRequest(handle = "hana.dev"))
+                CompletableFuture
+                    .supplyAsync { patchMe(UpdateUserRequest(handle = "hana.dev"), requester = otherUser) }
+                    .also { awaitRequestWaitingForThisTransaction() }
+            }!!
+
+        // Then
+        otherUserRequest.get(10, TimeUnit.SECONDS)
+            .statusCode(HttpStatus.CONFLICT.value())
+            .body("status", equalTo(USER_HANDLE_ALREADY_EXISTS_STATUS))
+        assertAll(
+            { assertThat(findTestUser().handle).isEqualTo("hana.dev") },
+            { assertThat(userRepository.findById(otherUser.id!!).orElseThrow().handle).isEqualTo("minji") },
+        )
+    }
+
+    @Test
+    @DisplayName("내 정보 수정 API 문서의 409 예시에 이름과 아이디가 겹친 오류가 모두 있다")
+    fun apiDocs_updateMe_documentsNameAndHandleConflicts() {
+        given()
+            .get("/v3/api-docs")
+            .then()
+            .statusCode(HttpStatus.OK.value())
+            .rootPath("paths.'/api/users/me'.patch.responses.'409'.content.'application/json'")
+            .body(
+                "examples.collect { it.value.value.status }",
+                hasItems(USER_NAME_ALREADY_EXISTS_STATUS, USER_HANDLE_ALREADY_EXISTS_STATUS),
+            )
+    }
+
     private fun awaitRequestWaitingForThisTransaction() {
         await().pollInSameThread().atMost(10, TimeUnit.SECONDS).until {
             jdbcTemplate.queryForObject(
@@ -357,13 +514,19 @@ class UserControllerProfileIntegrationTest : IntegrationTest() {
         }
     }
 
-    private fun patchMe(request: UpdateUserRequest): ValidatableResponse =
-        jwtTokenProvider.requestAs(testUser).contentType("application/json").body(request).patch("/api/users/me").then()
+    private fun patchMe(
+        request: UpdateUserRequest,
+        requester: User = testUser,
+    ): ValidatableResponse =
+        jwtTokenProvider.requestAs(requester).contentType("application/json").body(request).patch("/api/users/me").then()
 
     private fun updateMe(request: UpdateUserRequest): User {
         val response = patchMe(request).statusCode(HttpStatus.OK.value())
         val updatedUser = findTestUser()
-        response.body("data.name", equalTo(updatedUser.name)).body("data", hasEntry("bio", updatedUser.bio))
+        response
+            .body("data.name", equalTo(updatedUser.name))
+            .body("data.handle", equalTo(updatedUser.handle))
+            .body("data", hasEntry("bio", updatedUser.bio))
         return updatedUser
     }
 
@@ -373,10 +536,12 @@ class UserControllerProfileIntegrationTest : IntegrationTest() {
         name: String = testUser.name,
         bio: String? = null,
         profileImageId: UUID? = null,
+        handle: String? = testUser.handle,
     ) {
         testUser.name = name
         testUser.bio = bio
         testUser.serviceProfileImageAttachmentId = profileImageId
+        testUser.handle = handle
         userRepository.save(testUser)
     }
 
@@ -386,5 +551,6 @@ class UserControllerProfileIntegrationTest : IntegrationTest() {
     companion object {
         private const val BAD_REQUEST_STATUS = 400
         private const val USER_NAME_ALREADY_EXISTS_STATUS = 1009
+        private const val USER_HANDLE_ALREADY_EXISTS_STATUS = 1011
     }
 }
