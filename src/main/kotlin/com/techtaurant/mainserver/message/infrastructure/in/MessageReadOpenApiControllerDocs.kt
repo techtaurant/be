@@ -4,6 +4,7 @@ import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.message.dto.MessageResponse
+import com.techtaurant.mainserver.message.dto.MessageThreadResponse
 import com.techtaurant.mainserver.message.enums.MessageStatus
 import com.techtaurant.mainserver.security.jwt.JwtStatus
 import io.swagger.v3.oas.annotations.Operation
@@ -53,4 +54,22 @@ interface MessageReadOpenApiControllerDocs {
         @Parameter(description = "이전 응답의 nextCursor. 첫 쪽은 생략합니다") cursor: String?,
         @Parameter(description = "쪽 크기. 1부터 100까지이고 기본값은 20입니다") @Min(1) @Max(100) size: Int,
     ): ApiResponse<CursorPageResponse<MessageResponse>>
+
+    @Operation(
+        summary = "답글 묶음 하나 조회",
+        description =
+            "맨 위 메시지와 답글 미리보기를 방 대화의 thread와 같은 모양으로 조회합니다. 비로그인 사용자도 조회할 수 있습니다. " +
+                "없는 메시지, 답글의 ID, 로그인 사용자가 차단한 사람의 메시지, 볼 수 없는 글의 대화는 404이고, 지운 메시지는 410입니다",
+    )
+    @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
+    @ApiErrorResponses(
+        jwts = [JwtStatus.ACCESS_TOKEN_EXPIRED],
+        messages = [MessageStatus.MESSAGE_NOT_FOUND, MessageStatus.MESSAGE_ALREADY_DELETED],
+        includeValidationError = true,
+    )
+    fun getMessageThread(
+        @Parameter(description = "맨 위 메시지의 ID") messageId: UUID,
+        @Parameter(description = "펼칠 답글의 ID. 그 답글까지 모두 담고, 100개를 넘으면 앞 100개만 담습니다") revealedReplyId: UUID?,
+        @Parameter(hidden = true) viewerId: UUID?,
+    ): ApiResponse<MessageThreadResponse>
 }
