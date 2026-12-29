@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.message.application.MessageReadService
 import com.techtaurant.mainserver.message.application.MessageReplyReadService
 import com.techtaurant.mainserver.message.dto.MessageResponse
+import com.techtaurant.mainserver.message.dto.MessageThreadResponse
 import com.techtaurant.mainserver.security.SecurityConstants
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
@@ -38,4 +39,11 @@ class MessageReadOpenApiController(
         @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
     ): ApiResponse<CursorPageResponse<MessageResponse>> =
         ApiResponse.ok(messageReplyReadService.getMessageReplies(messageId, viewerId, cursor, size))
+
+    @GetMapping("/{messageId}/thread")
+    override fun getMessageThread(
+        @PathVariable messageId: UUID,
+        @RequestParam(required = false) revealedReplyId: UUID?,
+        @AuthenticationPrincipal viewerId: UUID?,
+    ): ApiResponse<MessageThreadResponse> = ApiResponse.ok(messageReadService.getMessageThread(messageId, viewerId, revealedReplyId))
 }
