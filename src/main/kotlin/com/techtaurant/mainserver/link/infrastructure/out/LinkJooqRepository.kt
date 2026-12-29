@@ -201,6 +201,9 @@ class LinkJooqRepository(
             }
         }
 
+    override fun countPublicLinksByTag(tag: String): Long =
+        dsl.fetchCount(LINKS, baseCondition(sourceCompanyUserId = null, tag = tag)).toLong()
+
     private fun findPublishedLinks(
         cursor: LinkCursor?,
         limit: Int,

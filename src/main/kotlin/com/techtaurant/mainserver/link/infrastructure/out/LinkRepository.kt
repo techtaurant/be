@@ -60,6 +60,8 @@ interface LinkRepository {
         tag: String?,
     ): List<RankedLinkId>
 
+    fun countPublicLinksByTag(tag: String): Long
+
     fun findByUrl(url: String): Link?
 
     fun findByCanonicalUrl(canonicalUrl: String): Link?

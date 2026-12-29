@@ -293,6 +293,25 @@ class PostJooqRepository(
         return postCountByTarget.mapValues { (_, postCount) -> requireNotNull(postCounts[postCount]).toLong() }
     }
 
+    override fun countVisiblePostsByTagId(
+        tagId: UUID,
+        viewerId: UUID?,
+    ): Long {
+        val conditions =
+            baseConditions(
+                authorId = null,
+                statuses = null,
+                categoryId = null,
+                visibleToUserId = viewerId,
+                tagIds = listOf(tagId),
+                viewerId = viewerId,
+                keyword = null,
+                organizationId = null,
+                publishTarget = null,
+            )
+        return dsl.fetchCount(POSTS, conditions).toLong()
+    }
+
     override fun findPostDetailByIdForViewer(
         postId: UUID,
         viewerId: UUID?,
