@@ -1,5 +1,8 @@
 package com.techtaurant.mainserver.room
 
+import com.techtaurant.mainserver.message.entity.Message
+import com.techtaurant.mainserver.message.enums.MessageKind
+import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.post.entity.Tag
 import com.techtaurant.mainserver.post.infrastructure.out.TagRepository
 import com.techtaurant.mainserver.room.entity.RoomMember
@@ -13,6 +16,19 @@ fun TagRepository.saveTestRoom(
     name: String = "Kotlin",
     roomId: UUID? = null,
 ): Tag = save(Tag(name).apply { id = roomId })
+
+fun MessageRepository.saveTestRoomMessage(
+    rooms: List<Tag>,
+    author: User,
+    content: String,
+    createdAt: Instant,
+    kind: MessageKind = MessageKind.MESSAGE,
+    postId: UUID? = null,
+    messageId: UUID? = null,
+): UUID {
+    val message = Message(kind, requireNotNull(author.id), content, postId = postId, createdAt = createdAt).apply { id = messageId }
+    return requireNotNull(saveRootMessage(message, rooms.map { requireNotNull(it.id) }).id)
+}
 
 fun RoomMemberRepository.saveTestRoomMember(
     room: Tag,
