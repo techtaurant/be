@@ -16,6 +16,7 @@ import java.util.UUID
 
 @Service
 class MessageReplyWriteService(
+    private val mentionedHandleParser: MentionedHandleParser,
     private val messageAccessService: MessageAccessService,
     private val messageMentionWriteService: MessageMentionWriteService,
     private val messageRepository: MessageRepository,
@@ -29,11 +30,15 @@ class MessageReplyWriteService(
         parentMessageId: UUID,
         request: CreateMessageReplyRequest,
     ): MessageResponse {
-        // 탈퇴한 사용자의 토큰도 인증 필터를 통과하므로 작성자로 저장하기 전에 사용자가 있는지 확인한다.
-        if (!userRepository.existsById(authorId)) {
+        val content = request.content.trim()
+        val mentionedHandles = mentionedHandleParser.parse(content)
+        // 계정 삭제가 사용자, 메시지 순서로 잠그므로 외래 키 검사가 잠글 작성자와 언급된 사용자를 메시지보다 먼저 잠근다.
+        val lockedUsers = userRepository.findByIdOrHandleInForKeyShare(authorId, mentionedHandles)
+        // 탈퇴한 사용자의 토큰도 인증 필터를 통과한다.
+        if (lockedUsers.none { it.id == authorId }) {
             throw ApiException(UserStatus.USER_NOT_FOUND)
         }
-        val content = request.content.trim()
+        val mentionedUsers = lockedUsers.filter { it.handle in mentionedHandles }
         if (content.isEmpty()) {
             throw ApiException(MessageStatus.MESSAGE_CONTENT_REQUIRED)
         }
@@ -56,7 +61,7 @@ class MessageReplyWriteService(
                     rootMessageId = rootMessage.id,
                 ),
             )
-        messageMentionWriteService.saveMentions(reply)
+        messageMentionWriteService.saveMentions(reply, mentionedUsers)
         eventPublisher.publishEvent(MessageCreatedEvent(reply.id!!))
         return messageResponseAssembler.assemble(listOf(reply), viewerId = authorId).single()
     }

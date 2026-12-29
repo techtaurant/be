@@ -38,7 +38,7 @@ interface MessageRepository {
 
     fun findByIdForUpdate(id: UUID): Message?
 
-    fun lockLikedOrRepostedMessages(userId: UUID)
+    fun lockWrittenLikedOrRepostedMessages(userId: UUID)
 
     fun findByIds(ids: Collection<UUID>): List<Message>
 

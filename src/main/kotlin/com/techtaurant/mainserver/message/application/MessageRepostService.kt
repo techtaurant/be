@@ -55,7 +55,7 @@ class MessageRepostService(
 
     @Transactional
     fun deleteRepostsByUserId(userId: UUID) {
-        messageRepository.lockLikedOrRepostedMessages(userId)
+        messageRepository.lockWrittenLikedOrRepostedMessages(userId)
         messageRepostRepository.deleteAllByUserIdAndRevertRepostCount(userId)
     }
 

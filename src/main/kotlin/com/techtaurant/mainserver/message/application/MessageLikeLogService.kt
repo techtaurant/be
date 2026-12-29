@@ -51,7 +51,7 @@ class MessageLikeLogService(
 
     @Transactional
     fun deleteLikesByUserId(userId: UUID) {
-        messageRepository.lockLikedOrRepostedMessages(userId)
+        messageRepository.lockWrittenLikedOrRepostedMessages(userId)
         messageLikeLogRepository.deleteAllByUserIdAndRevertLikeCount(userId)
     }
 
