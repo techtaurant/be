@@ -4,6 +4,8 @@ import com.techtaurant.mainserver.comment.dto.CommentCursor
 import com.techtaurant.mainserver.comment.enums.CommentSortType
 import com.techtaurant.mainserver.link.dto.LinkCursor
 import com.techtaurant.mainserver.link.enums.LinkSortType
+import com.techtaurant.mainserver.message.dto.MessageTimelineCursor
+import com.techtaurant.mainserver.message.enums.MessageTimelineDirection
 import com.techtaurant.mainserver.notification.dto.NotificationCursor
 import com.techtaurant.mainserver.post.dto.PostCursor
 import com.techtaurant.mainserver.post.entity.PostSortType
@@ -91,6 +93,21 @@ class TemporalCursorEncodingTest {
         val decoded = LinkCursor.decode(cursor.encode())
 
         assertThat(decoded).isEqualTo(cursor)
+    }
+
+    @Test
+    @DisplayName("대화 커서는 방향마다 생성일 UTC Instant와 메시지 id, 그 메시지도 함께 읽는지를 보존한다")
+    fun messageTimelineCursor_eachDirection_preservesEveryValue() {
+        val id = UUID.randomUUID()
+        val createdAt = Instant.parse("2026-12-25T01:02:03.456789Z")
+        val cursors =
+            MessageTimelineDirection.entries.flatMap { direction ->
+                listOf(true, false).map { MessageTimelineCursor(direction, createdAt, id, includesMessage = it) }
+            }
+
+        val decoded = cursors.map { MessageTimelineCursor.decode(it.encode()) }
+
+        assertThat(decoded).isEqualTo(cursors)
     }
 
     private fun base64Url(raw: String): String = Base64.getUrlEncoder().withoutPadding().encodeToString(raw.toByteArray())
