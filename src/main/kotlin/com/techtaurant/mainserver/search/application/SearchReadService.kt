@@ -11,8 +11,12 @@ import com.techtaurant.mainserver.search.dto.SearchExcerptResponse
 import com.techtaurant.mainserver.search.dto.SearchKeyword
 import com.techtaurant.mainserver.search.dto.SearchOrganizationResponse
 import com.techtaurant.mainserver.search.dto.SearchPostResponse
+import com.techtaurant.mainserver.search.dto.SearchResultGroupResponse
+import com.techtaurant.mainserver.search.dto.SearchSummaryResponse
 import com.techtaurant.mainserver.search.dto.SearchUserResponse
+import com.techtaurant.mainserver.search.enums.SearchResultType
 import com.techtaurant.mainserver.search.infrastructure.out.SearchMatchRepository
+import com.techtaurant.mainserver.search.infrastructure.out.SearchMatches
 import com.techtaurant.mainserver.search.infrastructure.out.SearchTarget
 import com.techtaurant.mainserver.search.infrastructure.out.SearchTargets
 import com.techtaurant.mainserver.user.application.UserSummaryReadService
@@ -36,6 +40,35 @@ class SearchReadService(
     private val userSummaryReadService: UserSummaryReadService,
     private val searchExcerptExtractor: SearchExcerptExtractor,
 ) {
+    companion object {
+        private const val SUMMARY_GROUP_SIZE = 3
+    }
+
+    fun getSearchSummary(
+        keyword: String,
+        viewerId: UUID?,
+    ): SearchSummaryResponse {
+        val searchKeyword = SearchKeyword(keyword)
+        val postMatches = findSummaryMatches(SearchTargets.post(viewerId), searchKeyword)
+        val organizationMatches = findSummaryMatches(SearchTargets.organization(), searchKeyword)
+        val userMatches = findSummaryMatches(SearchTargets.user(viewerId), searchKeyword)
+        val bestMatchType =
+            getBestMatchType(
+                mapOf(
+                    SearchResultType.POST to postMatches,
+                    SearchResultType.ORGANIZATION to organizationMatches,
+                    SearchResultType.USER to userMatches,
+                ),
+            )
+
+        return SearchSummaryResponse(
+            bestMatchType = bestMatchType,
+            posts = getResultGroup(postMatches, searchKeyword, ::getPostResponses),
+            organizations = getResultGroup(organizationMatches, searchKeyword, ::getOrganizationResponses),
+            users = getResultGroup(userMatches, searchKeyword, ::getUserResponses),
+        )
+    }
+
     fun getSearchPosts(
         keyword: String,
         cursor: String?,
@@ -56,6 +89,26 @@ class SearchReadService(
         size: Int,
         viewerId: UUID?,
     ): CursorPageResponse<SearchUserResponse> = getSearchPage(SearchTargets.user(viewerId), keyword, cursor, size, ::getUserResponses)
+
+    private fun findSummaryMatches(
+        target: SearchTarget,
+        keyword: SearchKeyword,
+    ): SearchMatches = searchMatchRepository.findMatches(target, keyword, cursor = null, limit = SUMMARY_GROUP_SIZE)
+
+    private fun getBestMatchType(matchesByType: Map<SearchResultType, SearchMatches>): SearchResultType? {
+        val matchedTypes = SearchResultType.entries.filter { matchesByType.getValue(it).matches.isNotEmpty() }
+        return matchedTypes.maxByOrNull { matchesByType.getValue(it).matches.first().nameMatchScore }
+    }
+
+    private fun <T> getResultGroup(
+        searchMatches: SearchMatches,
+        keyword: SearchKeyword,
+        getResponses: (List<UUID>, SearchKeyword) -> List<T>,
+    ): SearchResultGroupResponse<T> =
+        SearchResultGroupResponse(
+            totalCount = searchMatches.totalCount,
+            content = getResponses(searchMatches.matches.map { it.id }, keyword),
+        )
 
     private fun <T> getSearchPage(
         target: SearchTarget,
