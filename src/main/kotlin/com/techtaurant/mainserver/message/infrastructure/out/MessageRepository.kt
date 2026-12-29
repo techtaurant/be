@@ -3,6 +3,7 @@ package com.techtaurant.mainserver.message.infrastructure.out
 import com.techtaurant.mainserver.message.application.MessageReplyNode
 import com.techtaurant.mainserver.message.dto.MessageRoomResponse
 import com.techtaurant.mainserver.message.entity.Message
+import java.time.Instant
 import java.util.UUID
 
 interface MessageRepository {
@@ -38,6 +39,12 @@ interface MessageRepository {
         viewerId: UUID?,
         limit: Int,
     ): Map<UUID, List<UUID>>
+
+    /** 맨 위 메시지가 그 방에 올라온 시각. 올라온 적이 없으면 null이다. */
+    fun findPostedAt(
+        messageId: UUID,
+        roomId: UUID,
+    ): Instant?
 
     fun findRoomsByMessageIds(messageIds: Collection<UUID>): Map<UUID, List<MessageRoomResponse>>
 }
