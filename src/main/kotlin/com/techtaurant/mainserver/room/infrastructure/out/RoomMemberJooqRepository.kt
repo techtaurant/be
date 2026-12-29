@@ -120,6 +120,21 @@ class RoomMemberJooqRepository(
             }
     }
 
+    override fun findJoinedRooms(userId: UUID): List<JoinedRoom> =
+        dsl.select(TAGS.ID, TAGS.NAME, ROOM_MEMBERS.IS_MUTED)
+            .from(ROOM_MEMBERS)
+            .join(TAGS).on(TAGS.ID.eq(ROOM_MEMBERS.TAG_ID))
+            .where(ROOM_MEMBERS.USER_ID.eq(userId))
+            .and(ROOM_MEMBERS.JOINED_AT_UTC.isNotNull)
+            .orderBy(ROOM_MEMBERS.JOINED_AT_UTC, TAGS.ID)
+            .fetch {
+                JoinedRoom(
+                    id = requireNotNull(it[TAGS.ID]),
+                    name = requireNotNull(it[TAGS.NAME]),
+                    isMuted = requireNotNull(it[ROOM_MEMBERS.IS_MUTED]),
+                )
+            }
+
     private fun insertRoomMember(roomMember: RoomMember): InsertSetMoreStep<RoomMembersRecord> =
         dsl.insertInto(ROOM_MEMBERS)
             .set(ROOM_MEMBERS.ID, roomMember.id ?: UuidCreator.getTimeOrderedEpoch())
