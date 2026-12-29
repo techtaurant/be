@@ -376,6 +376,56 @@ class PostLineExtractorTest {
                     "> - 항목\n\n    ~~~\n\n뒤 문단",
                     listOf(1 to false, 3 to false, 5 to false),
                 ),
+                arguments(
+                    "목록 안의 인용에 목록이 있어도 인용이 끝나면 바깥 항목에서 연 울타리로 본다",
+                    "- 항목\n  > - 인용 속 항목\n\n    ~~~js\n    run()\n    ~~~\n\n뒤 문단",
+                    listOf(1 to false, 2 to false, 5 to true, 8 to false),
+                ),
+                arguments(
+                    "인용 속 목록이 두 겹이어도 인용이 끝나면 바깥 항목에서 연 울타리로 본다",
+                    "- 항목\n  > - 인용 속 바깥 항목\n  >   - 인용 속 안쪽 항목\n\n    ~~~js\n    run()\n    ~~~\n\n뒤 문단",
+                    listOf(1 to false, 2 to false, 3 to false, 6 to true, 9 to false),
+                ),
+                arguments(
+                    "두 겹 목록에서 인용과 안쪽 항목이 끝나면 바깥 항목에서 연 울타리로 본다",
+                    "- 바깥 항목\n  - 안쪽 항목\n    > - 인용 속 항목\n\n  바깥 항목의 글\n\n     ~~~js\n     run()\n     ~~~\n\n뒤 문단",
+                    listOf(1 to false, 2 to false, 3 to false, 5 to false, 8 to true, 11 to false),
+                ),
+                arguments(
+                    "목록 표시 바로 뒤의 인용이 끝나면 그 항목에서 연 울타리로 본다",
+                    "- > 인용\n\n    ~~~js\n    run()\n    ~~~\n\n뒤 문단",
+                    listOf(1 to false, 4 to true, 7 to false),
+                ),
+                arguments(
+                    "항목 내용보다 덜 들여 쓴 글로 목록이 끝나면 네 칸 들여 쓴 울타리 표시는 코드를 열지 않는다",
+                    "10. 항목\n\n  문단\n\n    ~~~mermaid\n\n뒤 문단",
+                    listOf(1 to false, 3 to false, 5 to false, 7 to false),
+                ),
+                arguments(
+                    "덜 들여 쓴 글로 두 겹 목록이 모두 끝나면 네 칸 들여 쓴 울타리 표시는 코드를 열지 않는다",
+                    "10. 바깥 항목\n\n    - 안쪽 항목\n\n   문단\n\n    ~~~\n\n뒤 문단",
+                    listOf(1 to false, 3 to false, 5 to false, 7 to false, 9 to false),
+                ),
+                arguments(
+                    "덜 들여 쓴 글이 바깥 항목에 속하면 울타리의 들여쓰기는 바깥 항목 내용에서 잰다",
+                    "- 바깥 항목\n  1. 안쪽 항목\n\n    바깥 항목의 글\n\n      ~~~\n\n뒤 문단",
+                    listOf(1 to false, 2 to false, 4 to false, 6 to false, 8 to false),
+                ),
+                arguments(
+                    "인용 안에서 덜 들여 쓴 글로 목록이 끝나면 네 칸 들여 쓴 울타리 표시는 코드를 열지 않는다",
+                    "> 10. 항목\n>\n>   문단\n>\n>     ~~~\n>\n> 뒤 문단",
+                    listOf(1 to false, 3 to false, 5 to false, 7 to false),
+                ),
+                arguments(
+                    "목록 밖에서 네 칸 들여 쓴 목록 표시는 울타리의 기준 칸을 바꾸지 않는다",
+                    "문단\n\n    - 코드\n\n      ~~~\n\n뒤 문단",
+                    listOf(1 to false, 3 to false, 5 to false, 7 to false),
+                ),
+                arguments(
+                    "항목 내용보다 네 칸 더 들여 쓴 목록 표시는 울타리의 기준 칸을 바꾸지 않는다",
+                    "- 항목\n\n      - 코드\n\n        ~~~\n\n뒤 문단",
+                    listOf(1 to false, 3 to false, 5 to false, 7 to false),
+                ),
             )
     }
 }
