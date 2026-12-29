@@ -19,6 +19,10 @@ class BannedUserMaskingService {
         return bannedValue(commentId.toString())
     }
 
+    fun maskMention(): String {
+        return "차단한 사용자"
+    }
+
     private fun bannedValue(source: String): String {
         return "banned_${hashPrefix(source)}"
     }

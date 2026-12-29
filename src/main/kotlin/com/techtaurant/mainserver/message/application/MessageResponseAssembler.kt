@@ -18,6 +18,7 @@ class MessageResponseAssembler(
     private val messageRepository: MessageRepository,
     private val messageLikeLogRepository: MessageLikeLogRepository,
     private val messageMentionRepository: MessageMentionRepository,
+    private val mentionedHandleParser: MentionedHandleParser,
     private val userSummaryReadService: UserSummaryReadService,
     private val userBanService: UserBanService,
     private val bannedUserMaskingService: BannedUserMaskingService,
@@ -59,7 +60,25 @@ class MessageResponseAssembler(
                 post = message.postId?.let { postSummaryById[it] },
                 createdAt = message.createdAt,
             )
-        }.map { if (it.author.id in bannedUserIds) maskBannedReply(it) else it }
+        }.map { if (it.author.id in bannedUserIds) maskBannedReply(it) else maskBannedMentions(it, bannedUserIds) }
+    }
+
+    // 아이디는 바뀔 수 있어 쓸 때 저장한 언급으로 누구를 가릴지 정한다.
+    private fun maskBannedMentions(
+        message: MessageResponse,
+        bannedUserIds: Set<UUID>,
+    ): MessageResponse {
+        val (bannedMentions, visibleMentions) = message.mentions.partition { it.userId in bannedUserIds }
+        if (bannedMentions.isEmpty()) {
+            return message
+        }
+        val bannedHandles = bannedMentions.map { it.handle }.toSet()
+        val maskedMention = bannedUserMaskingService.maskMention()
+        return message.copy(
+            content = mentionedHandleParser.replaceMentions(message.content, bannedHandles, maskedMention),
+            continuedContents = message.continuedContents.map { mentionedHandleParser.replaceMentions(it, bannedHandles, maskedMention) },
+            mentions = visibleMentions,
+        )
     }
 
     // 차단한 사람의 맨 위 메시지는 목록과 한 건 조회에서 빠지므로 여기서 가려지는 것은 답글뿐이다.
