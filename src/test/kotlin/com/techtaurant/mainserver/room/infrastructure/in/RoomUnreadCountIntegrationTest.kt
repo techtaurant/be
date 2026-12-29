@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.room.infrastructure.`in`
 
 import com.techtaurant.mainserver.base.IntegrationTest
 import com.techtaurant.mainserver.base.SqlStatementCounter
+import com.techtaurant.mainserver.base.awaitRequestWaitingForThisTransaction
 import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.message.insertTestMessage
 import com.techtaurant.mainserver.message.saveTestRoomMessage
@@ -12,6 +13,7 @@ import com.techtaurant.mainserver.post.entity.Tag
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.post.infrastructure.out.TagRepository
+import com.techtaurant.mainserver.room.application.RoomMembershipService
 import com.techtaurant.mainserver.room.infrastructure.out.RoomMemberRepository
 import com.techtaurant.mainserver.room.saveTestRoom
 import com.techtaurant.mainserver.room.saveTestRoomMember
@@ -26,13 +28,17 @@ import io.restassured.response.ValidatableResponse
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.everyItem
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 @DisplayName("참여한 방 목록과 안 읽은 수 통합 테스트")
 class RoomUnreadCountIntegrationTest : IntegrationTest() {
@@ -41,6 +47,9 @@ class RoomUnreadCountIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var roomMemberRepository: RoomMemberRepository
+
+    @Autowired
+    private lateinit var roomMembershipService: RoomMembershipService
 
     @Autowired
     private lateinit var messageRepository: MessageRepository
@@ -59,6 +68,9 @@ class RoomUnreadCountIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
 
     @Autowired
     private lateinit var sqlStatementCounter: SqlStatementCounter
@@ -132,6 +144,30 @@ class RoomUnreadCountIntegrationTest : IntegrationTest() {
         assertThat(unreadCountByRoomName()).isEmpty()
     }
 
+    // 방을 읽은 뒤 안 읽은 수를 세는 조회에서 요청을 세우고, 그 사이에 알림을 켠다.
+    @Test
+    @DisplayName("목록을 읽는 사이에 알림을 켜도 알림 상태와 안 읽은 수는 모두 읽기 시작한 시점의 값이다")
+    fun getMyRooms_unmutedWhileReading_returnsSingleSnapshot() {
+        // Given
+        val room = saveJoinedRoom("Kotlin")
+        saveMessage(room)
+        roomMembershipService.muteRoom(viewer.id!!, room.id!!)
+
+        // When
+        val request =
+            transactionTemplate.execute {
+                jdbcTemplate.execute("LOCK TABLE message_rooms IN ACCESS EXCLUSIVE MODE")
+                val request = CompletableFuture.supplyAsync { getMyRooms() }
+                jdbcTemplate.awaitRequestWaitingForThisTransaction(request)
+                roomMembershipService.unmuteRoom(viewer.id!!, room.id!!)
+                request
+            }!!
+
+        // Then
+        request.get(10, TimeUnit.SECONDS).body("data.isMuted", contains(true)).body("data.unreadCount", contains(0))
+        getMyRooms().body("data.isMuted", contains(false)).body("data.unreadCount", contains(1))
+    }
+
     @Test
     @DisplayName("안 읽은 메시지가 150개면 내가 쓴 메시지가 사이사이에 있어도 100이고, 다른 방의 수는 줄지 않는다")
     fun getMyRooms_150UnreadMessages_returns100() {
@@ -178,7 +214,9 @@ class RoomUnreadCountIntegrationTest : IntegrationTest() {
         val statementCounts =
             mapOf(singleRoomUser to rooms.take(1), viewer to rooms).map { (user, joinedRooms) ->
                 val roomIdsInOrder = joinedRooms.map { it.id.toString() }.sorted()
-                sqlStatementCounter.countStatements { getMyRooms(user).body("data.id", equalTo(roomIdsInOrder)) }
+                sqlStatementCounter.countStatements {
+                    getMyRooms(user).body("data.id", equalTo(roomIdsInOrder)).body("data.unreadCount", everyItem(equalTo(1)))
+                }
             }
 
         // Then
