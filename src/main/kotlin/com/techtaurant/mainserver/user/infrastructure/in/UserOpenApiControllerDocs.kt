@@ -6,12 +6,15 @@ import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.common.swagger.ApiCommonBadRequestAndUnknown
 import com.techtaurant.mainserver.common.swagger.ApiErrorCodeResponse
 import com.techtaurant.mainserver.common.swagger.ApiErrorCodeResponses
+import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.post.dto.PostListItemResponse
 import com.techtaurant.mainserver.post.entity.PostPeriod
 import com.techtaurant.mainserver.post.entity.PostSortType
+import com.techtaurant.mainserver.security.jwt.JwtStatus
 import com.techtaurant.mainserver.user.dto.UserFollowCountResponse
 import com.techtaurant.mainserver.user.dto.UserFollowListItemResponse
 import com.techtaurant.mainserver.user.dto.UserProfileImageResponse
+import com.techtaurant.mainserver.user.dto.UserProfileResponse
 import com.techtaurant.mainserver.user.dto.UserResponse
 import com.techtaurant.mainserver.user.enums.UserStatus
 import io.swagger.v3.oas.annotations.Operation
@@ -59,6 +62,19 @@ interface UserOpenApiControllerDocs {
         @Size(max = 100)
         userIds: List<UUID>,
     ): ApiResponse<List<UserProfileImageResponse>>
+
+    @Operation(
+        summary = "공개 프로필 조회",
+        description =
+            "사용자의 이름, 아이디, 소개, 사진, 팔로워 수와 나와의 관계를 조회합니다. 비로그인 사용자도 조회할 수 있고, " +
+                "이때 관계 세 값은 모두 false입니다",
+    )
+    @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
+    @ApiErrorResponses(jwts = [JwtStatus.ACCESS_TOKEN_EXPIRED], users = [UserStatus.USER_NOT_FOUND], includeValidationError = true)
+    fun getUserProfile(
+        @Parameter(description = "조회 대상 사용자 ID") userId: UUID,
+        @Parameter(hidden = true) viewerId: UUID?,
+    ): ApiResponse<UserProfileResponse>
 
     @Operation(summary = "사용자 팔로워 수/팔로우 수 조회", description = "특정 사용자의 팔로워 수와 팔로우 수를 조회합니다")
     @SwaggerApiResponse(

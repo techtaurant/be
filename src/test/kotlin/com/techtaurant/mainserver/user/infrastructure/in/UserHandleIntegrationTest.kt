@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.user.infrastructure.`in`
 
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.base.SqlStatementCounter
 import com.techtaurant.mainserver.comment.entity.Comment
 import com.techtaurant.mainserver.comment.infrastructure.out.CommentRepository
 import com.techtaurant.mainserver.organization.requestAs
@@ -14,9 +15,11 @@ import com.techtaurant.mainserver.user.entity.UserFollow
 import com.techtaurant.mainserver.user.infrastructure.out.UserBanRepository
 import com.techtaurant.mainserver.user.infrastructure.out.UserFollowRepository
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
+import io.restassured.response.ValidatableResponse
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.hamcrest.Matchers.hasEntry
+import org.hamcrest.Matchers.hasSize
 import org.hamcrest.Matchers.matchesPattern
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -24,10 +27,10 @@ import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.core.io.support.PathMatchingResourcePatternResolver
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
+import java.util.UUID
 
 @DisplayName("사용자 아이디와 소개 통합 테스트")
 class UserHandleIntegrationTest : IntegrationTest() {
@@ -51,6 +54,9 @@ class UserHandleIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
+
+    @Autowired
+    private lateinit var sqlStatementCounter: SqlStatementCounter
 
     @Test
     @DisplayName("아이디를 정하지 않고 가입한 사용자는 user-로 시작하는 임의 아이디를 받는다")
@@ -126,26 +132,38 @@ class UserHandleIntegrationTest : IntegrationTest() {
     }
 
     @Test
-    @DisplayName("이미 있는 사용자는 이름으로 아이디를 받고, 이름을 쓸 수 없거나 늦게 가입했으면 임의 아이디를 받는다")
-    fun fillHandles_existingUsers_givesNameToEarliestUserAndGeneratedHandleToOthers() {
+    @DisplayName("아이디를 비울 수 없다")
+    fun updateHandle_null_violatesNotNullConstraint() {
         // Given
-        val fillUsersHandleSql = readFillUsersHandleSql()
-        val laterUser = saveUserNamed("hana")
-        val earliestUser = saveUserNamed("Hana")
-        val koreanNameUser = saveUserNamed("김하나")
-        val reservedNameUser = saveUserNamed("admin")
-        jdbcTemplate.update("UPDATE users SET created_at_utc = created_at_utc - INTERVAL '1 day' WHERE id = ?", earliestUser.id)
-        jdbcTemplate.update("UPDATE users SET handle = NULL")
+        val user = userRepository.saveTestUser()
+
+        // When & Then
+        assertThatThrownBy { updateHandleBySql(user, null) }
+            .isInstanceOf(DataIntegrityViolationException::class.java)
+            .hasMessageContaining("null value in column \"handle\"")
+    }
+
+    @Test
+    @DisplayName("아이디를 모르는 이전 버전 서버가 사용자를 저장해도 임의 아이디를 받는다")
+    fun insertUser_columnsOfPreviousVersion_receivesGeneratedHandle() {
+        // Given
+        val userId = UUID.randomUUID()
 
         // When
-        jdbcTemplate.execute(fillUsersHandleSql)
+        jdbcTemplate.update(
+            """
+            INSERT INTO users (
+                id, name, email, provider, identifier, role, profile_image_url,
+                service_profile_image_attachment_id, created_at_utc, updated_at_utc
+            )
+            VALUES (?, '김하나', 'hana@example.com', 'GOOGLE', 'google-hana', 'USER', '', NULL, now(), now())
+            """.trimIndent(),
+            userId,
+        )
 
         // Then
-        val otherHandles = listOf(laterUser, koreanNameUser, reservedNameUser).map { findUser(it).handle }
-        assertAll(
-            { assertThat(findUser(earliestUser).handle).isEqualTo("hana") },
-            { assertThat(otherHandles).doesNotHaveDuplicates().allSatisfy { assertThat(it).matches(GENERATED_HANDLE_PATTERN) } },
-        )
+        val savedUser = userRepository.findById(userId).orElseThrow()
+        assertThat(savedUser.handle).matches(GENERATED_HANDLE_PATTERN)
     }
 
     @Test
@@ -176,6 +194,40 @@ class UserHandleIntegrationTest : IntegrationTest() {
         )
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = [FOLLOWERS_PATH, FOLLOWINGS_PATH, BANS_PATH])
+    @DisplayName("팔로워, 팔로잉, 차단 목록의 줄마다 그 사람의 아이디가 있다")
+    fun getUserList_twoUsers_returnsHandleOfEachUser(listPath: String) {
+        // Given
+        val owner = userRepository.saveTestUser()
+        val listedUsers = saveListedUsers(owner, count = 2)
+
+        // When
+        val rows = getUserList(listPath, owner).extract().path<List<Map<String, Any?>>>("data")
+
+        // Then
+        assertThat(rows.map { it["userId"] to it["handle"] })
+            .containsExactlyInAnyOrderElementsOf(listedUsers.map { it.id.toString() to it.handle })
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = [FOLLOWERS_PATH, FOLLOWINGS_PATH, BANS_PATH])
+    @DisplayName("팔로워, 팔로잉, 차단 목록은 1줄일 때와 20줄일 때 실행하는 SQL 수가 같다")
+    fun getUserList_moreUsers_executesSameStatementCount(listPath: String) {
+        // Given
+        val singleUserOwner = userRepository.saveTestUser().also { saveListedUsers(it, count = 1) }
+        val manyUsersOwner = userRepository.saveTestUser().also { saveListedUsers(it, count = 20) }
+
+        // When
+        val singleUserStatementCount =
+            sqlStatementCounter.countStatements { getUserList(listPath, singleUserOwner).body("data", hasSize<Any>(1)) }
+        val manyUsersStatementCount =
+            sqlStatementCounter.countStatements { getUserList(listPath, manyUsersOwner).body("data", hasSize<Any>(20)) }
+
+        // Then
+        assertThat(manyUsersStatementCount).isPositive().isEqualTo(singleUserStatementCount)
+    }
+
     @Test
     @DisplayName("내 정보를 조회하면 아이디가 있고, 쓰지 않은 소개는 null이다")
     fun getMe_withoutBio_returnsHandleAndNullBio() {
@@ -193,22 +245,33 @@ class UserHandleIntegrationTest : IntegrationTest() {
 
     private fun findUser(user: User): User = userRepository.findById(user.id!!).orElseThrow()
 
-    private fun saveUserNamed(name: String): User = userRepository.save(userRepository.saveTestUser().also { it.name = name })
+    private fun saveListedUsers(
+        owner: User,
+        count: Int,
+    ): List<User> =
+        List(count) { userRepository.saveTestUser() }.onEach {
+            userFollowRepository.save(UserFollow(follower = it, following = owner))
+            userFollowRepository.save(UserFollow(follower = owner, following = it))
+            userBanRepository.save(UserBan(user = owner, bannedUser = it))
+        }
+
+    private fun getUserList(
+        listPath: String,
+        owner: User,
+    ): ValidatableResponse =
+        jwtTokenProvider.requestAs(owner).get(listPath.replace("{userId}", owner.id.toString())).then().statusCode(HttpStatus.OK.value())
 
     private fun updateHandleBySql(
         user: User,
-        handle: String,
+        handle: String?,
     ) {
         jdbcTemplate.update("UPDATE users SET handle = ? WHERE id = ?", handle, user.id)
     }
 
-    private fun readFillUsersHandleSql(): String {
-        val migrations = PathMatchingResourcePatternResolver().getResources("classpath:db/migration/V*__fill_users_handle.sql")
-        assertThat(migrations).describedAs("기존 사용자의 아이디를 채우는 마이그레이션").hasSize(1)
-        return migrations.single().getContentAsString(Charsets.UTF_8)
-    }
-
     companion object {
         private const val GENERATED_HANDLE_PATTERN = "user-[0-9a-f]{12}"
+        private const val FOLLOWERS_PATH = "/open-api/users/{userId}/followers"
+        private const val FOLLOWINGS_PATH = "/open-api/users/{userId}/followings"
+        private const val BANS_PATH = "/api/users/me/bans"
     }
 }

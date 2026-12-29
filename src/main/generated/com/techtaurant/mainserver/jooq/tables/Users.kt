@@ -149,7 +149,7 @@ open class Users(
      * The column <code>public.users.handle</code>. 골뱅이표로 부르는 아이디. 소문자만 저장하고, 값을
      * 주지 않으면 user-로 시작하는 임의 아이디를 받는다
      */
-    val HANDLE: TableField<UsersRecord, String?> = createField(DSL.name("handle"), SQLDataType.VARCHAR(30).defaultValue(DSL.field(DSL.raw("('user-'::text || substr(replace((gen_random_uuid())::text, '-'::text, ''::text), 1, 12))"), SQLDataType.VARCHAR)), this, "골뱅이표로 부르는 아이디. 소문자만 저장하고, 값을 주지 않으면 user-로 시작하는 임의 아이디를 받는다")
+    val HANDLE: TableField<UsersRecord, String?> = createField(DSL.name("handle"), SQLDataType.VARCHAR(30).nullable(false).defaultValue(DSL.field(DSL.raw("('user-'::text || substr(replace((gen_random_uuid())::text, '-'::text, ''::text), 1, 12))"), SQLDataType.VARCHAR)), this, "골뱅이표로 부르는 아이디. 소문자만 저장하고, 값을 주지 않으면 user-로 시작하는 임의 아이디를 받는다")
 
     /**
      * The column <code>public.users.bio</code>. 프로필 소개. 비어 있으면 NULL
@@ -180,7 +180,7 @@ open class Users(
     override fun getUniqueKeys(): List<UniqueKey<UsersRecord>> = listOf(UK_USERS_NAME, USERS_IDENTIFIER_PROVIDER_KEY)
     override fun getReferences(): List<ForeignKey<UsersRecord, *>> = listOf(USERS__FK_USERS_SERVICE_PROFILE_IMAGE_ATTACHMENT)
     override fun getChecks(): List<Check<UsersRecord>> = listOf(
-        Internal.createCheck(this, DSL.name("ck_users_handle_format"), "(((handle)::text ~ '^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9_-]\$'::text)) NOT VALID", true)
+        Internal.createCheck(this, DSL.name("ck_users_handle_format"), "(((handle)::text ~ '^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9_-]\$'::text))", true)
     )
     override fun `as`(alias: String): Users = Users(DSL.name(alias), this)
     override fun `as`(alias: Name): Users = Users(alias, this)
