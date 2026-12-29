@@ -6,6 +6,8 @@ import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.message.entity.Message
+import com.techtaurant.mainserver.message.enums.FeedPeriod
+import com.techtaurant.mainserver.message.enums.FeedSortType
 import com.techtaurant.mainserver.message.enums.MessageKind
 import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.organization.entity.Organization
@@ -33,10 +35,15 @@ import org.hamcrest.Matchers.equalTo
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
+import org.springframework.jdbc.core.JdbcTemplate
+import java.time.Duration
 import java.time.Instant
+import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
@@ -71,6 +78,9 @@ class FeedControllerIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var sqlStatementCounter: SqlStatementCounter
+
+    @Autowired
+    private lateinit var jdbcTemplate: JdbcTemplate
 
     private val viewer by lazy { userRepository.saveTestUser() }
     private val stranger by lazy { userRepository.saveTestUser() }
@@ -230,6 +240,94 @@ class FeedControllerIntegrationTest : IntegrationTest() {
         assertEmptyPage(getFollowingFeed("cursor" to pages.first().path<String>("data.nextCursor")))
     }
 
+    @ParameterizedTest
+    @EnumSource(FeedSortType::class)
+    @DisplayName("팔로우가 하나도 없거나 마지막 팔로우를 취소하면 메시지를 조회하지 않고 빈 목록을 받는다")
+    fun getFollowingFeedMessages_noFollows_returnsEmptyPageWithoutReadingMessages(sort: FeedSortType) {
+        // Given
+        fun readsMessages(assertPage: (ExtractableResponse<Response>) -> Unit): Boolean =
+            sqlStatementCounter.collectStatements { assertPage(getFollowingFeed("sort" to sort)) }.any { Regex("\\bmessages\\b") in it }
+        saveMessage(viewer)
+        saveMessage(stranger, MessageKind.POST, savePost(stranger))
+        follow(viewer, follower = stranger)
+
+        // When & Then
+        assertThat(readsMessages { assertEmptyPage(it) }).isFalse()
+        val messageId = saveMessage(followedUser)
+        assertThat(readsMessages { assertThat(messageIdsOf(it)).containsExactly(messageId) }).isTrue()
+        unfollow("/api/users/{id}/follow", followedUser.id!!)
+        assertThat(readsMessages { assertEmptyPage(it) }).isFalse()
+    }
+
+    @Test
+    @DisplayName("다른 사람의 새 메시지가 많고 팔로우한 조직이나 사람 한쪽의 글이 모두 오래됐어도 그 글을 받고, 7일 안의 글만 고르면 빈 목록이다")
+    fun getFollowingFeedMessages_onlyOldMessages_returnsOldMessages() {
+        // Given
+        val organizationPost = savePost(stranger, followedOrganization)
+        val organizationPostId = saveMessage(stranger, MessageKind.POST, organizationPost, daysAgo = 400)
+        saveMessage(stranger, MessageKind.LINE, organizationPost, daysAgo = 400)
+        saveMessage(stranger, daysAgo = 400)
+        val user = userRepository.saveTestUser()
+        val userMessageId = saveMessage(user, daysAgo = 401)
+        follow(stranger, follower = user)
+        follow(followedOrganization, follower = user)
+        saveNewStrangerMessages()
+
+        // When & Then
+        assertThat(messageIdsOf(getFollowingFeed("size" to 1))).containsExactly(organizationPostId)
+        assertEmptyPage(getFollowingFeed("size" to 1, "period" to FeedPeriod.WEEK))
+        unfollow("/api/organizations/{id}/follow", followedOrganization.id!!)
+        follow(user)
+        assertThat(messageIdsOf(getFollowingFeed("size" to 1))).containsExactly(userMessageId)
+    }
+
+    @ParameterizedTest(name = "{0} {1} {2}")
+    @CsvSource(
+        "LATEST, ALL,",
+        "LATEST, WEEK,",
+        "LATEST, ALL, POST",
+        "LATEST, WEEK, 'MESSAGE,LINE'",
+        "VIEW, ALL,",
+        "LIKE, WEEK,",
+        "COMMENT, ALL,",
+    )
+    @DisplayName("팔로우한 쪽의 새 글과 오래된 글 사이에 다른 사람의 메시지가 많아도 하나씩이나 다섯씩 끝까지 읽으면 볼 수 있는 글만 순서대로 한 번씩 온다")
+    fun getFollowingFeedMessages_manyStrangerMessagesBetween_returnsEveryMessageOnce(
+        sort: FeedSortType,
+        period: FeedPeriod,
+        kinds: String?,
+    ) {
+        // Given
+        val bannedUser = userRepository.saveTestUser().also { follow(it) }
+        userBanRepository.save(UserBan(user = viewer, bannedUser = bannedUser))
+        follow(stranger, follower = bannedUser)
+        val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+        val ages = listOf(Duration.ZERO, Duration.ZERO, Duration.ofSeconds(1), Duration.ofDays(3), Duration.ofDays(8))
+        val messages = ages.flatMapIndexed { index, age -> saveFollowedMessages(bannedUser, now.minus(age), index % 2L) }
+        saveNewStrangerMessages()
+        val expectedMessages =
+            messages
+                .filter { period == FeedPeriod.ALL || it.createdAt > now.minus(Duration.ofDays(7)) }
+                .filter { kinds == null || it.kind.name in kinds.split(",") }
+        val latestFirst = compareByDescending<SavedMessage> { it.createdAt }.thenByDescending { it.id.toString() }
+        val order = if (sort == FeedSortType.LATEST) latestFirst else compareByDescending<SavedMessage> { it.count }.then(latestFirst)
+
+        // When
+        val filters = listOfNotNull("sort" to sort, "period" to period, kinds?.let { "kinds" to it.split(",") }).toTypedArray()
+        val messageIdsBySize =
+            listOf(1, 5).map { size ->
+                val pages = mutableListOf(getFollowingFeed(*filters, "size" to size))
+                while (pages.last().path("data.hasNext") && pages.size <= messages.size) {
+                    pages += getFollowingFeed(*filters, "size" to size, "cursor" to pages.last().path<String>("data.nextCursor"))
+                }
+                pages.flatMap { messageIdsOf(it) }
+            }
+
+        // Then
+        val expectedMessageIds = expectedMessages.sortedWith(order).map { it.id }
+        assertThat(messageIdsBySize).containsExactly(expectedMessageIds, expectedMessageIds)
+    }
+
     @Test
     @DisplayName("팔로우와 메시지가 늘어도 SQL 수가 같다")
     fun getFollowingFeedMessages_moreFollowsAndMessages_keepsStatementCount() {
@@ -294,6 +392,55 @@ class FeedControllerIntegrationTest : IntegrationTest() {
         return messageRepository.saveRootMessage(message, emptyList()).id!!
     }
 
+    /** 같은 시각에 볼 수 있는 메시지 넷과 볼 수 없는 메시지를 넣고 볼 수 있는 것만 돌려준다. */
+    private fun saveFollowedMessages(
+        bannedUser: User,
+        createdAt: Instant,
+        count: Long,
+    ): List<SavedMessage> {
+        val organizationPost = savePost(stranger, followedOrganization)
+        val visibleIds =
+            listOf(
+                MessageKind.POST to saveMessage(stranger, MessageKind.POST, organizationPost),
+                MessageKind.POST to saveMessage(followedUser, MessageKind.POST, savePost(followedUser, followedOrganization)),
+                MessageKind.LINE to saveMessage(followedUser, MessageKind.LINE, organizationPost),
+                MessageKind.MESSAGE to saveMessage(followedUser),
+            )
+        val deletedId = saveMessage(followedUser)
+        val hiddenIds =
+            listOf(
+                deletedId,
+                saveMessage(stranger, MessageKind.LINE, organizationPost),
+                saveMessage(bannedUser),
+                saveMessage(bannedUser, MessageKind.POST, savePost(bannedUser, followedOrganization)),
+                saveMessage(followedUser, MessageKind.POST, savePost(followedUser, followedOrganization, PostStatusEnum.PRIVATE)),
+            )
+        jdbcTemplate.update("UPDATE messages SET deleted_at_utc = now() WHERE id = ?", deletedId)
+        (visibleIds.map { it.second } + hiddenIds).forEach {
+            jdbcTemplate.update(
+                "UPDATE messages SET created_at_utc = ?, view_count = ?, like_count = ?, reply_count = ? WHERE id = ?",
+                createdAt.atOffset(ZoneOffset.UTC),
+                count,
+                count,
+                count,
+                it,
+            )
+        }
+        return visibleIds.map { (kind, id) -> SavedMessage(id, kind, createdAt, count) }
+    }
+
+    /** 하루 전에 쓴 다른 사람의 메시지를 한 문장으로 많이 넣는다. */
+    private fun saveNewStrangerMessages() {
+        jdbcTemplate.update(
+            """
+            INSERT INTO messages (id, kind, author_id, content, search_text, created_at_utc, updated_at_utc)
+            SELECT gen_random_uuid(), 'MESSAGE', ?, '본문', '본문', now() - interval '1 day' - n * interval '1 second', now()
+            FROM generate_series(1, 2000) n
+            """.trimIndent(),
+            stranger.id,
+        )
+    }
+
     private fun saveReply(
         messageId: UUID,
         author: User,
@@ -335,6 +482,13 @@ class FeedControllerIntegrationTest : IntegrationTest() {
         assertThat(page.path<Map<String, Any?>>("data"))
             .isEqualTo(mapOf("content" to emptyList<Any>(), "nextCursor" to null, "hasNext" to false, "size" to 0))
     }
+
+    private data class SavedMessage(
+        val id: UUID,
+        val kind: MessageKind,
+        val createdAt: Instant,
+        val count: Long,
+    )
 
     companion object {
         private const val FOLLOWING_FEED_PATH = "/api/feed/following/messages"
