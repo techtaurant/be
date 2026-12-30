@@ -15,6 +15,11 @@ interface UserRepository {
 
     fun existsByIdForKeyShare(id: UUID): Boolean
 
+    fun findByIdOrHandleInForKeyShare(
+        id: UUID,
+        handles: Collection<String>,
+    ): List<User>
+
     fun findAllById(ids: Iterable<UUID>): List<User>
 
     fun findAll(): List<User>

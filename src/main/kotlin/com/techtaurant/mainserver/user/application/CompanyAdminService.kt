@@ -138,7 +138,7 @@ class CompanyAdminService(
 
         deleteCompanyAttachments(companyUserId, posts)
         postRepository.deleteAll(posts)
-        // 글 삭제는 글, 메시지 순서로 잠그므로 글을 지운 뒤에 추천하거나 리포스트한 메시지를 잠근다.
+        // 글 삭제는 글, 메시지 순서로 잠그므로 글을 지운 뒤에 쓰거나 추천하거나 리포스트한 메시지를 잠근다.
         messageLikeLogService.deleteLikesByUserId(companyUserId)
         messageRepostService.deleteRepostsByUserId(companyUserId)
         deleteCompanyLinks(companyUserId)

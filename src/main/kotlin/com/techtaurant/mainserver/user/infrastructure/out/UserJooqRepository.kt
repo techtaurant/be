@@ -35,6 +35,17 @@ class UserJooqRepository(
     override fun existsByIdForKeyShare(id: UUID): Boolean =
         dsl.select(USERS.ID).from(USERS).where(USERS.ID.eq(id)).forKeyShare().fetchOne() != null
 
+    override fun findByIdOrHandleInForKeyShare(
+        id: UUID,
+        handles: Collection<String>,
+    ): List<User> =
+        dsl.selectFrom(USERS)
+            .where(USERS.ID.eq(id).or(USERS.HANDLE.`in`(handles)))
+            .orderBy(USERS.ID)
+            .forKeyShare()
+            .fetch()
+            .map { it.toUser() }
+
     override fun findAllById(ids: Iterable<UUID>): List<User> {
         val userIds = ids.toList()
         if (userIds.isEmpty()) {

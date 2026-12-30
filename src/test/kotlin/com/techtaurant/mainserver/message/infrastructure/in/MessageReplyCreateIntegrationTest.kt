@@ -192,6 +192,23 @@ class MessageReplyCreateIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("거부할 이유가 겹치면 사용자, 내용, 메시지, 차단한 사람의 언급 순서로 먼저 걸린 이유를 받는다")
+    fun createMessageReply_severalReasons_returnsFirstReason() {
+        // Given
+        val bannedUser = userRepository.saveTestUser(handle = "banned")
+        userBanRepository.save(UserBan(user = replier, bannedUser = bannedUser))
+        val withdrawnUser = userRepository.saveTestUser()
+        userRepository.delete(withdrawnUser)
+        val deletedMessageId = jdbcTemplate.insertTestMessage(author, deletedAt = Instant.now())
+
+        // When & Then
+        assertRejected(createReply(deletedMessageId, content = " ", user = withdrawnUser), UserStatus.USER_NOT_FOUND)
+        assertRejected(createReply(deletedMessageId, content = " "), MessageStatus.MESSAGE_CONTENT_REQUIRED)
+        assertRejected(createReply(deletedMessageId, content = "@banned"), MessageStatus.MESSAGE_ALREADY_DELETED)
+        assertRejected(createReply(messageId, content = "@banned"), MessageStatus.MESSAGE_MENTION_NOT_ALLOWED)
+    }
+
+    @Test
     @DisplayName("답글이 섞인 메시지를 조립하면 답글마다 자기 부모를 쓴 사람이 오고, 메시지가 늘어도 SQL 수가 같다")
     fun assemble_moreReplies_keepsStatementCountWithEachParentAuthor() {
         // Given
