@@ -47,6 +47,11 @@ data class MessageTimelinePosition(
     fun toCursor(direction: MessageTimelineDirection): MessageTimelineCursor = MessageTimelineCursor(direction, createdAt, messageId)
 }
 
+data class UserReplyPosition(
+    val reply: MessageTimelinePosition,
+    val rootMessageId: UUID,
+)
+
 /** 오래된 것부터 놓인 한 쪽에서 앞뒤로 이어 읽을 커서. */
 data class MessageTimelinePageCursors(
     val previousCursor: String?,

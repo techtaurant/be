@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.message.application.MessageReplyNode
 import com.techtaurant.mainserver.message.dto.MessageRoomResponse
 import com.techtaurant.mainserver.message.dto.MessageTimelineCursor
 import com.techtaurant.mainserver.message.dto.MessageTimelinePosition
+import com.techtaurant.mainserver.message.dto.UserReplyPosition
 import com.techtaurant.mainserver.message.entity.Message
 import java.time.Instant
 import java.util.UUID
@@ -55,6 +56,16 @@ interface MessageRepository {
         cursor: MessageTimelineCursor?,
         limit: Int,
     ): List<MessageTimelinePosition>
+
+    fun findUserReplyIds(
+        userId: UUID,
+        viewerId: UUID?,
+        cursor: MessageTimelineCursor?,
+        limit: Int,
+    ): List<UserReplyPosition>
+
+    /** 답글마다 윗줄의 답글을 위에서 아래 순서로, 가까운 것부터 20개까지 준다. 맨 위 메시지는 담지 않는다. */
+    fun findAncestorReplyIds(replyIds: List<UUID>): Map<UUID, List<UUID>>
 
     // 메시지와, 부모를 따라 맨 위 메시지까지 올라가며 만나는 모든 조상을 함께 준다. 순서는 정하지 않는다.
     fun findWithAncestorsById(id: UUID): List<Message>
