@@ -144,9 +144,86 @@ class RoomOnlineCountIntegrationTest : RealtimeIntegrationTest() {
         assertThat(statementCountWithViewers).isPositive().isEqualTo(statementCountWithoutViewers)
     }
 
+    @Test
+    @DisplayName("참여자가 적어도 지금 사람이 있는 방이 아무도 없는 방보다 먼저 나온다")
+    fun getRooms_viewerInSmallerRoom_returnsViewedRoomFirst() {
+        // Given
+        val crowdedRoom = saveListedRoom("Kotlin", memberCount = 3)
+        val viewedRoom = saveListedRoom("Spring")
+        openRoomWithViewers(viewedRoom, viewerCount = 1)
+
+        // When
+        val response = getRooms()
+
+        // Then
+        assertThat(response.path<List<String>>("data.content.name")).containsExactly(viewedRoom.name, crowdedRoom.name)
+        assertThat(response.path<List<Int>>("data.content.onlineCount")).containsExactly(1, 0)
+    }
+
+    @Test
+    @DisplayName("사람이 있는 방과 없는 방이 섞여도 두 개씩 끝까지 이어 읽으면 빠지거나 겹치는 방이 없다")
+    fun getRooms_readViewedAndEmptyRoomsToLastPage_returnsEveryRoomOnce() {
+        // Given
+        val mostViewedRoom = saveListedRoom("Kotlin")
+        val (firstTiedRoom, secondTiedRoom) = listOf("Spring", "JPA").map { saveListedRoom(it) }.sortedBy { it.id.toString() }
+        // 참여자가 많은 방의 id가 더 커야 커서가 참여자 수를 빠뜨렸을 때 방이 빠진다.
+        val (quietRoom, crowdedRoom) = listOf("Redis", "Kafka").map { saveListedRoom(it) }.sortedBy { it.id.toString() }
+        addMembers(crowdedRoom, count = 2)
+        openRoomWithViewers(mostViewedRoom, viewerCount = 2)
+        listOf(firstTiedRoom, secondTiedRoom).forEach { openRoomWithViewers(it, viewerCount = 1) }
+        val roomsInOrder = listOf(mostViewedRoom, firstTiedRoom, secondTiedRoom, crowdedRoom, quietRoom)
+
+        // When
+        val pages = mutableListOf(getRooms(mapOf("size" to 2)))
+        while (pages.last().path<Boolean>("data.hasNext") && pages.size < roomsInOrder.size) {
+            pages += getRooms(mapOf("size" to 2, "cursor" to pages.last().path<String>("data.nextCursor")))
+        }
+
+        // Then
+        val roomIdsByPage = pages.map { it.path<List<String>>("data.content.id") }
+        assertThat(roomIdsByPage).isEqualTo(roomsInOrder.map { it.id.toString() }.chunked(2))
+        assertThat(pages.last().path<String?>("data.nextCursor")).isNull()
+    }
+
+    @Test
+    @DisplayName("이름으로 찾은 방도 지금 사람이 많은 순으로 나온다")
+    fun getRooms_keywordWithViewers_returnsMostViewedFirst() {
+        // Given
+        val emptyRoom = saveListedRoom("Kotlin Backend", memberCount = 3)
+        val viewedRoom = saveListedRoom("Kotlin Android", memberCount = 2)
+        val mostViewedRoom = saveListedRoom("Kotlin Coroutine")
+        val unmatchedRoom = saveListedRoom("Spring")
+        openRoomWithViewers(viewedRoom, viewerCount = 1)
+        openRoomWithViewers(mostViewedRoom, viewerCount = 2)
+        openRoomWithViewers(unmatchedRoom, viewerCount = 1)
+
+        // When
+        val response = getRooms(mapOf("keyword" to "kotlin"))
+
+        // Then
+        assertThat(response.path<List<String>>("data.content.name"))
+            .containsExactly(mostViewedRoom.name, viewedRoom.name, emptyRoom.name)
+    }
+
     // 참여자는 방을 여는 사람과 다른 사용자라서, 세는 사람은 모두 참여하지 않은 사람이다.
-    private fun saveListedRoom(name: String): Tag =
-        tagRepository.saveTestRoom(name).also { roomMemberRepository.saveTestRoomMember(it, testUserRepository.saveTestUser()) }
+    private fun saveListedRoom(
+        name: String,
+        memberCount: Int = 1,
+    ): Tag = tagRepository.saveTestRoom(name).also { addMembers(it, memberCount) }
+
+    private fun addMembers(
+        room: Tag,
+        count: Int,
+    ) {
+        repeat(count) { roomMemberRepository.saveTestRoomMember(room, testUserRepository.saveTestUser()) }
+    }
+
+    private fun openRoomWithViewers(
+        room: Tag,
+        viewerCount: Int,
+    ) {
+        repeat(viewerCount) { openRoom(room, viewer = testUserRepository.saveTestUser()) }
+    }
 
     private fun openRoom(
         room: Tag,
@@ -154,8 +231,8 @@ class RoomOnlineCountIntegrationTest : RealtimeIntegrationTest() {
         connectionId: UUID = UUID.randomUUID(),
     ): TestEventStream = openConnected(connectionId, viewer, screen = "roomId" to requireNotNull(room.id))
 
-    private fun getRooms(): ExtractableResponse<Response> =
-        given().get("/open-api/rooms").then().statusCode(HttpStatus.OK.value()).extract()
+    private fun getRooms(queryParams: Map<String, Any> = emptyMap()): ExtractableResponse<Response> =
+        given().queryParams(queryParams).get("/open-api/rooms").then().statusCode(HttpStatus.OK.value()).extract()
 
     private fun findOnlineCountsInRoomList(): Map<String, Any?> =
         getRooms().path<List<Map<String, Any>>>("data.content").associate { it.getValue("name") as String to it["onlineCount"] }

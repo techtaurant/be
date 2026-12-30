@@ -36,6 +36,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
+import java.util.Base64
 import java.util.UUID
 
 private const val ROOM_NOT_FOUND_STATUS = 12001
@@ -69,7 +70,7 @@ class RoomReadIntegrationTest : IntegrationTest() {
     private val author by lazy { userRepository.saveTestUser() }
 
     @Test
-    @DisplayName("방 목록은 참여자가 많은 순서이고, 참여자 수가 같으면 id 순서다")
+    @DisplayName("접속한 사람이 없으면 방 목록은 참여자가 많은 순서이고, 참여자 수가 같으면 id 순서다")
     fun getRooms_differentMemberCounts_returnsMostMembersFirst() {
         // Given
         val emptyRoom = saveRoomWithMembers("나간 사람만 있는 방", memberCount = 0, roomId = roomIdOf(1))
@@ -180,6 +181,22 @@ class RoomReadIntegrationTest : IntegrationTest() {
 
         // When & Then
         getRooms(cursor = cursor)
+            .body("data.content", empty<Any>())
+            .body("data.nextCursor", nullValue())
+            .body("data.hasNext", equalTo(false))
+            .body("data.size", equalTo(0))
+    }
+
+    @Test
+    @DisplayName("접속 인원이 없는 예전 모양의 커서를 보내면 오류 없이 빈 페이지를 받는다")
+    fun getRooms_cursorWithoutOnlineCount_returnsEmptyPage() {
+        // Given
+        val crowdedRoom = saveRoomWithMembers("Kotlin", memberCount = 2)
+        saveRoomWithMembers("Spring", memberCount = 1)
+        val previousCursor = Base64.getUrlEncoder().withoutPadding().encodeToString("2|${crowdedRoom.id}".toByteArray())
+
+        // When & Then
+        getRooms(cursor = previousCursor)
             .body("data.content", empty<Any>())
             .body("data.nextCursor", nullValue())
             .body("data.hasNext", equalTo(false))
