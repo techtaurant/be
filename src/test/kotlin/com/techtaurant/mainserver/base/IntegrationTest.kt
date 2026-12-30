@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.base
 
+import com.techtaurant.mainserver.link.application.LinkCanonicalUrlBackfillScheduler
 import com.techtaurant.mainserver.sitemap.application.SitemapScheduler
 import io.restassured.RestAssured
 import org.junit.jupiter.api.BeforeEach
@@ -25,6 +26,8 @@ import java.time.Duration
 abstract class IntegrationTest {
     // 자동 테스트 실행 시 예약 작업이 실제 S3에 접근하지 않도록 대체한다.
     @MockitoBean private lateinit var sitemapScheduler: SitemapScheduler
+
+    @MockitoBean private lateinit var linkCanonicalUrlBackfillScheduler: LinkCanonicalUrlBackfillScheduler
 
     @LocalServerPort
     protected var port: Int = 0
