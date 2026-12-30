@@ -10,7 +10,10 @@ import com.techtaurant.mainserver.jooq.tables.records.MessagesRecord
 import com.techtaurant.mainserver.message.application.MessageLocation
 import com.techtaurant.mainserver.message.application.MessageReplyNode
 import com.techtaurant.mainserver.message.dto.MessageRoomResponse
+import com.techtaurant.mainserver.message.dto.MessageTimelineCursor
+import com.techtaurant.mainserver.message.dto.MessageTimelinePosition
 import com.techtaurant.mainserver.message.entity.Message
+import com.techtaurant.mainserver.message.enums.MessageKind
 import org.jooq.CommonTableExpression
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -127,6 +130,25 @@ class MessageJooqRepository(
             return emptyList()
         }
         return dsl.selectFrom(MESSAGES).where(MESSAGES.ID.`in`(ids)).fetch().map { it.toMessage() }
+    }
+
+    override fun findUserMessageIds(
+        userId: UUID,
+        viewerId: UUID?,
+        cursor: MessageTimelineCursor?,
+        limit: Int,
+    ): List<MessageTimelinePosition> {
+        // 묶어 두지 않으면 PostgreSQL이 차단 조건을 지날 행을 1개로 어림해, 그 사람의 메시지를 모두 읽고 정렬한다.
+        val isVisible = DSL.exists(DSL.selectOne().where(MessageConditions.visibleRootMessage(viewerId)).offset(0))
+        return dsl.select(MESSAGES.ID, MESSAGES.CREATED_AT_UTC)
+            .from(MESSAGES)
+            .where(MESSAGES.AUTHOR_ID.eq(userId))
+            .and(MESSAGES.KIND.`in`(MessageKind.MESSAGE, MessageKind.LINE, MessageKind.LINK))
+            .and(cursor?.let { isOlderThan(it) } ?: DSL.noCondition())
+            .and(isVisible)
+            .orderBy(MESSAGES.CREATED_AT_UTC.desc(), MESSAGES.ID.desc())
+            .limit(limit)
+            .fetch { MessageTimelinePosition(it.value1()!!, it.value2()!!.toInstant()) }
     }
 
     override fun findWithAncestorsById(id: UUID): List<Message> {
@@ -252,6 +274,9 @@ class MessageJooqRepository(
             .fetch()
             .groupBy({ it.value1()!! }, { MessageRoomResponse(id = it.value2()!!, name = it.value3()!!) })
     }
+
+    private fun isOlderThan(cursor: MessageTimelineCursor): Condition =
+        DSL.row(MESSAGES.CREATED_AT_UTC, MESSAGES.ID).lt(cursor.createdAt.atOffset(ZoneOffset.UTC), cursor.messageId)
 
     /** 지운 답글과 그 아래 답글의 id를 한 단에 한 행씩 모은다. 답글마다 한 행이면 PostgreSQL이 행 수를 크게 어림해 훨씬 느린 계획을 고른다. */
     private fun hiddenRepliesQuery(rootMessageIds: Collection<UUID>): CommonTableExpression<*> {
