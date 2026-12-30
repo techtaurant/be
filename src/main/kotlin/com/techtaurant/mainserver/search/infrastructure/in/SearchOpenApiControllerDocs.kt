@@ -3,6 +3,7 @@ package com.techtaurant.mainserver.search.infrastructure.`in`
 import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
+import com.techtaurant.mainserver.message.dto.MessageResponse
 import com.techtaurant.mainserver.search.dto.SearchLinkResponse
 import com.techtaurant.mainserver.search.dto.SearchOrganizationResponse
 import com.techtaurant.mainserver.search.dto.SearchPostResponse
@@ -26,10 +27,10 @@ interface SearchOpenApiControllerDocs {
     @Operation(
         summary = "전체 탭 묶음 검색",
         description =
-            "글, 링크, 방, 조직, 사람을 한 번에 찾아 종류마다 앞 3개와 맞는 전체 수, 가장 잘 맞는 결과의 종류를 조회합니다. 비로그인 사용자도 조회할 수 있습니다. " +
+            "글, 메시지, 링크, 방, 조직, 사람을 한 번에 찾아 종류마다 앞 3개와 맞는 전체 수, 가장 잘 맞는 결과의 종류를 조회합니다. 비로그인 사용자도 조회할 수 있습니다. " +
                 "묶음의 순서와 찾는 칸은 종류별 검색 목록과 같습니다. " +
-                "가장 잘 맞는 종류는 각 묶음의 첫 항목 가운데 이름이나 제목이 검색어와 가장 잘 맞는 것이며, 같으면 글, 링크, 방, 조직, 사람 순서로 앞선 종류입니다. " +
-                "로그인 사용자가 차단한 사람과 그 사람의 글은 제외합니다.",
+                "가장 잘 맞는 종류는 각 묶음의 첫 항목 가운데 이름이나 제목이 검색어와 가장 잘 맞는 것이며, 같으면 글, 메시지, 링크, 방, 조직, 사람 순서로 앞선 종류입니다. " +
+                "로그인 사용자가 차단한 사람과 그 사람의 글, 대화, 답글은 제외합니다.",
     )
     @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
     @ApiErrorResponses(
@@ -68,6 +69,29 @@ interface SearchOpenApiControllerDocs {
         @Parameter(description = "페이지 크기 (1-100, 기본값 20)") @Min(1) @Max(100) size: Int,
         @Parameter(hidden = true) viewerId: UUID?,
     ): ApiResponse<CursorPageResponse<SearchPostResponse>>
+
+    @Operation(
+        summary = "메시지 검색",
+        description =
+            "본문, 이어 쓴 문단, 줄 댓글이 인용한 줄과 답글을 대소문자 구분 없이 검색합니다. 한 글자로는 결과가 없습니다. " +
+                "대화마다 맨 위 메시지 하나를 그 메시지를 올린 시각의 최신순으로 보여 줍니다. 비로그인 사용자도 조회할 수 있습니다. " +
+                "지운 메시지와 답글, 공개하지 않은 글의 대화는 제외합니다. 로그인하면 차단한 사람의 대화와 답글을 제외하고 내 추천과 리포스트 상태를 함께 줍니다.",
+    )
+    @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
+    @ApiErrorResponses(
+        includeValidationError = true,
+        jwts = [JwtStatus.ACCESS_TOKEN_EXPIRED],
+    )
+    fun getSearchMessages(
+        @Parameter(description = "검색어 (1-100자, 앞뒤 공백은 떼고 찾는다)", required = true)
+        @NotBlank
+        @Pattern(regexp = "(?sU).*[^\\s\\x1C-\\x1F].*", message = "{jakarta.validation.constraints.NotBlank.message}")
+        @Size(max = 100)
+        keyword: String?,
+        @Parameter(description = "이전 응답의 nextCursor (첫 페이지는 생략, 해석할 수 없으면 빈 페이지)") cursor: String?,
+        @Parameter(description = "페이지 크기 (1-100, 기본값 20)") @Min(1) @Max(100) size: Int,
+        @Parameter(hidden = true) viewerId: UUID?,
+    ): ApiResponse<CursorPageResponse<MessageResponse>>
 
     @Operation(
         summary = "링크 검색",

@@ -113,6 +113,26 @@ class FlywayMigrationValidationTest : IntegrationTest() {
         assertThat(statements).singleElement().asString().startsWithIgnoringCase("CREATE INDEX CONCURRENTLY $indexName ")
     }
 
+    @Test
+    @DisplayName("메시지 검색 색인은 지우지 않은 메시지와 답글의 검색어를 소문자로 담는 유효한 pg_bigm 색인이다")
+    fun messageSearchIndex_afterMigration_isValidForUndeletedMessagesOnly() {
+        // Given
+        val indexName = "idx_messages_search_text_lower_bigm"
+
+        // When
+        val definitions =
+            jdbcTemplate.queryForList(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = to_regclass(?) AND indisvalid",
+                String::class.java,
+                indexName,
+            )
+
+        // Then
+        assertThat(definitions).containsExactly(
+            "CREATE INDEX $indexName ON public.messages USING gin (lower(search_text) gin_bigm_ops) WHERE (deleted_at_utc IS NULL)",
+        )
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvSource(
         "title, lower((title)::text)",
