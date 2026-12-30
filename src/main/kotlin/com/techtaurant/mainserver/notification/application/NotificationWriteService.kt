@@ -166,6 +166,20 @@ class NotificationWriteService(
         )
 
     @Transactional
+    fun deleteNotificationsByTargets(
+        targetType: NotificationTargetType,
+        targetIds: Collection<UUID>,
+    ) {
+        if (targetIds.isEmpty()) return
+
+        val recipientUserIds = notificationRecipientRepository.findUnreadRecipientUserIdsByTargetsForUpdate(targetType, targetIds)
+        notificationRepository.deleteByTargets(targetType, targetIds)
+        if (recipientUserIds.isNotEmpty()) {
+            eventPublisher.publishEvent(NotificationUnreadCountChangedEvent(recipientUserIds))
+        }
+    }
+
+    @Transactional
     fun deletePostLikeNotification(
         actorUserId: UUID,
         postId: UUID,

@@ -8,6 +8,8 @@ import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
 import com.techtaurant.mainserver.message.application.MessageLikeLogService
 import com.techtaurant.mainserver.message.application.MessageRepostService
+import com.techtaurant.mainserver.notification.application.NotificationWriteService
+import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.security.enums.OAuthProvider
@@ -40,6 +42,7 @@ class CompanyAdminService(
     private val linkRepository: LinkRepository,
     private val messageLikeLogService: MessageLikeLogService,
     private val messageRepostService: MessageRepostService,
+    private val notificationWriteService: NotificationWriteService,
 ) {
     companion object {
         private const val USER_NAME_UNIQUE_CONSTRAINT = "uk_users_name"
@@ -138,6 +141,7 @@ class CompanyAdminService(
 
         deleteCompanyAttachments(companyUserId, posts)
         postRepository.deleteAll(posts)
+        notificationWriteService.deleteNotificationsByTargets(NotificationTargetType.POST, posts.mapNotNull(Post::id))
         // 글 삭제는 글, 메시지 순서로 잠그므로 글을 지운 뒤에 쓰거나 추천하거나 리포스트한 메시지를 잠근다.
         messageLikeLogService.deleteLikesByUserId(companyUserId)
         messageRepostService.deleteRepostsByUserId(companyUserId)

@@ -6,6 +6,7 @@ import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.lock.DistributedLock
 import com.techtaurant.mainserver.common.status.StatusIfs
 import com.techtaurant.mainserver.notification.application.NotificationWriteService
+import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.organization.application.getOrganization
 import com.techtaurant.mainserver.organization.application.validateMember
 import com.techtaurant.mainserver.organization.enums.OrganizationStatus
@@ -310,6 +311,7 @@ class PostWriteService(
             deletedPostRepository.save(postId, Instant.now())
         }
         postRepository.delete(post)
+        notificationWriteService.deleteNotificationsByTargets(NotificationTargetType.POST, listOf(postId))
 
         val authorId = post.author.id!!
         if (authorId != userId) {

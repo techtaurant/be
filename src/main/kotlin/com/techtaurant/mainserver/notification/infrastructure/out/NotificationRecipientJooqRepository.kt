@@ -79,12 +79,36 @@ class NotificationRecipientJooqRepository(
         if (notificationIds.isEmpty()) {
             emptyList()
         } else {
-            fetchRecipients(
-                NOTIFICATION_RECIPIENTS.USER_ID.eq(
-                    userId,
-                ).and(NOTIFICATION_RECIPIENTS.NOTIFICATION_ID.`in`(notificationIds)).and(NOTIFICATION_RECIPIENTS.READ_AT_UTC.isNull()),
-            )
+            fetchRecipients(lockedUnreadRecipients(userId, NOTIFICATION_RECIPIENTS.NOTIFICATION_ID.`in`(notificationIds)))
         }
+
+    // 연쇄 삭제와 읽음 처리가 서로 다른 순서로 수신자 행을 잠그면 교착하므로 모두 ID 순으로 먼저 잠근다.
+    private fun lockedUnreadRecipients(
+        userId: UUID,
+        condition: Condition = DSL.noCondition(),
+    ): Condition =
+        NOTIFICATION_RECIPIENTS.ID.`in`(
+            DSL.select(NOTIFICATION_RECIPIENTS.ID)
+                .from(NOTIFICATION_RECIPIENTS)
+                .where(NOTIFICATION_RECIPIENTS.USER_ID.eq(userId))
+                .and(NOTIFICATION_RECIPIENTS.READ_AT_UTC.isNull())
+                .and(condition)
+                .orderBy(NOTIFICATION_RECIPIENTS.ID.asc())
+                .forUpdate(),
+        )
+
+    override fun findUnreadRecipientUserIdsByTargetsForUpdate(
+        targetType: NotificationTargetType,
+        targetIds: Collection<UUID>,
+    ): Set<UUID> =
+        // 차단한 사람의 알림도 읽음 처리와 함께 잠그되, 안 읽은 수가 줄어드는 사용자만 반환한다.
+        dsl.select(DSL.`when`(isUnread(), NOTIFICATION_RECIPIENTS.USER_ID))
+            .from(NOTIFICATION_RECIPIENTS)
+            .where(NOTIFICATION_RECIPIENTS.NOTIFICATION_ID.`in`(notificationIdsByTargets(targetType, targetIds)))
+            .orderBy(NOTIFICATION_RECIPIENTS.ID.asc())
+            .forUpdate()
+            .fetch()
+            .mapNotNullTo(mutableSetOf()) { it.value1() }
 
     override fun countByRecipientUserIdAndReadAtIsNull(userId: UUID): Long =
         dsl.fetchCount(NOTIFICATION_RECIPIENTS, isUnreadBy(listOf(userId))).toLong()
@@ -102,8 +126,9 @@ class NotificationRecipientJooqRepository(
         return userIds.associateWith { unreadCountByUserId[it] ?: 0L }
     }
 
-    private fun isUnreadBy(userIds: Collection<UUID>): Condition =
-        NOTIFICATION_RECIPIENTS.USER_ID.`in`(userIds).and(NOTIFICATION_RECIPIENTS.READ_AT_UTC.isNull()).and(actorNotBannedByRecipient())
+    private fun isUnreadBy(userIds: Collection<UUID>): Condition = NOTIFICATION_RECIPIENTS.USER_ID.`in`(userIds).and(isUnread())
+
+    private fun isUnread(): Condition = NOTIFICATION_RECIPIENTS.READ_AT_UTC.isNull().and(actorNotBannedByRecipient())
 
     override fun markAllAsReadByUserId(
         userId: UUID,
@@ -113,7 +138,7 @@ class NotificationRecipientJooqRepository(
         return dsl.update(NOTIFICATION_RECIPIENTS)
             .set(NOTIFICATION_RECIPIENTS.READ_AT_UTC, readAtUtc)
             .set(NOTIFICATION_RECIPIENTS.UPDATED_AT_UTC, readAtUtc)
-            .where(NOTIFICATION_RECIPIENTS.USER_ID.eq(userId).and(NOTIFICATION_RECIPIENTS.READ_AT_UTC.isNull()))
+            .where(lockedUnreadRecipients(userId))
             .execute()
     }
 

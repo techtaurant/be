@@ -4,6 +4,8 @@ import com.techtaurant.mainserver.comment.enums.CommentStatus
 import com.techtaurant.mainserver.comment.infrastructure.out.CommentRepository
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.util.DateUtils
+import com.techtaurant.mainserver.notification.application.NotificationWriteService
+import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.post.application.PostDailyStatsService
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import org.springframework.stereotype.Service
@@ -22,6 +24,7 @@ class CommentDeleteService(
     private val commentRepository: CommentRepository,
     private val postRepository: PostRepository,
     private val postDailyStatsService: PostDailyStatsService,
+    private val notificationWriteService: NotificationWriteService,
 ) {
     /**
      * 댓글을 soft delete 처리합니다.
@@ -56,6 +59,7 @@ class CommentDeleteService(
         comment.parent?.id?.let(commentRepository::decrementReplyCount)
         postRepository.decrementCommentCount(comment.post.id!!)
         postDailyStatsService.decrementCommentCount(comment.post.id!!, DateUtils.toUtcDate(comment.createdAt))
+        notificationWriteService.deleteNotificationsByTargets(NotificationTargetType.COMMENT, listOf(commentId))
     }
 
     private fun hashContent(content: String): String {

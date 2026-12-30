@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.notification.infrastructure.out
 
 import com.techtaurant.mainserver.notification.dto.NotificationCursor
 import com.techtaurant.mainserver.notification.entity.NotificationRecipient
+import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.notification.enums.NotificationType
 import org.springframework.data.domain.Pageable
 import java.time.Instant
@@ -27,6 +28,11 @@ interface NotificationRecipientRepository {
         userId: UUID,
         notificationIds: Collection<UUID>,
     ): List<NotificationRecipient>
+
+    fun findUnreadRecipientUserIdsByTargetsForUpdate(
+        targetType: NotificationTargetType,
+        targetIds: Collection<UUID>,
+    ): Set<UUID>
 
     fun countByRecipientUserIdAndReadAtIsNull(userId: UUID): Long
 

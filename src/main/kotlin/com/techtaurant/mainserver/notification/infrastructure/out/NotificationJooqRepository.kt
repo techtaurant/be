@@ -9,6 +9,7 @@ import com.techtaurant.mainserver.notification.entity.Notification
 import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.notification.enums.NotificationType
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.ZoneOffset
@@ -79,6 +80,15 @@ class NotificationJooqRepository(
         if (ids.isNotEmpty()) dsl.deleteFrom(NOTIFICATIONS).where(NOTIFICATIONS.ID.`in`(ids)).execute()
     }
 
+    override fun deleteByTargets(
+        targetType: NotificationTargetType,
+        targetIds: Collection<UUID>,
+    ) {
+        dsl.deleteFrom(NOTIFICATIONS)
+            .where(NOTIFICATIONS.ID.`in`(notificationIdsByTargets(targetType, targetIds)))
+            .execute()
+    }
+
     override fun findAll(): List<Notification> = dsl.selectFrom(NOTIFICATIONS).fetch().map { it.toNotification() }
 
     override fun findById(id: UUID): Optional<Notification> =
@@ -115,3 +125,11 @@ class NotificationJooqRepository(
             updatedAt = requireNotNull(updatedAtUtc).toInstant()
         }
 }
+
+internal fun notificationIdsByTargets(
+    targetType: NotificationTargetType,
+    targetIds: Collection<UUID>,
+) = DSL.select(NOTIFICATION_ARGUMENTS.NOTIFICATION_ID)
+    .from(NOTIFICATION_ARGUMENTS)
+    .where(NOTIFICATION_ARGUMENTS.TARGET_TYPE.eq(targetType))
+    .and(NOTIFICATION_ARGUMENTS.TARGET_ID.eq(DSL.any(*targetIds.toTypedArray())))

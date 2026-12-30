@@ -10,6 +10,11 @@ interface NotificationRepository {
 
     fun deleteAll(notifications: Iterable<Notification>)
 
+    fun deleteByTargets(
+        targetType: NotificationTargetType,
+        targetIds: Collection<UUID>,
+    )
+
     fun findAll(): List<Notification>
 
     fun findById(id: UUID): java.util.Optional<Notification>
