@@ -12,6 +12,7 @@ enum class MessageStatus(
     MESSAGE_ALREADY_DELETED(HttpStatus.GONE.value(), 11002, "이미 삭제된 메시지입니다"),
     MESSAGE_CONTENT_REQUIRED(HttpStatus.BAD_REQUEST.value(), 11004, "메시지 내용을 입력해 주세요"),
     MESSAGE_ROOM_NOT_FOUND(HttpStatus.BAD_REQUEST.value(), 11006, "고른 방 가운데 없는 방이 있습니다"),
+    MESSAGE_REPLY_NOT_REPOSTABLE(HttpStatus.BAD_REQUEST.value(), 11007, "답글은 리포스트할 수 없습니다"),
     MESSAGE_MENTION_NOT_ALLOWED(
         HttpStatus.BAD_REQUEST.value(),
         11008,

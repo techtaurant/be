@@ -7,6 +7,7 @@ import com.techtaurant.mainserver.message.entity.Message
 import com.techtaurant.mainserver.message.infrastructure.out.MessageLikeLogRepository
 import com.techtaurant.mainserver.message.infrastructure.out.MessageMentionRepository
 import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
+import com.techtaurant.mainserver.message.infrastructure.out.MessageRepostRepository
 import com.techtaurant.mainserver.user.application.BannedUserMaskingService
 import com.techtaurant.mainserver.user.application.UserBanService
 import com.techtaurant.mainserver.user.application.UserSummaryReadService
@@ -18,6 +19,7 @@ import java.util.UUID
 class MessageResponseAssembler(
     private val messageRepository: MessageRepository,
     private val messageLikeLogRepository: MessageLikeLogRepository,
+    private val messageRepostRepository: MessageRepostRepository,
     private val messageMentionRepository: MessageMentionRepository,
     private val mentionedHandleParser: MentionedHandleParser,
     private val userSummaryReadService: UserSummaryReadService,
@@ -39,6 +41,7 @@ class MessageResponseAssembler(
         val userById = userSummaryReadService.getUserSummaries(messages.map { it.authorId } + parentAuthorIdByReplyId.values)
         val roomsByMessageId = messageRepository.findRoomsByMessageIds(messages.map { it.topMessageId() }.distinct())
         val likeStatusByMessageId = findLikeStatuses(messages, viewerId)
+        val repostedMessageIds = viewerId?.let { messageRepostRepository.findRepostedMessageIdsIn(messages.map { it.id!! }, it) }.orEmpty()
         val mentionsByMessageId = messageMentionRepository.findByMessageIds(messages.map { it.id!! })
         val postSummaryById =
             messagePostSummaryReadService.getPostSummaries(messages.mapNotNull { it.postId }.distinct())
@@ -57,6 +60,7 @@ class MessageResponseAssembler(
                 likeStatus = likeStatusByMessageId[message.id] ?: LikeStatus.NONE,
                 replyCount = message.replyCount,
                 repostCount = message.repostCount,
+                isReposted = message.id in repostedMessageIds,
                 parentMessageId = message.parentMessageId,
                 rootMessageId = message.rootMessageId,
                 parentAuthor = parentAuthorIdByReplyId[message.parentMessageId]?.let { userById.getValue(it) },

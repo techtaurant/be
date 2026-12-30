@@ -87,6 +87,16 @@ class MessageJooqRepository(
             .execute()
     }
 
+    override fun addRepostCount(
+        id: UUID,
+        difference: Long,
+    ) {
+        dsl.update(MESSAGES)
+            .set(MESSAGES.REPOST_COUNT, MESSAGES.REPOST_COUNT.plus(difference))
+            .where(MESSAGES.ID.eq(id))
+            .execute()
+    }
+
     override fun findById(id: UUID): Message? = dsl.selectFrom(MESSAGES).where(MESSAGES.ID.eq(id)).fetchOne()?.toMessage()
 
     override fun findByIdForUpdate(id: UUID): Message? =
