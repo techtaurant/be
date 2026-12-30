@@ -1,9 +1,11 @@
 package com.techtaurant.mainserver.link.entity
 
 import com.techtaurant.mainserver.common.base.EntityBase
+import com.techtaurant.mainserver.link.enums.LinkPreviewStatus
 import com.techtaurant.mainserver.post.entity.Tag
 import com.techtaurant.mainserver.post.entity.TaggedContent
 import java.time.Instant
+import java.util.UUID
 
 class Link(
     title: String,
@@ -14,6 +16,8 @@ class Link(
     likeCount: Long = 0,
     createdAt: Instant = Instant.now(),
     canonicalUrl: String? = null,
+    val registrantUserId: UUID? = null,
+    val previewStatus: LinkPreviewStatus = LinkPreviewStatus.COMPLETED,
 ) : EntityBase(createdAt = createdAt), TaggedContent {
     var title: String = title
         set(value) {

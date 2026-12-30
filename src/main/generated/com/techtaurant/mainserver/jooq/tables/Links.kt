@@ -5,11 +5,14 @@ package com.techtaurant.mainserver.jooq.tables
 
 
 import com.techtaurant.mainserver.jooq.Public
+import com.techtaurant.mainserver.jooq.enums.LinkPreviewStatus
 import com.techtaurant.mainserver.jooq.indexes.IDX_LINKS_CREATED_AT_UTC_ID
 import com.techtaurant.mainserver.jooq.indexes.IDX_LINKS_PUBLISHED_AT
 import com.techtaurant.mainserver.jooq.indexes.IDX_LINKS_PUBLISHED_AT_UTC
+import com.techtaurant.mainserver.jooq.indexes.IDX_LINKS_REGISTRANT_USER_ID_CREATED_AT_UTC
 import com.techtaurant.mainserver.jooq.indexes.UK_LINKS_CANONICAL_URL
 import com.techtaurant.mainserver.jooq.keys.LINKS_PKEY
+import com.techtaurant.mainserver.jooq.keys.LINKS__FK_LINKS_REGISTRANT_USER_ID
 import com.techtaurant.mainserver.jooq.keys.UK_LINKS_URL
 import com.techtaurant.mainserver.jooq.tables.records.LinksRecord
 
@@ -38,6 +41,7 @@ import org.jooq.TableField
 import org.jooq.TableOptions
 import org.jooq.UniqueKey
 import org.jooq.impl.DSL
+import org.jooq.impl.EnumConverter
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 
@@ -145,6 +149,17 @@ open class Links(
      */
     val CANONICAL_URL: TableField<LinksRecord, String?> = createField(DSL.name("canonical_url"), SQLDataType.VARCHAR(2048), this, "같은 링크인지 비교하는 정규화한 주소. 늘 https://로 시작한다")
 
+    /**
+     * The column <code>public.links.preview_status</code>.
+     */
+    val PREVIEW_STATUS: TableField<LinksRecord, com.techtaurant.mainserver.link.enums.LinkPreviewStatus?> = createField(DSL.name("preview_status"), SQLDataType.VARCHAR.nullable(false).defaultValue(DSL.field(DSL.raw("'COMPLETED'::link_preview_status"), SQLDataType.VARCHAR)).asEnumDataType(LinkPreviewStatus::class.java), this, "", EnumConverter<LinkPreviewStatus, com.techtaurant.mainserver.link.enums.LinkPreviewStatus>(LinkPreviewStatus::class.java, com.techtaurant.mainserver.link.enums.LinkPreviewStatus::class.java))
+
+    /**
+     * The column <code>public.links.registrant_user_id</code>. 링크를 처음 등록한
+     * 사용자(수집한 링크이거나 사용자가 삭제되면 NULL)
+     */
+    val REGISTRANT_USER_ID: TableField<LinksRecord, UUID?> = createField(DSL.name("registrant_user_id"), SQLDataType.UUID, this, "링크를 처음 등록한 사용자(수집한 링크이거나 사용자가 삭제되면 NULL)")
+
     private constructor(alias: Name, aliased: Table<LinksRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<LinksRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<LinksRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)
@@ -164,9 +179,10 @@ open class Links(
      */
     constructor(): this(DSL.name("links"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
-    override fun getIndexes(): List<Index> = listOf(IDX_LINKS_CREATED_AT_UTC_ID, IDX_LINKS_PUBLISHED_AT, IDX_LINKS_PUBLISHED_AT_UTC, UK_LINKS_CANONICAL_URL)
+    override fun getIndexes(): List<Index> = listOf(IDX_LINKS_CREATED_AT_UTC_ID, IDX_LINKS_PUBLISHED_AT, IDX_LINKS_PUBLISHED_AT_UTC, IDX_LINKS_REGISTRANT_USER_ID_CREATED_AT_UTC, UK_LINKS_CANONICAL_URL)
     override fun getPrimaryKey(): UniqueKey<LinksRecord> = LINKS_PKEY
     override fun getUniqueKeys(): List<UniqueKey<LinksRecord>> = listOf(UK_LINKS_URL)
+    override fun getReferences(): List<ForeignKey<LinksRecord, *>> = listOf(LINKS__FK_LINKS_REGISTRANT_USER_ID)
     override fun `as`(alias: String): Links = Links(DSL.name(alias), this)
     override fun `as`(alias: Name): Links = Links(alias, this)
     override fun `as`(alias: Table<*>): Links = Links(alias.qualifiedName, this)

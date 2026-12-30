@@ -130,10 +130,6 @@ class CompanyAdminService(
         return UserTokenResponse.from(userToken, token)
     }
 
-    /**
-     * Admin company 삭제 전용 정리 로직.
-     * 일반 사용자 삭제와 달리 회사가 연결한 Link 자체와 해당 Link의 모든 UserLink 관계를 함께 삭제한다.
-     */
     @Transactional
     fun deleteCompany(companyUserId: UUID) {
         val companyUser = requireCompany(userRepository.findByIdForDelete(companyUserId))
@@ -177,7 +173,8 @@ class CompanyAdminService(
     private fun deleteCompanyLinks(companyUserId: UUID) {
         val links = userLinkRepository.findAllByUserId(companyUserId).map { it.link }.distinctBy { it.id }
 
-        links.forEach { link ->
+        // 사용자 등록 링크는 회사 계정을 삭제할 때 외래 키의 ON DELETE CASCADE로 회사 연결만 끊긴다.
+        links.filter { it.registrantUserId == null }.forEach { link ->
             userLinkRepository.deleteAllByLink(link)
             linkRepository.delete(link)
         }

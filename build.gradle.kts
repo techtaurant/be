@@ -192,6 +192,7 @@ val postgresEnumTypes =
     mapOf(
         "attachment_reference_type" to "attachment.enums.AttachmentReferenceType",
         "attachment_status" to "attachment.enums.AttachmentStatus",
+        "link_preview_status" to "link.enums.LinkPreviewStatus",
         "message_kind" to "message.enums.MessageKind",
         "notification_target_type" to "notification.enums.NotificationTargetType",
         "notification_type" to "notification.enums.NotificationType",

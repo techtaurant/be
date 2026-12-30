@@ -1,13 +1,15 @@
 package com.techtaurant.mainserver.link.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
+import com.techtaurant.mainserver.jooq.tables.Links.Companion.LINKS
 import com.techtaurant.mainserver.jooq.tables.UserLinks.Companion.USER_LINKS
+import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
 import com.techtaurant.mainserver.jooq.tables.records.UserLinksRecord
 import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.entity.UserLink
 import com.techtaurant.mainserver.user.entity.User
+import com.techtaurant.mainserver.user.enums.UserRole
 import org.jooq.DSLContext
-import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.ZoneOffset
@@ -71,7 +73,11 @@ class UserLinkJooqRepository(
     ): UserLink? = query(userId, linkId).fetchOne()?.toUserLink()
 
     override fun findAllByUserId(userId: UUID): List<UserLink> =
-        dsl.selectFrom(USER_LINKS).where(USER_LINKS.USER_ID.eq(userId)).fetch().map { it.toUserLink() }
+        dsl.select(*USER_LINKS.fields(), LINKS.REGISTRANT_USER_ID)
+            .from(USER_LINKS)
+            .join(LINKS).on(LINKS.ID.eq(USER_LINKS.LINK_ID))
+            .where(USER_LINKS.USER_ID.eq(userId))
+            .fetch { it.into(USER_LINKS).toUserLink(it[LINKS.REGISTRANT_USER_ID]) }
 
     override fun findByUserIdAndLinkIdForUpdate(
         userId: UUID,
@@ -91,36 +97,34 @@ class UserLinkJooqRepository(
                 .map { it.toUserLink() }
         }
 
-    override fun findFirstSourceByLinkId(
-        linkId: UUID,
-        pageable: Pageable,
-    ): List<UserLink> =
-        dsl.selectFrom(USER_LINKS)
-            .where(USER_LINKS.LINK_ID.eq(linkId))
-            .orderBy(USER_LINKS.CREATED_AT_UTC.asc(), USER_LINKS.ID.asc())
-            .limit(pageable.pageSize)
-            .offset(pageable.offset)
+    override fun findFirstCompanyUserIdsByLinkIds(linkIds: List<UUID>): Map<UUID, UUID> =
+        dsl.select(USER_LINKS.LINK_ID, USER_LINKS.USER_ID)
+            .distinctOn(USER_LINKS.LINK_ID)
+            .from(USER_LINKS)
+            .join(USERS).on(USERS.ID.eq(USER_LINKS.USER_ID))
+            .where(USER_LINKS.LINK_ID.`in`(linkIds).and(USERS.ROLE.eq(UserRole.COMPANY)))
+            .orderBy(USER_LINKS.LINK_ID, USER_LINKS.CREATED_AT_UTC, USER_LINKS.ID)
             .fetch()
-            .map { it.toUserLink() }
+            .associate { requireNotNull(it[USER_LINKS.LINK_ID]) to requireNotNull(it[USER_LINKS.USER_ID]) }
 
     private fun query(
         userId: UUID,
         linkId: UUID,
     ) = dsl.selectFrom(USER_LINKS).where(USER_LINKS.USER_ID.eq(userId).and(USER_LINKS.LINK_ID.eq(linkId)))
 
-    private fun UserLinksRecord.toUserLink(): UserLink =
+    private fun UserLinksRecord.toUserLink(registrantUserId: UUID? = null): UserLink =
         UserLink(
             User(
                 "",
                 "",
                 com.techtaurant.mainserver.security.enums.OAuthProvider.GOOGLE,
                 "",
-                com.techtaurant.mainserver.user.enums.UserRole.USER,
+                UserRole.USER,
                 "",
             ).apply {
                 id = requireNotNull(userId)
             },
-            Link("", "https://reference.invalid", "").apply { id = requireNotNull(linkId) },
+            Link("", "https://reference.invalid", "", registrantUserId = registrantUserId).apply { id = requireNotNull(linkId) },
         ).apply {
             id = requireNotNull(this@toUserLink.id)
             createdAt = requireNotNull(createdAtUtc).toInstant()

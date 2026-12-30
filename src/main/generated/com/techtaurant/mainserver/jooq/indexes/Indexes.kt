@@ -96,6 +96,7 @@ val IDX_LINK_VIEW_LOG_LINK_CREATED_UTC: Index = Internal.createIndex(DSL.name("i
 val IDX_LINKS_CREATED_AT_UTC_ID: Index = Internal.createIndex(DSL.name("idx_links_created_at_utc_id"), Links.LINKS, arrayOf(Links.LINKS.CREATED_AT_UTC.desc(), Links.LINKS.ID.desc()), false)
 val IDX_LINKS_PUBLISHED_AT: Index = Internal.createIndex(DSL.name("idx_links_published_at"), Links.LINKS, arrayOf(Links.LINKS.PUBLISHED_AT.desc()), false)
 val IDX_LINKS_PUBLISHED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_links_published_at_utc"), Links.LINKS, arrayOf(Links.LINKS.PUBLISHED_AT_UTC.desc()), false)
+val IDX_LINKS_REGISTRANT_USER_ID_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_links_registrant_user_id_created_at_utc"), Links.LINKS, arrayOf(Links.LINKS.REGISTRANT_USER_ID, Links.LINKS.CREATED_AT_UTC), false)
 val IDX_MESSAGE_LIKE_LOG_USER_ID: Index = Internal.createIndex(DSL.name("idx_message_like_log_user_id"), MessageLikeLog.MESSAGE_LIKE_LOG, arrayOf(MessageLikeLog.MESSAGE_LIKE_LOG.USER_ID), false)
 val IDX_MESSAGE_MENTIONS_MENTIONED_USER_ID: Index = Internal.createIndex(DSL.name("idx_message_mentions_mentioned_user_id"), MessageMentions.MESSAGE_MENTIONS, arrayOf(MessageMentions.MESSAGE_MENTIONS.MENTIONED_USER_ID), false)
 val IDX_MESSAGE_REPOSTS_USER_ID_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_message_reposts_user_id_created_at_utc"), MessageReposts.MESSAGE_REPOSTS, arrayOf(MessageReposts.MESSAGE_REPOSTS.USER_ID, MessageReposts.MESSAGE_REPOSTS.CREATED_AT_UTC.desc(), MessageReposts.MESSAGE_REPOSTS.MESSAGE_ID.desc()), false)

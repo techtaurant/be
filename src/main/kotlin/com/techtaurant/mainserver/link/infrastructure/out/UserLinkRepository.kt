@@ -2,7 +2,6 @@ package com.techtaurant.mainserver.link.infrastructure.out
 
 import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.entity.UserLink
-import org.springframework.data.domain.Pageable
 import java.util.UUID
 
 interface UserLinkRepository {
@@ -41,8 +40,5 @@ interface UserLinkRepository {
         linkIds: List<UUID>,
     ): List<UserLink>
 
-    fun findFirstSourceByLinkId(
-        linkId: UUID,
-        pageable: Pageable,
-    ): List<UserLink>
+    fun findFirstCompanyUserIdsByLinkIds(linkIds: List<UUID>): Map<UUID, UUID>
 }

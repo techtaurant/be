@@ -115,6 +115,9 @@ class LinkCrawlLinkCollector(
         existingLink: Link,
         snapshot: LinkSnapshot,
     ) {
+        if (existingLink.registrantUserId != null) {
+            return
+        }
         existingLink.title = snapshot.title
         if (snapshot.summary.isNotBlank()) {
             existingLink.summary = snapshot.summary

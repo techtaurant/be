@@ -1,22 +1,29 @@
 package com.techtaurant.mainserver.link.infrastructure.`in`
 
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.base.SqlStatementCounter
 import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.entity.LinkDailyStats
 import com.techtaurant.mainserver.link.entity.UserLink
+import com.techtaurant.mainserver.link.enums.LinkPreviewStatus
 import com.techtaurant.mainserver.link.infrastructure.out.LinkDailyStatsRepository
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
+import com.techtaurant.mainserver.organization.saveTestUser
+import com.techtaurant.mainserver.organization.userSummaryBodyOf
 import com.techtaurant.mainserver.post.entity.Tag
 import com.techtaurant.mainserver.post.infrastructure.out.TagRepository
+import com.techtaurant.mainserver.room.saveTestRoom
 import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserRole
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import io.restassured.RestAssured.given
+import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.containsInAnyOrder
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.hasItem
+import org.hamcrest.Matchers.hasKey
 import org.hamcrest.Matchers.hasSize
 import org.hamcrest.Matchers.not
 import org.hamcrest.Matchers.notNullValue
@@ -24,6 +31,7 @@ import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import org.springframework.transaction.PlatformTransactionManager
@@ -53,6 +61,9 @@ class LinkReadOpenApiControllerIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var transactionManager: PlatformTransactionManager
+
+    @Autowired
+    private lateinit var sqlStatementCounter: SqlStatementCounter
 
     private lateinit var firstCompany: User
     private lateinit var secondCompany: User
@@ -117,6 +128,7 @@ class LinkReadOpenApiControllerIntegrationTest : IntegrationTest() {
                     "id",
                     "title",
                     "url",
+                    "canonicalUrl",
                     "summary",
                     "sourceCompanyUserId",
                     "tags",
@@ -143,6 +155,182 @@ class LinkReadOpenApiControllerIntegrationTest : IntegrationTest() {
             .body("data.nextCursor", nullValue())
             .body("data.hasNext", equalTo(false))
             .body("data.size", equalTo(1))
+    }
+
+    @Test
+    @DisplayName("회사 연결이 없는 링크도 수집한 링크와 함께 공개 목록에 나온다")
+    fun getLinkContents_withUnconnectedLink_returnsBothLinks() {
+        // Given
+        val unconnected = saveRegisteredLink(userRepository.saveTestUser())
+        val collected = saveLink("수집 글", "https://example.com/company", firstCompany, 1_000)
+
+        // When
+        val response = given().get("/open-api/links")
+
+        // Then
+        response.then().statusCode(HttpStatus.OK.value())
+            .body("data.content.id", containsInAnyOrder(unconnected.id.toString(), collected.id.toString()))
+    }
+
+    @Test
+    @DisplayName("회사 연결이 없는 링크의 상세에는 출처 회사가 null로 나온다")
+    fun getLinkContentDetail_withoutCompany_returnsNullSource() {
+        // Given
+        val user = userRepository.saveTestUser()
+        val link = saveRegisteredLink(user)
+
+        // When
+        val response = given().get("/open-api/links/${link.id}")
+
+        // Then
+        response.then().statusCode(HttpStatus.OK.value())
+            .body("data.id", equalTo(link.id.toString()))
+            .body("data", hasKey("sourceCompanyUserId"))
+            .body("data.sourceCompanyUserId", nullValue())
+            .body("data.registrant", equalTo(userSummaryBodyOf(user)))
+            .body("data.previewStatus", equalTo("FAILED"))
+    }
+
+    @Test
+    @DisplayName("일반 사용자가 먼저 저장해도 공개 목록과 상세에는 뒤에 연결한 회사가 출처로 나온다")
+    fun getLinkContents_savedBeforeCompanyConnection_returnsCompanySource() {
+        // Given
+        val link = linkRepository.save(Link("수집 글", "https://example.com/article", "요약"))
+        userLinkRepository.save(UserLink(userRepository.saveTestUser(), link))
+        userLinkRepository.save(UserLink(firstCompany, link))
+
+        // When
+        val detail = given().get("/open-api/links/${link.id}")
+        val page = given().get("/open-api/links")
+
+        // Then
+        assertAll(
+            { detail.then().statusCode(HttpStatus.OK.value()).body("data.sourceCompanyUserId", equalTo(firstCompany.id.toString())) },
+            {
+                page.then().statusCode(HttpStatus.OK.value())
+                    .body("data.content[0].sourceCompanyUserId", equalTo(firstCompany.id.toString()))
+            },
+        )
+    }
+
+    @Test
+    @DisplayName("회사가 나중에 연결해도 처음 등록한 사용자와 미리보기 상태가 나오고 없는 프로필 이미지는 null이다")
+    fun getLinkContentDetail_registeredByUser_returnsRegistrantAndPreviewStatus() {
+        // Given
+        val user = userRepository.saveTestUser(name = "하나", handle = "hana", profileImageUrl = "")
+        val link =
+            Link(
+                title = "등록 글",
+                url = "https://example.com/user",
+                summary = "요약",
+                registrantUserId = user.id,
+                previewStatus = LinkPreviewStatus.PENDING,
+            )
+        assertThat(linkRepository.insertIfAbsent(link)).isTrue()
+        userLinkRepository.save(UserLink(firstCompany, link))
+
+        // When
+        val response = given().get("/open-api/links/${link.id}")
+
+        // Then
+        response.then().statusCode(HttpStatus.OK.value())
+            .body(
+                "data.registrant",
+                equalTo(userSummaryBodyOf(user) + ("profileImageUrl" to null)),
+                "data.previewStatus",
+                equalTo("PENDING"),
+            )
+    }
+
+    @Test
+    @DisplayName("수집한 링크는 맨 처음 연결한 회사가 등록자이고 미리보기가 완료 상태다")
+    fun getLinkContentDetail_collectedLink_returnsFirstCompanyAsRegistrant() {
+        // Given
+        val link = saveLink("수집 글", "https://example.com/company", firstCompany, 1_000)
+        userLinkRepository.save(UserLink(secondCompany, link))
+
+        // When
+        val response = given().get("/open-api/links/${link.id}")
+
+        // Then
+        response.then().statusCode(HttpStatus.OK.value())
+            .body("data.registrant", equalTo(userSummaryBodyOf(firstCompany)), "data.previewStatus", equalTo("COMPLETED"))
+    }
+
+    @Test
+    @DisplayName("등록자가 탈퇴한 뒤 다른 사용자의 저장만 남은 링크는 등록자가 null이다")
+    fun getLinkContentDetail_deletedRegistrantWithoutCompany_returnsNullRegistrant() {
+        // Given
+        val user = userRepository.saveTestUser()
+        val link = saveRegisteredLink(user)
+        userLinkRepository.save(UserLink(userRepository.saveTestUser(), link))
+        userRepository.delete(user)
+
+        // When
+        val response = given().get("/open-api/links/${link.id}")
+
+        // Then
+        response.then().statusCode(HttpStatus.OK.value())
+            .body("data", hasKey("registrant"))
+            .body("data.registrant", nullValue())
+            .body("data.sourceCompanyUserId", nullValue())
+    }
+
+    @Test
+    @DisplayName("링크에 붙은 두 방의 ID와 이름이 방 이름순으로 나온다")
+    fun getLinkContentDetail_twoRooms_returnsRoomsOrderedByName() {
+        // Given
+        val spring = tagRepository.saveTestRoom("Spring")
+        val kotlin = tagRepository.saveTestRoom("Kotlin")
+        val link = saveLink("수집 글", "https://example.com/rooms", firstCompany, 1_000, tags = mutableSetOf(spring, kotlin))
+
+        // When
+        val response = given().get("/open-api/links/${link.id}")
+
+        // Then
+        response.then().statusCode(HttpStatus.OK.value())
+            .body("data.rooms", equalTo(listOf(kotlin, spring).map { mapOf("id" to it.id.toString(), "name" to it.name) }))
+    }
+
+    @Test
+    @DisplayName("정규 주소가 비어 있는 링크도 상세와 공개 목록, 회사 목록에 정규화한 주소가 나온다")
+    fun getLinkContents_missingCanonicalUrl_returnsNormalizedUrl() {
+        // Given
+        val link = saveLink("옛 글", "http://www.example.com/article/?utm_source=feed#top", firstCompany, 1_000)
+        val canonicalUrl = "https://example.com/article"
+
+        // When
+        val detail = given().get("/open-api/links/${link.id}")
+        val page = given().get("/open-api/links")
+        val companyPage = given().get("/open-api/companies/${firstCompany.id}/links")
+
+        // Then
+        assertAll(
+            { detail.then().statusCode(HttpStatus.OK.value()).body("data.canonicalUrl", equalTo(canonicalUrl)) },
+            { page.then().statusCode(HttpStatus.OK.value()).body("data.content[0].canonicalUrl", equalTo(canonicalUrl)) },
+            { companyPage.then().statusCode(HttpStatus.OK.value()).body("data.content[0].canonicalUrl", equalTo(canonicalUrl)) },
+        )
+    }
+
+    @Test
+    @DisplayName("공개 목록에 링크가 한 개일 때와 스무 개일 때의 DB 조회 횟수가 같다")
+    fun getLinkContents_moreLinks_keepsQueryCount() {
+        // Given
+        repeat(20) { index -> saveLink("글 $index", "https://example.com/$index", firstCompany, index.toLong()) }
+
+        // When
+        val counts =
+            listOf(1, 20).map { size ->
+                sqlStatementCounter.countStatements {
+                    given().queryParam("size", size).get("/open-api/links").then()
+                        .statusCode(HttpStatus.OK.value())
+                        .body("data.content", hasSize<Any>(size))
+                }
+            }
+
+        // Then
+        assertThat(counts.first()).isPositive()
+        assertThat(counts.last()).isEqualTo(counts.first())
     }
 
     @Test
@@ -455,7 +643,11 @@ class LinkReadOpenApiControllerIntegrationTest : IntegrationTest() {
                     "id",
                     "title",
                     "url",
+                    "canonicalUrl",
                     "summary",
+                    "previewStatus",
+                    "registrant",
+                    "rooms",
                     "sourceCompanyUserId",
                     "tags",
                     "createdAt",
@@ -599,6 +791,17 @@ class LinkReadOpenApiControllerIntegrationTest : IntegrationTest() {
             .body("status", equalTo(6005))
             .body("message", equalTo("Invalid link cursor"))
     }
+
+    private fun saveRegisteredLink(user: User): Link =
+        linkRepository.save(
+            Link(
+                title = "등록 글",
+                url = "https://example.com/user",
+                summary = "요약",
+                registrantUserId = user.id,
+                previewStatus = LinkPreviewStatus.FAILED,
+            ),
+        )
 
     private fun saveLink(
         title: String,
