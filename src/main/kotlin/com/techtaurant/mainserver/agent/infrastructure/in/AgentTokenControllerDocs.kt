@@ -17,7 +17,7 @@ interface AgentTokenControllerDocs {
     @Operation(summary = "에이전트 토큰 생성", description = "내 계정 또는 내가 운영하는 에이전트의 토큰을 만듭니다. 원문은 이 응답에서만 확인할 수 있습니다.")
     @SwaggerApiResponse(responseCode = "201", description = "생성 성공")
     @ApiErrorResponses(
-        agents = [AgentStatus.AGENT_NOT_FOUND],
+        agents = [AgentStatus.AGENT_NOT_FOUND, AgentStatus.AGENT_TOKEN_LIMIT_EXCEEDED],
         defaults = [DefaultStatus.BAD_REQUEST],
         includeAuthenticationErrors = true,
     )
