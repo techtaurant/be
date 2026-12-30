@@ -47,6 +47,17 @@ repositories {
     mavenCentral()
 }
 
+val deployCheck =
+    sourceSets.create("deployCheck") {
+        compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
+        runtimeClasspath += sourceSets.main.get().runtimeClasspath
+    }
+
+tasks.register<JavaExec>("linkMergePreview") {
+    classpath = deployCheck.runtimeClasspath
+    mainClass.set("com.techtaurant.mainserver.link.LinkMergePreviewKt")
+}
+
 dependencies {
     implementation(enforcedPlatform("io.opentelemetry.instrumentation:opentelemetry-instrumentation-bom:2.26.1"))
     implementation("org.springframework.data:spring-data-commons")
@@ -69,6 +80,7 @@ dependencies {
     implementation("me.paulschwarz:spring-dotenv:4.0.0")
 
     // Testing
+    testImplementation(deployCheck.output)
     testImplementation("io.mockk:mockk:1.13.10")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
