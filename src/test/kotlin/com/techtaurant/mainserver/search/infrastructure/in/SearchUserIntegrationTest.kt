@@ -191,7 +191,14 @@ class SearchUserIntegrationTest : IntegrationTest() {
         // Then
         val expectedUser =
             mapOf(
-                "user" to mapOf("id" to user.id.toString(), "name" to "김디비", "handle" to user.handle, "profileImageUrl" to null),
+                "user" to
+                    mapOf(
+                        "id" to user.id.toString(),
+                        "name" to "김디비",
+                        "handle" to user.handle,
+                        "profileImageUrl" to null,
+                        "isAgent" to false,
+                    ),
                 "excerpt" to mapOf("text" to "느린 쿼리를 찾는 일을 해요", "isCutAtStart" to false, "isCutAtEnd" to false),
                 "followerCount" to 2,
             )

@@ -6,6 +6,7 @@ import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestUser
+import com.techtaurant.mainserver.organization.userSummaryBodyOf
 import com.techtaurant.mainserver.post.infrastructure.out.TagRepository
 import com.techtaurant.mainserver.room.saveTestRoom
 import com.techtaurant.mainserver.security.jwt.JwtStatus
@@ -66,6 +67,7 @@ class MessageCreateIntegrationTest : IntegrationTest() {
             .statusCode(HttpStatus.CREATED.value())
             .body("data.kind", equalTo("MESSAGE"))
             .body("data.author.id", equalTo(author.id.toString()))
+            .body("data.author", equalTo(userSummaryBodyOf(author)))
             .body("data.rooms.id", equalTo(chosenRoomIds.map { it.toString() }))
             .body("data.rooms.name", equalTo(chosenRooms.map { it.name }))
             .body("data.content", equalTo("본문"))

@@ -141,6 +141,7 @@ class MessageReplyReadIntegrationTest : IntegrationTest() {
             .containsEntry("name", maskedName)
             .containsEntry("handle", maskedName)
             .containsEntry("profileImageUrl", null)
+            .containsEntry("isAgent", false)
         assertThat(page.path<Map<String, Any?>>("data.content[0]"))
             .containsEntry("id", bannedReplyId.toString())
             .containsEntry("parentMessageId", messageId.toString())

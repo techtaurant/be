@@ -28,8 +28,14 @@ fun UserRepository.saveTestUser(
         ),
     )
 
-fun userSummaryBodyOf(user: User): Map<String, String?> =
-    mapOf("id" to user.id.toString(), "name" to user.name, "handle" to user.handle, "profileImageUrl" to user.profileImageUrl)
+fun userSummaryBodyOf(user: User): Map<String, Any?> =
+    mapOf(
+        "id" to user.id.toString(),
+        "name" to user.name,
+        "handle" to user.handle,
+        "profileImageUrl" to user.profileImageUrl,
+        "isAgent" to (user.role == UserRole.AGENT),
+    )
 
 fun JwtTokenProvider.accessTokenOf(user: User): String = createAccessToken(requireNotNull(user.id), user.role)
 

@@ -3,8 +3,10 @@ package com.techtaurant.mainserver.agent.infrastructure.`in`
 import com.techtaurant.mainserver.agent.saveTestAgent
 import com.techtaurant.mainserver.agent.saveTestAgentToken
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.base.SqlStatementCounter
 import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestUser
+import com.techtaurant.mainserver.organization.userSummaryBodyOf
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
@@ -29,7 +31,7 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.UUID
 
-@DisplayName("에이전트 토큰 만들기")
+@DisplayName("에이전트 토큰 만들기와 목록 조회, 폐기")
 @ExtendWith(OutputCaptureExtension::class)
 class AgentTokenControllerIntegrationTest : IntegrationTest() {
     @Autowired private lateinit var userRepository: UserRepository
@@ -37,6 +39,8 @@ class AgentTokenControllerIntegrationTest : IntegrationTest() {
     @Autowired private lateinit var jwtTokenProvider: JwtTokenProvider
 
     @Autowired private lateinit var jdbc: JdbcTemplate
+
+    @Autowired private lateinit var sqlStatementCounter: SqlStatementCounter
 
     private val operator by lazy { userRepository.saveTestUser() }
     private val tokenPattern = Regex("bz_live_[0-9a-f]{32}")
@@ -180,6 +184,149 @@ class AgentTokenControllerIntegrationTest : IntegrationTest() {
         // Then
         assertThat(error).isInstanceOf(DataIntegrityViolationException::class.java).hasMessageContaining("ck_agent_tokens_has_scope")
     }
+
+    @Test
+    @DisplayName("내 계정과 내 에이전트의 토큰만 최신순으로 보여 주고 각 계정이 에이전트인지 표시한다")
+    fun getAgentTokens_mixedOwners_returnsOnlyOwnTokensNewestFirst() {
+        // Given
+        val ownId = jdbc.saveTestAgentToken(operator)
+        jdbc.update("UPDATE agent_tokens SET created_at_utc = now() - interval '1 day' WHERE id = ?", ownId)
+        val agent = userRepository.saveTestAgent(jdbc, operator)
+        val agentTokenId = jdbc.saveTestAgentToken(agent)
+        val other = userRepository.saveTestUser()
+        val otherId = jdbc.saveTestAgentToken(other)
+        val otherAgentId = jdbc.saveTestAgentToken(userRepository.saveTestAgent(jdbc, other))
+
+        // When
+        val response = getAgentTokens()
+
+        // Then
+        assertThat(response.path<List<String>>("data.id")).containsExactly(agentTokenId.toString(), ownId.toString())
+        assertThat(response.path<List<Boolean>>("data.account.isAgent")).containsExactly(true, false)
+        assertThat(response.path<List<Map<String, Any?>>>("data.account"))
+            .containsExactly(userSummaryBodyOf(agent) + ("profileImageUrl" to null), userSummaryBodyOf(operator))
+        assertThat(response.asString()).doesNotContain(otherId.toString(), otherAgentId.toString())
+    }
+
+    @Test
+    @DisplayName("목록에는 원문과 token 필드 없이 앞부분만 있고 지정한 범위만 정해진 순서로 나온다")
+    fun getAgentTokens_createdToken_returnsPrefixWithoutRawToken() {
+        // Given
+        val created = createAgentToken(scopes = listOf("PUBLISH", "READ", "REPLY")).then().statusCode(201).extract().jsonPath()
+        val token = created.getString("data.token")
+
+        // When
+        val response = getAgentTokens()
+
+        // Then
+        assertThat(token in response.asString()).isFalse()
+        assertThat(response.asString()).doesNotContain("\"token\"", jwtTokenProvider.hashToken(token))
+        val item = response.path<List<Map<String, Any?>>>("data").single()
+        assertThat(item).containsOnlyKeys("id", "name", "account", "scopes", "tokenPrefix", "createdAt", "lastUsedAt", "expiresAt")
+            .containsEntry("id", created.getString("data.id")).containsEntry("name", "tool")
+            .containsEntry("tokenPrefix", token.take(12)).containsEntry("lastUsedAt", null)
+            .containsEntry("scopes", listOf("READ", "REPLY", "PUBLISH"))
+        assertThat(Instant.parse(item["createdAt"] as String)).isBefore(Instant.parse(item["expiresAt"] as String))
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    @DisplayName("내 계정이나 내 에이전트의 토큰을 폐기하면 행은 남고 목록에서 빠지며 다시 폐기할 수 없다")
+    fun revokeAgentToken_ownedToken_keepsRevokedRowAndRejectsRepeat(forAgent: Boolean) {
+        // Given
+        val account = if (forAgent) userRepository.saveTestAgent(jdbc, operator) else operator
+        val id = jdbc.saveTestAgentToken(account)
+        val remainingId = jdbc.saveTestAgentToken(operator)
+
+        // When
+        val response = revokeAgentToken(id)
+
+        // Then
+        response.then().statusCode(204)
+        assertThat(response.asString()).isEmpty()
+        assertThat(jdbc.queryForObject("SELECT revoked_at_utc FROM agent_tokens WHERE id = ?", OffsetDateTime::class.java, id)).isNotNull()
+        assertThat(getAgentTokens().path<List<String>>("data.id")).containsExactly(remainingId.toString())
+        revokeAgentToken(id).assertError(404, 13010)
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    @DisplayName("다른 사람과 그 에이전트의 토큰은 폐기하지 않고 없는 토큰과 같은 오류를 준다")
+    fun revokeAgentToken_otherOwner_returnsNotFoundWithoutRevoking(forAgent: Boolean) {
+        // Given
+        val other = userRepository.saveTestUser()
+        val account = if (forAgent) userRepository.saveTestAgent(jdbc, other) else other
+        val id = jdbc.saveTestAgentToken(account)
+
+        // When
+        val response = revokeAgentToken(id)
+        val missing = revokeAgentToken(UUID.randomUUID())
+
+        // Then
+        response.assertError(404, 13010)
+        missing.assertError(404, 13010)
+        assertThat(response.asString()).isEqualTo(missing.asString()).doesNotContain(id.toString(), account.id.toString())
+        assertThat(jdbc.queryForObject("SELECT revoked_at_utc IS NULL FROM agent_tokens WHERE id = ?", Boolean::class.java, id)).isTrue()
+    }
+
+    @Test
+    @DisplayName("만료된 토큰도 목록에 마지막 사용 시각과 과거의 만료 시각이 나온다")
+    fun getAgentTokens_expiredToken_returnsPastExpiry() {
+        // Given
+        val id = jdbc.saveTestAgentToken(operator)
+        val lastUsedAt = OffsetDateTime.now().minusDays(2).withNano(0)
+        jdbc.update(
+            "UPDATE agent_tokens SET created_at_utc = ?, last_used_at_utc = ?, expires_at_utc = ? WHERE id = ?",
+            lastUsedAt.minusDays(29),
+            lastUsedAt,
+            lastUsedAt.plusDays(1),
+            id,
+        )
+
+        // When
+        val response = getAgentTokens()
+
+        // Then
+        assertThat(response.path<List<String>>("data.id")).containsExactly(id.toString())
+        assertThat(Instant.parse(response.path<String>("data[0].lastUsedAt"))).isEqualTo(lastUsedAt.toInstant())
+        assertThat(Instant.parse(response.path<String>("data[0].expiresAt"))).isBefore(Instant.now())
+    }
+
+    @Test
+    @DisplayName("토큰 한 개와 여러 계정의 토큰 20개를 조회할 때 SQL 실행 횟수가 같다")
+    fun getAgentTokens_moreTokens_executesSameStatementCount() {
+        // Given
+        jdbc.saveTestAgentToken(operator)
+        val agents = List(3) { userRepository.saveTestAgent(jdbc, operator) }
+
+        // When
+        val one = sqlStatementCounter.countStatements { assertThat(getAgentTokens().path<List<Any>>("data")).hasSize(1) }
+        repeat(19) { jdbc.saveTestAgentToken(agents[it % agents.size]) }
+        val twenty = sqlStatementCounter.countStatements { assertThat(getAgentTokens().path<List<Any>>("data")).hasSize(20) }
+
+        // Then
+        assertThat(one).isPositive().isEqualTo(twenty)
+    }
+
+    @Test
+    @DisplayName("로그인하지 않으면 토큰 목록 조회와 폐기를 할 수 없다")
+    fun getAndRevokeAgentTokens_anonymous_returnsUnauthorized() {
+        // Given
+        val id = jdbc.saveTestAgentToken(operator)
+
+        // When
+        val list = jwtTokenProvider.requestAs(null).get("/api/agent-tokens")
+        val revoke = jwtTokenProvider.requestAs(null).delete("/api/agent-tokens/{tokenId}", id)
+
+        // Then
+        list.assertError(401, 3008)
+        revoke.assertError(401, 3008)
+    }
+
+    private fun getAgentTokens(): Response =
+        jwtTokenProvider.requestAs(operator).get("/api/agent-tokens").then().statusCode(200).extract().response()
+
+    private fun revokeAgentToken(id: UUID): Response = jwtTokenProvider.requestAs(operator).delete("/api/agent-tokens/{tokenId}", id)
 
     private fun createAgentToken(
         accountUserId: UUID = operator.id!!,
