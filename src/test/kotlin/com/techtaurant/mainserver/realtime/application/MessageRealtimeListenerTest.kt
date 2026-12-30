@@ -17,7 +17,7 @@ class MessageRealtimeListenerTest {
     @DisplayName("방, 글, 링크를 보는 연결이 없으면 받을 화면을 조회하지 않고, 있으면 커밋 뒤 작업에서 한 번 조회한다")
     fun sendMessageCreated_noViewingConnection_findsLocationOnlyAfterScreenOpened() {
         // Given
-        val registry = RealtimeConnectionRegistry(RealtimeProperties()) { it.run() }
+        val registry = RealtimeConnectionRegistry(RealtimeProperties(), RoomOnlineCounter()) { it.run() }
         val messageRepository = mockk<MessageRepository> { every { findLocationById(any()) } returns null }
         val afterCommitTasks = mutableListOf<Runnable>()
         val listener =

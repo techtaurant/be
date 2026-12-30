@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
 
 @DisplayName("알림 실시간 리스너")
 class NotificationRealtimeListenerTest {
-    private val registry = RealtimeConnectionRegistry(RealtimeProperties()) { it.run() }
+    private val registry = RealtimeConnectionRegistry(RealtimeProperties(), RoomOnlineCounter()) { it.run() }
     private val notificationRecipientRepository = mockk<NotificationRecipientRepository>()
     private val countedUserIds = CopyOnWriteArrayList<Set<UUID>>()
     private val serverLogger = LoggerFactory.getLogger("com.techtaurant.mainserver") as Logger

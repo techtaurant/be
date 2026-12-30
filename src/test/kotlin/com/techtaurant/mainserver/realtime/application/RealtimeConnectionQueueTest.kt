@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit
 @DisplayName("실시간 연결별 대기열")
 class RealtimeConnectionQueueTest {
     private val sendExecutor = Executors.newCachedThreadPool()
-    private val registry = RealtimeConnectionRegistry(RealtimeProperties(), sendExecutor)
+    private val registry = RealtimeConnectionRegistry(RealtimeProperties(), RoomOnlineCounter(), sendExecutor)
     private val userId = UUID.randomUUID()
     private val connectionId = UUID.randomUUID()
     private val stalledResponse = StallableResponse()
@@ -102,7 +102,7 @@ class RealtimeConnectionQueueTest {
     fun openConnection_heartbeatDuringRegistration_sendsConnectedFirst() {
         // Given
         // 전송을 맡은 스레드가 곧바로 도는 것과 같은 순서를 늘 만든다.
-        val registrySendingAtOnce = RealtimeConnectionRegistry(RealtimeProperties()) { it.run() }
+        val registrySendingAtOnce = RealtimeConnectionRegistry(RealtimeProperties(), RoomOnlineCounter()) { it.run() }
         val previousResponse = StallableResponse().also { it.receive(registrySendingAtOnce.openConnection(userId, connectionId)) }
         // 같은 connectionId로 다시 열면 새 연결을 등록한 바로 뒤에 이전 연결이 닫힌다.
         previousResponse.onEnd { registrySendingAtOnce.sendHeartbeats() }
@@ -119,7 +119,7 @@ class RealtimeConnectionQueueTest {
     @DisplayName("전송 실행기가 돌지 않아도 connected를 받아, 응답 헤더를 요청 스레드와 전송 스레드가 함께 쓰지 않는다")
     fun openConnection_sendExecutorNeverRuns_receivesConnected() {
         // Given
-        val registryWithoutSending = RealtimeConnectionRegistry(RealtimeProperties()) { }
+        val registryWithoutSending = RealtimeConnectionRegistry(RealtimeProperties(), RoomOnlineCounter()) { }
 
         // When
         val response = StallableResponse().also { it.receive(registryWithoutSending.openConnection(userId, connectionId)) }
