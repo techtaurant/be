@@ -89,6 +89,48 @@ class SearchSummaryIntegrationTest : IntegrationTest() {
             .body("data.users", equalTo(EMPTY_GROUP))
     }
 
+    @Test
+    @DisplayName("아이디가 정확히 맞으면 제목이나 이름이 검색어로 시작하는 결과보다 앞서고 사람이 가장 잘 맞는 종류다")
+    fun getSearchSummary_exactHandle_returnsUserFirstAndBestMatchTypeUser() {
+        // Given
+        val user = userRepository.saveTestUser(name = "이수진", handle = "devops.lee")
+        userRepository.saveTestUser(name = "devops.lee 모임")
+        savePost(title = "devops.lee 입문")
+
+        // When
+        val response = searchSummary("devops.lee")
+
+        // Then
+        response
+            .body("data.bestMatchType", equalTo("USER"))
+            .body("data.users.content[0].user.id", equalTo(user.id.toString()))
+    }
+
+    @Test
+    @DisplayName("아이디나 소개로 찾은 사람도 내가 차단했으면 묶음의 목록과 전체 수에서 빠진다")
+    fun getSearchSummary_bannedHandleAndBioMatches_excludesBothFromUsersAndTotalCount() {
+        // Given
+        val viewer = userRepository.saveTestUser()
+        val visible = userRepository.saveTestUser(name = "민지", handle = "cloud.kim")
+        val byHandle = userRepository.saveTestUser(name = "서연", handle = "cloud")
+        val byBio = userRepository.saveTestUser(name = "수진")
+        userRepository.save(byBio.apply { bio = "cloud 개발자" })
+        userBanRepository.save(UserBan(user = viewer, bannedUser = byHandle))
+        userBanRepository.save(UserBan(user = viewer, bannedUser = byBio))
+
+        // When
+        val anonymousResponse = searchSummary("cloud")
+        val viewerResponse = searchSummary("cloud", viewer)
+
+        // Then
+        anonymousResponse
+            .body("data.users.content.user.id", contains(byHandle.id.toString(), visible.id.toString(), byBio.id.toString()))
+            .body("data.users.totalCount", equalTo(3))
+        viewerResponse
+            .body("data.users.content.user.id", contains(visible.id.toString()))
+            .body("data.users.totalCount", equalTo(1))
+    }
+
     @ParameterizedTest(name = "{0}")
     @EnumSource(SearchResultType::class, names = ["ORGANIZATION", "USER"])
     @DisplayName("이름이 검색어와 같은 조직이나 사람은 이름이나 제목이 검색어로 시작하는 다른 종류보다 잘 맞는 결과다")
