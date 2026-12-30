@@ -321,6 +321,75 @@ class RoomReplyNoticeIntegrationTest : IntegrationTest() {
         assertThat(statementCounts.first()).isPositive().isEqualTo(statementCounts.last())
     }
 
+    @Test
+    @DisplayName("답글을 지우면 그 아래의 답글은 바로 아래가 아니어도 알림 행이 없다")
+    fun getRoomMessages_replyBelowDeletedReply_removesNotice() {
+        // Given
+        val messageId = saveMessage("답글이 이어질 메시지")
+        val firstReply = replyFrom(messageId, repliedRoom)
+        val secondReply = replyFrom(firstReply.id, repliedRoom)
+        val thirdReply = replyFrom(secondReply.id, repliedRoom)
+        replyFrom(thirdReply.id, repliedRoom)
+        assertThat(linesOf(getPage(noticedRoom))).hasSize(5)
+
+        // When
+        deleteMessage(secondReply.id)
+
+        // Then
+        assertThat(linesOf(getPage(noticedRoom))).containsExactly(messageLine(messageId), noticeLine(firstReply.id))
+    }
+
+    @Test
+    @DisplayName("차단한 사람을 언급한 메시지의 앞부분은 차단한 사람에게만 본문처럼 가려지고, 가린 본문에서 40자를 자른다")
+    fun getRoomMessages_noticeRootMentionsBannedUser_masksPreviewLikeContent() {
+        // Given
+        val bannedUser = userRepository.saveTestUser(handle = "banned")
+        val viewer = userRepository.saveTestUser()
+        // 언급이 40번째 글자에 걸치므로, 자른 뒤에 가리면 아이디 조각이 남는다.
+        val content = "가".repeat(35) + " @banned " + "나".repeat(10)
+        replyFrom(createMessageWithMention(content), repliedRoom)
+        userBanRepository.save(UserBan(user = viewer, bannedUser = bannedUser))
+
+        // When
+        val viewerPage = getPage(noticedRoom, user = viewer)
+        val otherPages = listOf(getPage(noticedRoom, user = userRepository.saveTestUser()), getPage(noticedRoom))
+
+        // Then
+        val maskedContent = firstContentOf(viewerPage)
+        assertThat(maskedContent).doesNotContain("@banned")
+        assertThat(previewsOf(viewerPage)).containsExactly(maskedContent.take(40) + "…")
+        otherPages.forEach { page ->
+            assertThat(firstContentOf(page)).isEqualTo(content)
+            assertThat(previewsOf(page)).containsExactly(content.take(40) + "…")
+        }
+    }
+
+    @Test
+    @DisplayName("시각이 같고 ID의 첫 비트가 1인 메시지는 DB의 순서대로 알림 행 뒤에 서고, 1개씩 이어 읽어도 한 번씩 온다")
+    fun getRoomMessages_sameCreatedAtWithHighBitId_ordersAsDatabase() {
+        // Given
+        val messageId = saveMessage("답글이 달릴 메시지")
+        val reply = replyFrom(messageId, repliedRoom)
+        val highBitId =
+            saveMessage(
+                "같은 시각의 메시지",
+                rooms = listOf(noticedRoom),
+                createdAt = Instant.parse(reply.createdAt),
+                messageId = UUID.fromString("ffffffff-ffff-7fff-bfff-ffffffffffff"),
+            )
+
+        // When
+        val latestPage = getPage(noticedRoom, size = 2)
+        val backwardPages = readBackward(getPage(noticedRoom, size = 1), size = 1)
+        val forwardPages = readForward(backwardPages.last(), size = 1)
+
+        // Then
+        val expectedLines = listOf(messageLine(messageId), noticeLine(reply.id), messageLine(highBitId))
+        assertThat(linesOf(latestPage)).isEqualTo(expectedLines.takeLast(2))
+        assertThat(backwardPages.reversed().flatMap { linesOf(it) }).isEqualTo(expectedLines)
+        assertThat(forwardPages.flatMap { linesOf(it) }).isEqualTo(expectedLines)
+    }
+
     private fun saveMessage(
         content: String,
         author: User = this.author,
@@ -405,6 +474,19 @@ class RoomReplyNoticeIntegrationTest : IntegrationTest() {
                 ?.takeIf { older.path("data.hasNext") }
                 ?.let { getPage(noticedRoom, cursor = it, size = size) }
         }.take(10).toList()
+
+    private fun createMessageWithMention(content: String): UUID {
+        val requestBody = mapOf("content" to content, "roomIds" to listOf(repliedRoom.id, noticedRoom.id))
+        val response =
+            jwtTokenProvider.requestAs(author).contentType(ContentType.JSON).body(requestBody).post("/api/messages")
+                .then().statusCode(HttpStatus.CREATED.value()).extract()
+        return UUID.fromString(response.path("data.id"))
+    }
+
+    private fun firstContentOf(page: ExtractableResponse<Response>): String = page.path("data.content[0].thread.message.content")
+
+    private fun previewsOf(page: ExtractableResponse<Response>): List<Any?> =
+        page.path<List<Map<String, Any?>>>("data.content").mapNotNull { (it["replyNotice"] as Map<*, *>?)?.get("rootContentPreview") }
 
     private fun linesOf(page: ExtractableResponse<Response>): List<String> =
         page.path<List<Map<String, Any?>>>("data.content").map { entry ->
