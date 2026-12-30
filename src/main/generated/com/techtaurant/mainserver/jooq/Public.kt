@@ -39,6 +39,7 @@ import com.techtaurant.mainserver.jooq.tables.PostTags
 import com.techtaurant.mainserver.jooq.tables.PostViewLog
 import com.techtaurant.mainserver.jooq.tables.Posts
 import com.techtaurant.mainserver.jooq.tables.RoomMembers
+import com.techtaurant.mainserver.jooq.tables.RoomReplyNotices
 import com.techtaurant.mainserver.jooq.tables.Series
 import com.techtaurant.mainserver.jooq.tables.SeriesPosts
 import com.techtaurant.mainserver.jooq.tables.Tags
@@ -245,6 +246,11 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
     val ROOM_MEMBERS: RoomMembers get() = RoomMembers.ROOM_MEMBERS
 
     /**
+     * 다른 방에서 달린 답글을 이 방의 대화에 알리는 행
+     */
+    val ROOM_REPLY_NOTICES: RoomReplyNotices get() = RoomReplyNotices.ROOM_REPLY_NOTICES
+
+    /**
      * 시리즈(글의 순서 있는 묶음)
      */
     val SERIES: Series get() = Series.SERIES
@@ -327,6 +333,7 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
         PostViewLog.POST_VIEW_LOG,
         Posts.POSTS,
         RoomMembers.ROOM_MEMBERS,
+        RoomReplyNotices.ROOM_REPLY_NOTICES,
         Series.SERIES,
         SeriesPosts.SERIES_POSTS,
         Tags.TAGS,

@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.message.dto
 
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Size
+import java.util.UUID
 
 private const val MAX_REPLY_CONTENT_LENGTH = 2_000
 
@@ -14,4 +15,10 @@ data class CreateMessageReplyRequest(
         requiredMode = Schema.RequiredMode.REQUIRED,
     )
     val content: String,
+    @field:Schema(
+        description = "답글을 단 방의 ID. 방 화면에서만 보냅니다. 없거나 그 메시지가 올라간 방이 아니면 다른 방에 알리지 않고 답글만 저장합니다",
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+        nullable = true,
+    )
+    val roomId: UUID? = null,
 )

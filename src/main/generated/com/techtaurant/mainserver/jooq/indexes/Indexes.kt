@@ -36,6 +36,7 @@ import com.techtaurant.mainserver.jooq.tables.PostTags
 import com.techtaurant.mainserver.jooq.tables.PostViewLog
 import com.techtaurant.mainserver.jooq.tables.Posts
 import com.techtaurant.mainserver.jooq.tables.RoomMembers
+import com.techtaurant.mainserver.jooq.tables.RoomReplyNotices
 import com.techtaurant.mainserver.jooq.tables.Series
 import com.techtaurant.mainserver.jooq.tables.SeriesPosts
 import com.techtaurant.mainserver.jooq.tables.Tags
@@ -148,6 +149,7 @@ val IDX_POSTS_STATS_SYNC_UTC: Index = Internal.createIndex(DSL.name("idx_posts_s
 val IDX_POSTS_STATUS: Index = Internal.createIndex(DSL.name("idx_posts_status"), Posts.POSTS, arrayOf(Posts.POSTS.STATUS), false)
 val IDX_POSTS_UPDATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_posts_updated_at_utc"), Posts.POSTS, arrayOf(Posts.POSTS.UPDATED_AT_UTC.desc(), Posts.POSTS.ID.desc()), false)
 val IDX_ROOM_MEMBERS_USER_ID: Index = Internal.createIndex(DSL.name("idx_room_members_user_id"), RoomMembers.ROOM_MEMBERS, arrayOf(RoomMembers.ROOM_MEMBERS.USER_ID), false)
+val IDX_ROOM_REPLY_NOTICES_TAG_ID_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_room_reply_notices_tag_id_created_at_utc"), RoomReplyNotices.ROOM_REPLY_NOTICES, arrayOf(RoomReplyNotices.ROOM_REPLY_NOTICES.TAG_ID, RoomReplyNotices.ROOM_REPLY_NOTICES.CREATED_AT_UTC.desc(), RoomReplyNotices.ROOM_REPLY_NOTICES.REPLY_MESSAGE_ID.desc()), false)
 val IDX_SERIES_CREATOR_USER_ID: Index = Internal.createIndex(DSL.name("idx_series_creator_user_id"), Series.SERIES, arrayOf(Series.SERIES.CREATOR_USER_ID), false)
 val IDX_SERIES_ORGANIZATION_ID: Index = Internal.createIndex(DSL.name("idx_series_organization_id"), Series.SERIES, arrayOf(Series.SERIES.ORGANIZATION_ID), false)
 val IDX_SERIES_POSTS_POST_ID: Index = Internal.createIndex(DSL.name("idx_series_posts_post_id"), SeriesPosts.SERIES_POSTS, arrayOf(SeriesPosts.SERIES_POSTS.POST_ID), false)

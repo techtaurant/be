@@ -39,6 +39,7 @@ import com.techtaurant.mainserver.jooq.tables.PostTags
 import com.techtaurant.mainserver.jooq.tables.PostViewLog
 import com.techtaurant.mainserver.jooq.tables.Posts
 import com.techtaurant.mainserver.jooq.tables.RoomMembers
+import com.techtaurant.mainserver.jooq.tables.RoomReplyNotices
 import com.techtaurant.mainserver.jooq.tables.Series
 import com.techtaurant.mainserver.jooq.tables.SeriesPosts
 import com.techtaurant.mainserver.jooq.tables.Tags
@@ -225,6 +226,11 @@ val POSTS: Posts = Posts.POSTS
  * 방 참여와 알림 끔, 읽은 위치
  */
 val ROOM_MEMBERS: RoomMembers = RoomMembers.ROOM_MEMBERS
+
+/**
+ * 다른 방에서 달린 답글을 이 방의 대화에 알리는 행
+ */
+val ROOM_REPLY_NOTICES: RoomReplyNotices = RoomReplyNotices.ROOM_REPLY_NOTICES
 
 /**
  * 시리즈(글의 순서 있는 묶음)
