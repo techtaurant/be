@@ -201,6 +201,9 @@ class PostJooqRepository(
 
     override fun existsById(id: UUID): Boolean = flushThen { dsl.fetchExists(POSTS, POSTS.ID.eq(id)) }
 
+    override fun existsByIdForKeyShare(id: UUID): Boolean =
+        dsl.select(POSTS.ID).from(POSTS).where(POSTS.ID.eq(id)).forKeyShare().fetchOne() != null
+
     private data class RankedPostId(
         val postId: UUID,
         val sortValue: Long,

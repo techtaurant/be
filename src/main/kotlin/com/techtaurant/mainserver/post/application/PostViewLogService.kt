@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.post.application
 
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.util.DateUtils
+import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.post.entity.PostViewLog
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
@@ -19,6 +20,7 @@ import java.util.UUID
 class PostViewLogService(
     private val postViewLogRepository: PostViewLogRepository,
     private val postRepository: PostRepository,
+    private val messageRepository: MessageRepository,
     private val userRepository: UserRepository,
     private val postDailyStatsService: PostDailyStatsService,
 ) {
@@ -39,15 +41,14 @@ class PostViewLogService(
         ipAddress: String?,
         userAgent: String?,
     ) {
-        val post =
-            postRepository.findById(postId).orElseThrow {
-                ApiException(PostStatus.POST_NOT_FOUND)
-            }
-
-        val user =
-            userId?.let {
-                userRepository.findById(it).orElse(null)
-            }
+        // 계정·글 삭제는 사용자, 글, 메시지 순서로, 답글 작성은 메시지, 글 순서로 잠그므로 사용자와 글의 키를 잡은 뒤 메시지, 글 순서로 바꾼다.
+        val lockedUserId = userId?.takeIf(userRepository::existsByIdForKeyShare)
+        val user = lockedUserId?.let { userRepository.findById(it).orElse(null) }
+        if (!postRepository.existsByIdForKeyShare(postId)) {
+            throw ApiException(PostStatus.POST_NOT_FOUND)
+        }
+        messageRepository.incrementRepresentativeViewCount(postId)
+        val post = postRepository.getReferenceById(postId)
 
         val viewLog =
             PostViewLog(

@@ -101,6 +101,11 @@ class MessageJooqRepository(
             .execute()
     }
 
+    override fun incrementViewCount(id: UUID) = incrementViewCount(MESSAGES.ID.eq(id))
+
+    override fun incrementRepresentativeViewCount(postId: UUID) =
+        incrementViewCount(MESSAGES.POST_ID.eq(postId).and(MESSAGES.KIND.eq(MessageKind.POST)))
+
     override fun findById(id: UUID): Message? = dsl.selectFrom(MESSAGES).where(MESSAGES.ID.eq(id)).fetchOne()?.toMessage()
 
     override fun findByIdForUpdate(id: UUID): Message? =
@@ -294,6 +299,14 @@ class MessageJooqRepository(
                         .where(DSL.cardinality(parentIds).gt(0)),
                 ),
         )
+    }
+
+    private fun incrementViewCount(condition: Condition) {
+        dsl.update(MESSAGES)
+            .set(MESSAGES.VIEW_COUNT, MESSAGES.VIEW_COUNT.plus(1L))
+            .where(condition)
+            .and(MESSAGES.DELETED_AT_UTC.isNull)
+            .execute()
     }
 
     private fun insertMessage(

@@ -116,6 +116,8 @@ interface PostRepository {
 
     fun existsById(id: UUID): Boolean
 
+    fun existsByIdForKeyShare(id: UUID): Boolean
+
     /**
      * 동적 조건으로 게시물 목록 조회
      *

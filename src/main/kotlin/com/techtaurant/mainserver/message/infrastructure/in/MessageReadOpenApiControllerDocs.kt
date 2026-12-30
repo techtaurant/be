@@ -72,4 +72,21 @@ interface MessageReadOpenApiControllerDocs {
         @Parameter(description = "펼칠 답글의 ID. 그 답글까지 모두 담고, 100개를 넘으면 앞 100개만 담습니다") revealedReplyId: UUID?,
         @Parameter(hidden = true) viewerId: UUID?,
     ): ApiResponse<MessageThreadResponse>
+
+    @Operation(
+        summary = "메시지 조회 기록",
+        description =
+            "메시지 주소로 들어오거나 접힌 답글을 펼쳤을 때 조회 수를 1 올립니다. 비로그인 사용자의 조회도 셉니다. " +
+                "답글의 ID를 보내면 맨 위 메시지에 셉니다. 같은 사람이 여러 번 열면 여러 번 셉니다",
+    )
+    @SwaggerApiResponse(responseCode = "200", description = "조회 기록 성공")
+    @ApiErrorResponses(
+        jwts = [JwtStatus.ACCESS_TOKEN_EXPIRED],
+        messages = [MessageStatus.MESSAGE_NOT_FOUND, MessageStatus.MESSAGE_ALREADY_DELETED],
+        includeValidationError = true,
+    )
+    fun recordMessageView(
+        @Parameter(description = "메시지나 답글의 ID") messageId: UUID,
+        @Parameter(hidden = true) viewerId: UUID?,
+    ): ApiResponse<Unit>
 }
