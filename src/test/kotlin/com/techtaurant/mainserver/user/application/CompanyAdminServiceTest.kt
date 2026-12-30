@@ -57,6 +57,7 @@ class CompanyAdminServiceTest {
             linkRepository = linkRepository,
             messageLikeLogService = messageLikeLogService,
             messageRepostService = messageRepostService,
+            notificationWriteService = mockk(relaxUnitFun = true),
         )
 
     private lateinit var companyUser: User

@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.lock.DistributedLock
 import com.techtaurant.mainserver.notification.application.NotificationWriteService
+import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.post.dto.CreatePostRequest
 import com.techtaurant.mainserver.post.dto.UpdatePostRequest
 import com.techtaurant.mainserver.post.entity.Category
@@ -440,6 +441,7 @@ class PostWriteServiceValidationTest {
             every { postRepository.findPostByIdWithAuthorForUpdate(post.id!!) } returns post
             every { attachmentService.deleteAttachmentsByReference(any(), any()) } just runs
             every { postRepository.delete(post) } just runs
+            every { notificationWriteService.deleteNotificationsByTargets(NotificationTargetType.POST, listOf(post.id!!)) } just runs
 
             // when
             postWriteService.deletePost(post.id!!, author.id!!)
