@@ -13,6 +13,8 @@ import org.jooq.Table
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
 import org.springframework.stereotype.Repository
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 
 @Repository
@@ -24,6 +26,21 @@ class RoomJooqRepository(
             .from(TAGS)
             .where(TAGS.ID.eq(roomId))
             .fetchOne { it.toRoom() }
+
+    override fun updateRoom(
+        roomId: UUID,
+        name: String?,
+        description: String?,
+    ) {
+        dsl.update(TAGS)
+            .set(TAGS.UPDATED_AT_UTC, OffsetDateTime.now(ZoneOffset.UTC))
+            .apply {
+                name?.let { set(TAGS.NAME, it) }
+                description?.let { set(TAGS.DESCRIPTION, it.takeIf(String::isNotBlank)) }
+            }
+            .where(TAGS.ID.eq(roomId))
+            .execute()
+    }
 
     override fun countByIds(roomIds: Collection<UUID>): Int = dsl.fetchCount(TAGS, TAGS.ID.`in`(roomIds))
 
