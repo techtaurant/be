@@ -15,3 +15,11 @@ fun JdbcTemplate.awaitRequestWaitingForThisTransaction(request: CompletableFutur
             ) == true
     }
 }
+
+// 요청이 모두 잠금을 기다리거나 끝날 때까지 기다린다. 이 트랜잭션이 아니라 앞 요청의 잠금을 기다리는 요청도 센다.
+fun JdbcTemplate.awaitRequestsWaitingForLock(requests: List<CompletableFuture<*>>) {
+    await().pollInSameThread().atMost(30, TimeUnit.SECONDS).until {
+        val waitingCount = queryForObject("SELECT count(DISTINCT pid) FROM pg_locks WHERE NOT granted", Int::class.java)!!
+        waitingCount + requests.count { it.isDone } >= requests.size
+    }
+}
