@@ -3,6 +3,8 @@ package com.techtaurant.mainserver.message.infrastructure.out
 import com.techtaurant.mainserver.message.application.MessageLocation
 import com.techtaurant.mainserver.message.application.MessageReplyNode
 import com.techtaurant.mainserver.message.dto.MessageRoomResponse
+import com.techtaurant.mainserver.message.dto.MessageTimelineCursor
+import com.techtaurant.mainserver.message.dto.MessageTimelinePosition
 import com.techtaurant.mainserver.message.entity.Message
 import java.time.Instant
 import java.util.UUID
@@ -41,6 +43,14 @@ interface MessageRepository {
     fun lockWrittenLikedOrRepostedMessages(userId: UUID)
 
     fun findByIds(ids: Collection<UUID>): List<Message>
+
+    /** 한 사람이 올린 메시지, 줄 댓글, 링크 공유 가운데 볼 수 있는 것을 최신순으로 [cursor]보다 오래된 것부터 고른다. */
+    fun findUserMessageIds(
+        userId: UUID,
+        viewerId: UUID?,
+        cursor: MessageTimelineCursor?,
+        limit: Int,
+    ): List<MessageTimelinePosition>
 
     // 메시지와, 부모를 따라 맨 위 메시지까지 올라가며 만나는 모든 조상을 함께 준다. 순서는 정하지 않는다.
     fun findWithAncestorsById(id: UUID): List<Message>
