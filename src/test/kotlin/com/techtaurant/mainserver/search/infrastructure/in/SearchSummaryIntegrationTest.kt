@@ -234,7 +234,13 @@ class SearchSummaryIntegrationTest : IntegrationTest() {
 
         // Then
         val expectedSummary =
-            mapOf("bestMatchType" to null, "posts" to EMPTY_GROUP, "organizations" to EMPTY_GROUP, "users" to EMPTY_GROUP)
+            mapOf(
+                "bestMatchType" to null,
+                "posts" to EMPTY_GROUP,
+                "rooms" to EMPTY_GROUP,
+                "organizations" to EMPTY_GROUP,
+                "users" to EMPTY_GROUP,
+            )
         response.body("data", equalTo(expectedSummary))
     }
 
