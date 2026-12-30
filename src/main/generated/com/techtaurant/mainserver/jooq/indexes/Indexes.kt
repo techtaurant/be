@@ -4,6 +4,8 @@
 package com.techtaurant.mainserver.jooq.indexes
 
 
+import com.techtaurant.mainserver.jooq.tables.AgentTokenRooms
+import com.techtaurant.mainserver.jooq.tables.AgentTokens
 import com.techtaurant.mainserver.jooq.tables.Attachments
 import com.techtaurant.mainserver.jooq.tables.Categories
 import com.techtaurant.mainserver.jooq.tables.CommentLikeLog
@@ -56,6 +58,8 @@ import org.jooq.impl.Internal
 // INDEX definitions
 // -------------------------------------------------------------------------
 
+val IDX_AGENT_TOKEN_ROOMS_TAG_ID: Index = Internal.createIndex(DSL.name("idx_agent_token_rooms_tag_id"), AgentTokenRooms.AGENT_TOKEN_ROOMS, arrayOf(AgentTokenRooms.AGENT_TOKEN_ROOMS.TAG_ID), false)
+val IDX_AGENT_TOKENS_ACCOUNT_USER_ID: Index = Internal.createIndex(DSL.name("idx_agent_tokens_account_user_id"), AgentTokens.AGENT_TOKENS, arrayOf(AgentTokens.AGENT_TOKENS.ACCOUNT_USER_ID), false)
 val IDX_ATTACHMENTS_REFERENCE: Index = Internal.createIndex(DSL.name("idx_attachments_reference"), Attachments.ATTACHMENTS, arrayOf(Attachments.ATTACHMENTS.REFERENCE_ID, Attachments.ATTACHMENTS.REFERENCE_TYPE), false)
 val IDX_ATTACHMENTS_STATUS: Index = Internal.createIndex(DSL.name("idx_attachments_status"), Attachments.ATTACHMENTS, arrayOf(Attachments.ATTACHMENTS.STATUS), false)
 val IDX_ATTACHMENTS_UNCLAIMED_STATUS_CREATED_AT: Index = Internal.createIndex(DSL.name("idx_attachments_unclaimed_status_created_at"), Attachments.ATTACHMENTS, arrayOf(Attachments.ATTACHMENTS.STATUS, Attachments.ATTACHMENTS.CREATED_AT_UTC), false)

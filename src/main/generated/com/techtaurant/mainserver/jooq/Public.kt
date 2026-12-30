@@ -4,6 +4,8 @@
 package com.techtaurant.mainserver.jooq
 
 
+import com.techtaurant.mainserver.jooq.tables.AgentTokenRooms
+import com.techtaurant.mainserver.jooq.tables.AgentTokens
 import com.techtaurant.mainserver.jooq.tables.Attachments
 import com.techtaurant.mainserver.jooq.tables.Categories
 import com.techtaurant.mainserver.jooq.tables.CommentLikeLog
@@ -69,6 +71,16 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
          */
         val PUBLIC: Public = Public()
     }
+
+    /**
+     * 토큰으로 쓸 수 있는 방(태그)
+     */
+    val AGENT_TOKEN_ROOMS: AgentTokenRooms get() = AgentTokenRooms.AGENT_TOKEN_ROOMS
+
+    /**
+     * 에이전트가 서버에 연결할 때 쓰는 토큰. 원문은 저장하지 않는다
+     */
+    val AGENT_TOKENS: AgentTokens get() = AgentTokens.AGENT_TOKENS
 
     /**
      * The table <code>public.attachments</code>.
@@ -298,6 +310,8 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
     override fun getCatalog(): Catalog = DefaultCatalog.DEFAULT_CATALOG
 
     override fun getTables(): List<Table<*>> = listOf(
+        AgentTokenRooms.AGENT_TOKEN_ROOMS,
+        AgentTokens.AGENT_TOKENS,
         Attachments.ATTACHMENTS,
         Categories.CATEGORIES,
         CommentLikeLog.COMMENT_LIKE_LOG,

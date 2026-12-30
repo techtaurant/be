@@ -4,6 +4,8 @@
 package com.techtaurant.mainserver.jooq.keys
 
 
+import com.techtaurant.mainserver.jooq.tables.AgentTokenRooms
+import com.techtaurant.mainserver.jooq.tables.AgentTokens
 import com.techtaurant.mainserver.jooq.tables.Attachments
 import com.techtaurant.mainserver.jooq.tables.Categories
 import com.techtaurant.mainserver.jooq.tables.CommentLikeLog
@@ -49,6 +51,8 @@ import com.techtaurant.mainserver.jooq.tables.UserLinks
 import com.techtaurant.mainserver.jooq.tables.UserRefreshTokens
 import com.techtaurant.mainserver.jooq.tables.UserTokens
 import com.techtaurant.mainserver.jooq.tables.Users
+import com.techtaurant.mainserver.jooq.tables.records.AgentTokenRoomsRecord
+import com.techtaurant.mainserver.jooq.tables.records.AgentTokensRecord
 import com.techtaurant.mainserver.jooq.tables.records.AttachmentsRecord
 import com.techtaurant.mainserver.jooq.tables.records.CategoriesRecord
 import com.techtaurant.mainserver.jooq.tables.records.CommentLikeLogRecord
@@ -106,6 +110,9 @@ import org.jooq.impl.Internal
 // UNIQUE and PRIMARY KEY definitions
 // -------------------------------------------------------------------------
 
+val AGENT_TOKEN_ROOMS_PKEY: UniqueKey<AgentTokenRoomsRecord> = Internal.createUniqueKey(AgentTokenRooms.AGENT_TOKEN_ROOMS, DSL.name("agent_token_rooms_pkey"), arrayOf(AgentTokenRooms.AGENT_TOKEN_ROOMS.AGENT_TOKEN_ID, AgentTokenRooms.AGENT_TOKEN_ROOMS.TAG_ID), true)
+val AGENT_TOKENS_PKEY: UniqueKey<AgentTokensRecord> = Internal.createUniqueKey(AgentTokens.AGENT_TOKENS, DSL.name("agent_tokens_pkey"), arrayOf(AgentTokens.AGENT_TOKENS.ID), true)
+val UK_AGENT_TOKENS_TOKEN_HASH: UniqueKey<AgentTokensRecord> = Internal.createUniqueKey(AgentTokens.AGENT_TOKENS, DSL.name("uk_agent_tokens_token_hash"), arrayOf(AgentTokens.AGENT_TOKENS.TOKEN_HASH), true)
 val ATTACHMENTS_PKEY: UniqueKey<AttachmentsRecord> = Internal.createUniqueKey(Attachments.ATTACHMENTS, DSL.name("attachments_pkey"), arrayOf(Attachments.ATTACHMENTS.ID), true)
 val CATEGORIES_PKEY: UniqueKey<CategoriesRecord> = Internal.createUniqueKey(Categories.CATEGORIES, DSL.name("categories_pkey"), arrayOf(Categories.CATEGORIES.ID), true)
 val CATEGORIES_USER_PATH_UNIQUE: UniqueKey<CategoriesRecord> = Internal.createUniqueKey(Categories.CATEGORIES, DSL.name("categories_user_path_unique"), arrayOf(Categories.CATEGORIES.USER_ID, Categories.CATEGORIES.PATH), true)
@@ -181,6 +188,9 @@ val USERS_PKEY: UniqueKey<UsersRecord> = Internal.createUniqueKey(Users.USERS, D
 // FOREIGN KEY definitions
 // -------------------------------------------------------------------------
 
+val AGENT_TOKEN_ROOMS__AGENT_TOKEN_ROOMS_AGENT_TOKEN_ID_FKEY: ForeignKey<AgentTokenRoomsRecord, AgentTokensRecord> = Internal.createForeignKey(AgentTokenRooms.AGENT_TOKEN_ROOMS, DSL.name("agent_token_rooms_agent_token_id_fkey"), arrayOf(AgentTokenRooms.AGENT_TOKEN_ROOMS.AGENT_TOKEN_ID), com.techtaurant.mainserver.jooq.keys.AGENT_TOKENS_PKEY, arrayOf(AgentTokens.AGENT_TOKENS.ID), true)
+val AGENT_TOKEN_ROOMS__AGENT_TOKEN_ROOMS_TAG_ID_FKEY: ForeignKey<AgentTokenRoomsRecord, TagsRecord> = Internal.createForeignKey(AgentTokenRooms.AGENT_TOKEN_ROOMS, DSL.name("agent_token_rooms_tag_id_fkey"), arrayOf(AgentTokenRooms.AGENT_TOKEN_ROOMS.TAG_ID), com.techtaurant.mainserver.jooq.keys.TAGS_PKEY, arrayOf(Tags.TAGS.ID), true)
+val AGENT_TOKENS__AGENT_TOKENS_ACCOUNT_USER_ID_FKEY: ForeignKey<AgentTokensRecord, UsersRecord> = Internal.createForeignKey(AgentTokens.AGENT_TOKENS, DSL.name("agent_tokens_account_user_id_fkey"), arrayOf(AgentTokens.AGENT_TOKENS.ACCOUNT_USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
 val CATEGORIES__CATEGORIES_PARENT_ID_FKEY: ForeignKey<CategoriesRecord, CategoriesRecord> = Internal.createForeignKey(Categories.CATEGORIES, DSL.name("categories_parent_id_fkey"), arrayOf(Categories.CATEGORIES.PARENT_ID), com.techtaurant.mainserver.jooq.keys.CATEGORIES_PKEY, arrayOf(Categories.CATEGORIES.ID), true)
 val CATEGORIES__CATEGORIES_USER_ID_FKEY: ForeignKey<CategoriesRecord, UsersRecord> = Internal.createForeignKey(Categories.CATEGORIES, DSL.name("categories_user_id_fkey"), arrayOf(Categories.CATEGORIES.USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
 val CATEGORIES__FK_CATEGORIES_ORGANIZATION_ID: ForeignKey<CategoriesRecord, OrganizationsRecord> = Internal.createForeignKey(Categories.CATEGORIES, DSL.name("fk_categories_organization_id"), arrayOf(Categories.CATEGORIES.ORGANIZATION_ID), com.techtaurant.mainserver.jooq.keys.ORGANIZATIONS_PKEY, arrayOf(Organizations.ORGANIZATIONS.ID), true)

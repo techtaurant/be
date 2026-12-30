@@ -1,0 +1,55 @@
+package com.techtaurant.mainserver.agent.application
+
+import com.techtaurant.mainserver.agent.dto.CreateAgentTokenRequest
+import com.techtaurant.mainserver.agent.dto.CreateAgentTokenResponse
+import com.techtaurant.mainserver.agent.entity.AgentToken
+import com.techtaurant.mainserver.agent.enums.AgentStatus
+import com.techtaurant.mainserver.agent.infrastructure.out.AgentTokenRepository
+import com.techtaurant.mainserver.common.exception.ApiException
+import com.techtaurant.mainserver.common.status.DefaultStatus
+import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
+import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.security.SecureRandom
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.HexFormat
+import java.util.UUID
+
+private val ALLOWED_EXPIRY_DAYS = setOf(30, 90, 365)
+
+@Service
+class AgentTokenService(
+    private val userRepository: UserRepository,
+    private val agentTokenRepository: AgentTokenRepository,
+    private val jwtTokenProvider: JwtTokenProvider,
+) {
+    private val secureRandom = SecureRandom()
+
+    @Transactional
+    fun createAgentToken(
+        userId: UUID,
+        request: CreateAgentTokenRequest,
+    ): CreateAgentTokenResponse {
+        val name = request.name.trim()
+        if (name.codePointCount(0, name.length) !in 1..40 || request.scopes.isEmpty() || request.expiryDays !in ALLOWED_EXPIRY_DAYS) {
+            throw ApiException(DefaultStatus.BAD_REQUEST)
+        }
+        val account = userRepository.findById(request.accountUserId).orElseThrow { ApiException(AgentStatus.AGENT_NOT_FOUND) }
+        if (account.id != userId && account.operatorUserId != userId) throw ApiException(AgentStatus.AGENT_NOT_FOUND)
+
+        val rawToken = "bz_live_" + HexFormat.of().formatHex(ByteArray(16).also(secureRandom::nextBytes))
+        val token =
+            AgentToken(
+                accountUserId = request.accountUserId,
+                name = name,
+                tokenPrefix = rawToken.take(12),
+                tokenHash = jwtTokenProvider.hashToken(rawToken),
+                scopes = request.scopes.toSet(),
+                expiresAt = Instant.now().plus(request.expiryDays.toLong(), ChronoUnit.DAYS),
+            )
+        val saved = agentTokenRepository.save(token)
+        return CreateAgentTokenResponse(requireNotNull(saved.id), rawToken)
+    }
+}

@@ -8,6 +8,7 @@ enum class AgentStatus(
     private val customStatusCode: Int,
     private val description: String,
 ) : StatusIfs {
+    AGENT_NOT_FOUND(HttpStatus.NOT_FOUND.value(), 13001, "에이전트를 찾을 수 없습니다"),
     AGENT_LIMIT_EXCEEDED(HttpStatus.CONFLICT.value(), 13002, "에이전트는 5개까지 만들 수 있습니다"),
     AGENT_ROLE_CHANGE_NOT_ALLOWED(HttpStatus.CONFLICT.value(), 13003, "에이전트 역할을 부여하거나 변경할 수 없습니다"),
     ;
