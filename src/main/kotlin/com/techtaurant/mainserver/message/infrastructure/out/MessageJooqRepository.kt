@@ -12,6 +12,7 @@ import com.techtaurant.mainserver.message.application.MessageReplyNode
 import com.techtaurant.mainserver.message.dto.MessageRoomResponse
 import com.techtaurant.mainserver.message.dto.MessageTimelineCursor
 import com.techtaurant.mainserver.message.dto.MessageTimelinePosition
+import com.techtaurant.mainserver.message.dto.UserReplyPosition
 import com.techtaurant.mainserver.message.entity.Message
 import com.techtaurant.mainserver.message.enums.MessageKind
 import org.jooq.CommonTableExpression
@@ -23,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
+
+private const val MAX_ANCESTOR_REPLIES = 20
 
 @Repository
 class MessageJooqRepository(
@@ -154,6 +157,69 @@ class MessageJooqRepository(
             .orderBy(MESSAGES.CREATED_AT_UTC.desc(), MESSAGES.ID.desc())
             .limit(limit)
             .fetch { MessageTimelinePosition(it.value1()!!, it.value2()!!.toInstant()) }
+    }
+
+    override fun findUserReplyIds(
+        userId: UUID,
+        viewerId: UUID?,
+        cursor: MessageTimelineCursor?,
+        limit: Int,
+    ): List<UserReplyPosition> {
+        val rootMessages = MESSAGES.`as`("root_messages")
+        // 묶어 두지 않으면 PostgreSQL이 보이는 조건을 지날 행을 1개로 어림해, 그 사람의 답글을 모두 읽고 정렬한다.
+        val isVisible =
+            DSL.exists(
+                DSL.selectOne()
+                    .from(rootMessages)
+                    .where(rootMessages.ID.eq(MESSAGES.ROOT_MESSAGE_ID))
+                    .and(MessageConditions.visibleReply(viewerId))
+                    .and(MessageConditions.visibleRootMessage(viewerId, rootMessages))
+                    .offset(0),
+            )
+        return dsl.select(MESSAGES.ID, MESSAGES.CREATED_AT_UTC, MESSAGES.ROOT_MESSAGE_ID)
+            .from(MESSAGES)
+            .where(MESSAGES.AUTHOR_ID.eq(userId))
+            .and(MESSAGES.KIND.eq(MessageKind.REPLY))
+            .and(cursor?.let { isOlderThan(it) } ?: DSL.noCondition())
+            .and(isVisible)
+            .orderBy(MESSAGES.CREATED_AT_UTC.desc(), MESSAGES.ID.desc())
+            .limit(limit)
+            .fetch { UserReplyPosition(MessageTimelinePosition(it.value1()!!, it.value2()!!.toInstant()), it.value3()!!) }
+    }
+
+    override fun findAncestorReplyIds(replyIds: List<UUID>): Map<UUID, List<UUID>> {
+        if (replyIds.isEmpty()) {
+            return emptyMap()
+        }
+        val replies = MESSAGES.`as`("replies")
+        val parents = MESSAGES.`as`("parents")
+        val ancestors = DSL.table(DSL.name("ancestor_replies"))
+        val replyId = DSL.field(DSL.name("ancestor_replies", "reply_id"), MESSAGES.ID.dataType)
+        val ancestorId = DSL.field(DSL.name("ancestor_replies", "ancestor_id"), MESSAGES.ID.dataType)
+        val ancestorParentId = DSL.field(DSL.name("ancestor_replies", "parent_message_id"), MESSAGES.PARENT_MESSAGE_ID.dataType)
+        val distance = DSL.field(DSL.name("ancestor_replies", "distance"), Int::class.java)
+        val ancestorsQuery =
+            DSL.name("ancestor_replies").fields("reply_id", "ancestor_id", "parent_message_id", "distance").`as`(
+                DSL.select(replies.ID, parents.ID, parents.PARENT_MESSAGE_ID, DSL.inline(1))
+                    .from(replies)
+                    .join(parents).on(parents.ID.eq(replies.PARENT_MESSAGE_ID))
+                    .where(replies.ID.`in`(replyIds))
+                    .and(parents.KIND.eq(MessageKind.REPLY))
+                    .unionAll(
+                        DSL.select(replyId, parents.ID, parents.PARENT_MESSAGE_ID, distance.plus(1))
+                            .from(ancestors)
+                            .join(parents).on(parents.ID.eq(ancestorParentId))
+                            .where(parents.KIND.eq(MessageKind.REPLY))
+                            .and(distance.lt(MAX_ANCESTOR_REPLIES)),
+                    ),
+            )
+
+        return dsl.withRecursive(ancestorsQuery)
+            .select(replyId, ancestorId)
+            .from(ancestors)
+            .orderBy(replyId, distance.desc())
+            .fetch()
+            .groupBy({ it.value1()!! }, { it.value2()!! })
     }
 
     override fun findWithAncestorsById(id: UUID): List<Message> {
