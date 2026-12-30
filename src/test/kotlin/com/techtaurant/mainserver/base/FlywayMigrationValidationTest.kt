@@ -90,6 +90,34 @@ class FlywayMigrationValidationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("사용자 아이디와 소개 검색 마이그레이션은 두 칸에 유효한 pg_bigm 인덱스를 생성한다")
+    fun userSearchIndexes_afterMigration_areValidForHandleAndBio() {
+        // Given
+        val handleIndex = "idx_users_handle_lower_bigm"
+        val bioIndex = "idx_users_bio_lower_bigm"
+
+        // When
+        val validIndexDefinitions =
+            jdbcTemplate.queryForList(
+                """
+                SELECT pg_get_indexdef(indexrelid)
+                FROM pg_index
+                WHERE indexrelid IN (to_regclass(?), to_regclass(?))
+                  AND indisvalid
+                """.trimIndent(),
+                String::class.java,
+                handleIndex,
+                bioIndex,
+            )
+
+        // Then
+        assertThat(validIndexDefinitions).containsExactlyInAnyOrder(
+            "CREATE INDEX $handleIndex ON public.users USING gin (lower((handle)::text) gin_bigm_ops)",
+            "CREATE INDEX $bioIndex ON public.users USING gin (lower((bio)::text) gin_bigm_ops)",
+        )
+    }
+
+    @Test
     @DisplayName("절대 시각 호환 컬럼은 timestamp with time zone 타입으로 생성된다")
     fun absoluteInstantCompatibilityColumnsUseTimestamptz() {
         val expectedColumns =

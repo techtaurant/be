@@ -9,6 +9,9 @@ import com.techtaurant.mainserver.base.SqlStatementCounter
 import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestAttachment
 import com.techtaurant.mainserver.organization.saveTestUser
+import com.techtaurant.mainserver.search.dto.SearchKeyword
+import com.techtaurant.mainserver.search.infrastructure.out.SearchMatchRepository
+import com.techtaurant.mainserver.search.infrastructure.out.SearchTargets
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.entity.UserBan
@@ -38,6 +41,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 @DisplayName("사람 검색 목록 통합 테스트")
 class SearchUserIntegrationTest : IntegrationTest() {
     @Autowired
+    private lateinit var searchMatchRepository: SearchMatchRepository
+
+    @Autowired
     private lateinit var userRepository: UserRepository
 
     @Autowired
@@ -60,6 +66,90 @@ class SearchUserIntegrationTest : IntegrationTest() {
 
     @MockitoBean
     private lateinit var s3StorageService: S3StorageService
+
+    @Test
+    @DisplayName("이름과 아이디 중 높은 점수로 정렬하고 동점이면 최근 가입자가 앞서며 소개만 맞으면 0점이다")
+    fun findMatches_differentUserMatches_ordersByHigherScoreThenLatest() {
+        // Given
+        val nameMatch = saveUser(name = "dev", handle = "mydevlog", daysAfter = 1)
+        val handleMatch = saveUser(name = "이수진", handle = "dev", daysAfter = 2)
+        val handlePrefix = saveUser(name = "김dev수", handle = "dev.lee", daysAfter = 4)
+        val namePrefix = saveUser(name = "dev 모임", handle = "mydevteam", daysAfter = 3)
+        val nameContains = saveUser(name = "박dev진", handle = "park", daysAfter = 5)
+        val handleContains = saveUser(name = "최서연", handle = "mydevnote", daysAfter = 6)
+        val bioOnly = saveUser(name = "한지민", handle = "han", bio = "dev", daysAfter = 7)
+
+        // When
+        val found = searchMatchRepository.findMatches(SearchTargets.user(null), SearchKeyword("dev"), cursor = null, limit = 10)
+
+        // Then
+        assertThat(found.matches.map { it.nameMatchScore }).containsExactly(3, 3, 2, 2, 1, 1, 0)
+        assertThat(found.matches.map { it.id }).containsExactly(
+            handleMatch.id,
+            nameMatch.id,
+            handlePrefix.id,
+            namePrefix.id,
+            handleContains.id,
+            nameContains.id,
+            bioOnly.id,
+        )
+    }
+
+    @Test
+    @DisplayName("소개에만 검색어가 있는 사람도 나오고 발췌문에 그 낱말이 들어 있다")
+    fun getSearchUsers_keywordOnlyInBio_returnsUserWithExcerpt() {
+        // Given
+        val user = saveUser(name = "김수진", bio = "느린 쿼리를 찾아요")
+
+        // When
+        val response = searchUsers("keyword" to "쿼리")
+
+        // Then
+        response
+            .body("data.content.user.id", contains(user.id.toString()))
+            .body("data.content[0].excerpt.text", equalTo("느린 쿼리를 찾아요"))
+    }
+
+    @Test
+    @DisplayName("검색어의 밑줄은 아이디에 그대로 들어 있어야 일치한다")
+    fun getSearchUsers_underscoreInHandle_matchesLiterally() {
+        // Given
+        saveUser(name = "수진", handle = "my.a_b.log")
+        saveUser(name = "서연", handle = "my.axb.log")
+
+        // When
+        val response = searchUsers("keyword" to "a_b")
+
+        // Then
+        response.body("data.content.user.handle", contains("my.a_b.log"))
+    }
+
+    @Test
+    @DisplayName("한 글자로 찾으면 이름에 든 사람은 나오고 소개에만 든 사람은 나오지 않는다")
+    fun getSearchUsers_singleCharacterInNameOrBio_excludesBioOnlyMatch() {
+        // Given
+        saveUser(name = "한봄")
+        saveUser(name = "서연", bio = "봄을 좋아해요")
+
+        // When
+        val response = searchUsers("keyword" to "봄")
+
+        // Then
+        response.body("data.content.user.name", contains("한봄"))
+    }
+
+    @Test
+    @DisplayName("한 글자가 아이디에만 있어도 사람을 찾는다")
+    fun getSearchUsers_singleCharacterOnlyInHandle_returnsUser() {
+        // Given
+        saveUser(name = "수진", handle = "quiz")
+
+        // When
+        val response = searchUsers("keyword" to "z")
+
+        // Then
+        response.body("data.content.user.handle", contains("quiz"))
+    }
 
     @Test
     @DisplayName("소개는 검색어가 있으면 그 둘레만 자르고, 없으면 160자여도 그대로 주며, 소개가 없으면 null이다")
@@ -261,10 +351,12 @@ class SearchUserIntegrationTest : IntegrationTest() {
     // UserRepository.save는 가입 시각을 늘 지금으로 저장한다.
     private fun saveUser(
         name: String,
+        handle: String? = null,
         bio: String? = null,
         daysAfter: Int = 0,
     ): User {
-        val user = userRepository.save(userRepository.saveTestUser(name = name, profileImageUrl = "").apply { this.bio = bio })
+        val user = userRepository.saveTestUser(name = name, handle = handle, profileImageUrl = "")
+        userRepository.save(user.apply { this.bio = bio })
         jdbcTemplate.update(
             "UPDATE users SET created_at_utc = TIMESTAMPTZ '2026-01-01T00:00:00Z' + make_interval(days => ?) WHERE id = ?",
             daysAfter,

@@ -37,8 +37,8 @@ object SearchTargets {
             table = USERS,
             idField = USERS.ID,
             createdAtField = USERS.CREATED_AT_UTC,
-            nameFields = listOf(USERS.NAME),
-            otherMatchCondition = { DSL.falseCondition() },
+            nameFields = listOf(USERS.NAME, USERS.HANDLE),
+            otherMatchCondition = { keyword -> containsIgnoreCase(USERS.BIO, keyword.value) },
             visibilityCondition = notBannedCondition(viewerId, USERS.ID),
         )
 
