@@ -2,6 +2,9 @@ package com.techtaurant.mainserver.message.infrastructure.out
 
 import com.techtaurant.mainserver.jooq.tables.MessageReposts.Companion.MESSAGE_REPOSTS
 import com.techtaurant.mainserver.jooq.tables.Messages.Companion.MESSAGES
+import com.techtaurant.mainserver.message.dto.MessageTimelineCursor
+import com.techtaurant.mainserver.message.dto.MessageTimelinePosition
+import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
@@ -54,4 +57,23 @@ class MessageRepostJooqRepository(
             .from(MESSAGE_REPOSTS)
             .where(MESSAGE_REPOSTS.MESSAGE_ID.`in`(messageIds).and(MESSAGE_REPOSTS.USER_ID.eq(userId)))
             .fetchSet { it.value1()!! }
+
+    override fun findRepostedMessageIds(
+        userId: UUID,
+        cursor: MessageTimelineCursor?,
+        limit: Int,
+    ): List<MessageTimelinePosition> =
+        dsl.select(MESSAGE_REPOSTS.MESSAGE_ID, MESSAGE_REPOSTS.CREATED_AT_UTC)
+            .from(MESSAGE_REPOSTS)
+            .join(MESSAGES).on(MESSAGES.ID.eq(MESSAGE_REPOSTS.MESSAGE_ID))
+            .where(MESSAGE_REPOSTS.USER_ID.eq(userId))
+            .and(cursor?.let { isRepostedBefore(it) } ?: DSL.noCondition())
+            .and(MessageConditions.visibleRootMessage(userId))
+            .orderBy(MESSAGE_REPOSTS.CREATED_AT_UTC.desc(), MESSAGE_REPOSTS.MESSAGE_ID.desc())
+            .limit(limit)
+            .fetch { MessageTimelinePosition(it.value1()!!, it.value2()!!.toInstant()) }
+
+    private fun isRepostedBefore(cursor: MessageTimelineCursor): Condition =
+        DSL.row(MESSAGE_REPOSTS.CREATED_AT_UTC, MESSAGE_REPOSTS.MESSAGE_ID)
+            .lt(cursor.createdAt.atOffset(ZoneOffset.UTC), cursor.messageId)
 }
