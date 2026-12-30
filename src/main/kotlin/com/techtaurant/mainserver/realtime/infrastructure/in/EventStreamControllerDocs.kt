@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.notification.dto.NotificationUnreadCountResponse
 import com.techtaurant.mainserver.realtime.dto.EmptyEventResponse
 import com.techtaurant.mainserver.realtime.dto.MessageCreatedPayload
+import com.techtaurant.mainserver.realtime.dto.RoomUnreadCountPayload
 import com.techtaurant.mainserver.realtime.enums.RealtimeStatus
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
@@ -25,6 +26,7 @@ interface EventStreamControllerDocs {
             "로그인한 사용자에게 이벤트를 이어 보내는 SSE 연결을 엽니다. 연결을 등록하면 connected 이벤트를 먼저 보내고, 20초마다 heartbeat를 보냅니다. " +
                 "안 읽은 알림 수가 바뀌면 notification-unread-count-changed로 지금 수를 보냅니다. " +
                 "지금 보는 방, 글, 링크의 대화에 새 메시지나 답글이 생기면 message-created로 ID를 보냅니다. " +
+                "참여한 방에 새 메시지가 올라오거나 내가 그 방을 읽으면 room-unread-count-changed로 방의 지금 안 읽은 수를 보냅니다. " +
                 "화면이 바뀌면 같은 connectionId와 새 화면의 ID로 다시 엽니다. " +
                 "서버는 30분 안팎이 지나면 연결을 정상 종료하고, 브라우저는 retry로 받은 간격 뒤에 다시 연결합니다.",
     )
@@ -34,7 +36,15 @@ interface EventStreamControllerDocs {
         content = [
             Content(
                 mediaType = MediaType.TEXT_EVENT_STREAM_VALUE,
-                schema = Schema(oneOf = [EmptyEventResponse::class, NotificationUnreadCountResponse::class, MessageCreatedPayload::class]),
+                schema =
+                    Schema(
+                        oneOf = [
+                            EmptyEventResponse::class,
+                            NotificationUnreadCountResponse::class,
+                            MessageCreatedPayload::class,
+                            RoomUnreadCountPayload::class,
+                        ],
+                    ),
             ),
         ],
     )

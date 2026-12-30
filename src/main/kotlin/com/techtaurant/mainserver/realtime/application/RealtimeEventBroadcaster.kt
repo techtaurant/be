@@ -10,8 +10,13 @@ data class RealtimeAudience(
     val roomIds: Set<UUID> = emptySet(),
     val postId: UUID? = null,
     val linkIds: Set<UUID> = emptySet(),
+    val excludedRoomId: UUID? = null,
 ) {
-    operator fun contains(connection: RealtimeConnection): Boolean =
+    operator fun contains(connection: RealtimeConnection): Boolean = !isExcluded(connection) && isIncluded(connection)
+
+    private fun isExcluded(connection: RealtimeConnection): Boolean = excludedRoomId != null && connection.screen.roomId == excludedRoomId
+
+    private fun isIncluded(connection: RealtimeConnection): Boolean =
         connection.key.userId in userIds ||
             connection.screen.roomId in roomIds ||
             (postId != null && connection.screen.postId == postId) ||

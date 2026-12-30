@@ -9,6 +9,7 @@ import com.techtaurant.mainserver.room.infrastructure.out.RoomMemberRepository
 import com.techtaurant.mainserver.room.infrastructure.out.RoomRepository
 import com.techtaurant.mainserver.user.enums.UserStatus
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -20,6 +21,7 @@ class RoomMembershipService(
     private val roomMemberRepository: RoomMemberRepository,
     private val userRepository: UserRepository,
     private val messageRepository: MessageRepository,
+    private val eventPublisher: ApplicationEventPublisher,
 ) {
     @Transactional
     fun joinRoom(
@@ -74,7 +76,10 @@ class RoomMembershipService(
         val lastReadAt =
             messageRepository.findPostedAt(lastReadMessageId, roomId) ?: throw ApiException(MessageStatus.MESSAGE_NOT_FOUND)
 
-        roomMemberRepository.advanceLastReadAt(roomId, userId, lastReadAt)
+        val isAdvanced = roomMemberRepository.advanceLastReadAt(roomId, userId, lastReadAt)
+        if (isAdvanced) {
+            eventPublisher.publishEvent(RoomReadEvent(userId, roomId))
+        }
     }
 
     @Transactional
