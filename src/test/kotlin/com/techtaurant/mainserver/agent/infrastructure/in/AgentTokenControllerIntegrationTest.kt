@@ -140,6 +140,34 @@ class AgentTokenControllerIntegrationTest : IntegrationTest() {
         assertThat(jdbc.queryForList("SELECT id FROM agent_tokens")).isEmpty()
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["revoked_at_utc", "expires_at_utc"])
+    @DisplayName("내 계정과 두 에이전트의 토큰만 합쳐 20개까지 허용하고 하나가 폐기되거나 만료되면 다시 허용한다")
+    fun createAgentToken_twentyActiveTokens_allowsAnotherAfterRevocationOrExpiry(column: String) {
+        // Given
+        val firstAgent = userRepository.saveTestAgent(jdbc, operator)
+        val secondAgent = userRepository.saveTestAgent(jdbc, operator)
+        repeat(7) { jdbc.saveTestAgentToken(operator) }
+        repeat(6) { jdbc.saveTestAgentToken(firstAgent) }
+        repeat(6) { jdbc.saveTestAgentToken(secondAgent) }
+
+        val other = userRepository.saveTestUser()
+        jdbc.saveTestAgentToken(other)
+        jdbc.saveTestAgentToken(userRepository.saveTestAgent(jdbc, other))
+
+        // When
+        val twentieth = createAgentToken(secondAgent.id!!).then().statusCode(201).extract().path<String>("data.id")
+        val rejectedForOperator = createAgentToken()
+        val rejectedForAgent = createAgentToken(firstAgent.id!!)
+        jdbc.update("UPDATE agent_tokens SET $column = now() - interval '1 second' WHERE id = ?", UUID.fromString(twentieth))
+        val accepted = createAgentToken()
+
+        // Then
+        rejectedForOperator.assertError(409, 13011)
+        rejectedForAgent.assertError(409, 13011)
+        accepted.then().statusCode(201)
+    }
+
     @Test
     @DisplayName("DB는 지정한 범위가 하나도 없는 토큰을 거절한다")
     fun insertAgentToken_noScope_violatesCheckConstraint() {
