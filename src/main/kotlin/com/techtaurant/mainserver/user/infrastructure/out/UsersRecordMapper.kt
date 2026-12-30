@@ -14,6 +14,7 @@ fun UsersRecord.toUser(): User =
         serviceProfileImageAttachmentId = serviceProfileImageAttachmentId,
         handle = handle,
         bio = bio,
+        operatorUserId = operatorUserId,
     ).apply {
         id = requireNotNull(this@toUser.id)
         createdAt = requireNotNull(createdAtUtc).toInstant()

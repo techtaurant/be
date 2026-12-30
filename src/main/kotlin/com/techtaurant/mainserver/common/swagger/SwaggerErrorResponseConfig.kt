@@ -91,6 +91,7 @@ class SwaggerErrorResponseConfig {
     private fun buildStatuses(apiErrorResponses: ApiErrorResponses): List<StatusIfs> {
         val statuses = mutableListOf<StatusIfs>()
 
+        statuses += apiErrorResponses.agents
         statuses += apiErrorResponses.comments
         statuses += apiErrorResponses.defaults
         statuses += apiErrorResponses.jwts

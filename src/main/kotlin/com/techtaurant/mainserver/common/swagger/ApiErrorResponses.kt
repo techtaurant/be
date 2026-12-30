@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.common.swagger
 
+import com.techtaurant.mainserver.agent.enums.AgentStatus
 import com.techtaurant.mainserver.comment.enums.CommentStatus
 import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.message.enums.MessageStatus
@@ -16,6 +17,7 @@ import com.techtaurant.mainserver.user.enums.UserStatus
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)
 annotation class ApiErrorResponses(
+    val agents: Array<AgentStatus> = [],
     val comments: Array<CommentStatus> = [],
     val defaults: Array<DefaultStatus> = [],
     val jwts: Array<JwtStatus> = [],

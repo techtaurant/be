@@ -162,6 +162,7 @@ val IDX_USER_FOLLOWS_FOLLOWING_ID: Index = Internal.createIndex(DSL.name("idx_us
 val IDX_USER_LINKS_USER_LINK: Index = Internal.createIndex(DSL.name("idx_user_links_user_link"), UserLinks.USER_LINKS, arrayOf(UserLinks.USER_LINKS.USER_ID, UserLinks.USER_LINKS.LINK_ID), false)
 val IDX_USER_REFRESH_TOKENS_USER_ID_TOKEN_HASH: Index = Internal.createIndex(DSL.name("idx_user_refresh_tokens_user_id_token_hash"), UserRefreshTokens.USER_REFRESH_TOKENS, arrayOf(UserRefreshTokens.USER_REFRESH_TOKENS.USER_ID, UserRefreshTokens.USER_REFRESH_TOKENS.TOKEN_HASH), false)
 val IDX_USERS_NAME_TRGM: Index = Internal.createIndex(DSL.name("idx_users_name_trgm"), Users.USERS, arrayOf(Users.USERS.NAME), false)
+val IDX_USERS_OPERATOR_USER_ID: Index = Internal.createIndex(DSL.name("idx_users_operator_user_id"), Users.USERS, arrayOf(Users.USERS.OPERATOR_USER_ID), false)
 val UK_CATEGORIES_ORGANIZATION_ID_PATH: Index = Internal.createIndex(DSL.name("uk_categories_organization_id_path"), Categories.CATEGORIES, arrayOf(Categories.CATEGORIES.ORGANIZATION_ID, Categories.CATEGORIES.PATH), true)
 val UK_LINKS_CANONICAL_URL: Index = Internal.createIndex(DSL.name("uk_links_canonical_url"), Links.LINKS, arrayOf(Links.LINKS.CANONICAL_URL), true)
 val UK_MESSAGES_POST_ID_REPRESENTATIVE: Index = Internal.createIndex(DSL.name("uk_messages_post_id_representative"), Messages.MESSAGES, arrayOf(Messages.MESSAGES.POST_ID), true)

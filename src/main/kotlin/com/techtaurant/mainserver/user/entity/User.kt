@@ -15,6 +15,7 @@ class User(
     var serviceProfileImageAttachmentId: UUID? = null,
     var handle: String? = null,
     var bio: String? = null,
+    var operatorUserId: UUID? = null,
 ) : EntityBase() {
     fun getProfileImageSource(): UserProfileImageSource =
         serviceProfileImageAttachmentId?.let(UserProfileImageSource::ServiceAttachment)

@@ -8,10 +8,12 @@ import com.techtaurant.mainserver.jooq.Public
 import com.techtaurant.mainserver.jooq.enums.UserProvider
 import com.techtaurant.mainserver.jooq.enums.UserRole
 import com.techtaurant.mainserver.jooq.indexes.IDX_USERS_NAME_TRGM
+import com.techtaurant.mainserver.jooq.indexes.IDX_USERS_OPERATOR_USER_ID
 import com.techtaurant.mainserver.jooq.indexes.UK_USERS_HANDLE
 import com.techtaurant.mainserver.jooq.keys.UK_USERS_NAME
 import com.techtaurant.mainserver.jooq.keys.USERS_IDENTIFIER_PROVIDER_KEY
 import com.techtaurant.mainserver.jooq.keys.USERS_PKEY
+import com.techtaurant.mainserver.jooq.keys.USERS__FK_USERS_OPERATOR_USER_ID
 import com.techtaurant.mainserver.jooq.keys.USERS__FK_USERS_SERVICE_PROFILE_IMAGE_ATTACHMENT
 import com.techtaurant.mainserver.jooq.tables.records.UsersRecord
 import com.techtaurant.mainserver.security.enums.OAuthProvider
@@ -156,6 +158,12 @@ open class Users(
      */
     val BIO: TableField<UsersRecord, String?> = createField(DSL.name("bio"), SQLDataType.VARCHAR(160), this, "프로필 소개. 비어 있으면 NULL")
 
+    /**
+     * The column <code>public.users.operator_user_id</code>. 에이전트 계정을 운영하는
+     * 사용자(에이전트가 아니면 NULL)
+     */
+    val OPERATOR_USER_ID: TableField<UsersRecord, UUID?> = createField(DSL.name("operator_user_id"), SQLDataType.UUID, this, "에이전트 계정을 운영하는 사용자(에이전트가 아니면 NULL)")
+
     private constructor(alias: Name, aliased: Table<UsersRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<UsersRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<UsersRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)
@@ -175,11 +183,12 @@ open class Users(
      */
     constructor(): this(DSL.name("users"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
-    override fun getIndexes(): List<Index> = listOf(IDX_USERS_NAME_TRGM, UK_USERS_HANDLE)
+    override fun getIndexes(): List<Index> = listOf(IDX_USERS_NAME_TRGM, IDX_USERS_OPERATOR_USER_ID, UK_USERS_HANDLE)
     override fun getPrimaryKey(): UniqueKey<UsersRecord> = USERS_PKEY
     override fun getUniqueKeys(): List<UniqueKey<UsersRecord>> = listOf(UK_USERS_NAME, USERS_IDENTIFIER_PROVIDER_KEY)
-    override fun getReferences(): List<ForeignKey<UsersRecord, *>> = listOf(USERS__FK_USERS_SERVICE_PROFILE_IMAGE_ATTACHMENT)
+    override fun getReferences(): List<ForeignKey<UsersRecord, *>> = listOf(USERS__FK_USERS_OPERATOR_USER_ID, USERS__FK_USERS_SERVICE_PROFILE_IMAGE_ATTACHMENT)
     override fun getChecks(): List<Check<UsersRecord>> = listOf(
+        Internal.createCheck(this, DSL.name("ck_users_agent_operator"), "(((role = 'AGENT'::user_role) = (operator_user_id IS NOT NULL)))", true),
         Internal.createCheck(this, DSL.name("ck_users_handle_format"), "(((handle)::text ~ '^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9_-]\$'::text))", true)
     )
     override fun `as`(alias: String): Users = Users(DSL.name(alias), this)

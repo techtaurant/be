@@ -18,7 +18,8 @@ import org.jooq.Schema
 enum class UserRole(@get:JvmName("literal") public val literal: String) : EnumType {
     USER("USER"),
     ADMIN("ADMIN"),
-    COMPANY("COMPANY");
+    COMPANY("COMPANY"),
+    AGENT("AGENT");
     override fun getCatalog(): Catalog? = schema.catalog
     override fun getSchema(): Schema = Public.PUBLIC
     override fun getName(): String = "user_role"

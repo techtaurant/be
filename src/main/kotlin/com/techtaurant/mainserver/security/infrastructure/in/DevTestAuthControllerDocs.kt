@@ -1,9 +1,9 @@
 package com.techtaurant.mainserver.security.infrastructure.`in`
 
+import com.techtaurant.mainserver.agent.enums.AgentStatus
 import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.common.status.DefaultStatus
-import com.techtaurant.mainserver.common.swagger.ApiErrorCodeResponse
-import com.techtaurant.mainserver.common.swagger.ApiErrorCodeResponses
+import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.security.dto.DevTestLoginRequest
 import com.techtaurant.mainserver.security.dto.DevTestLoginResponse
 import io.swagger.v3.oas.annotations.Operation
@@ -22,10 +22,10 @@ interface DevTestAuthControllerDocs {
         responseCode = "200",
         description = "로그인 성공, 쿠키 및 응답 body에 accessToken/refreshToken 설정",
     )
-    @ApiErrorCodeResponses(
-        [
-            ApiErrorCodeResponse(DefaultStatus::class, ["BAD_REQUEST", "SERVER_ERROR", "UNKNOWN_EXCEPTION"]),
-        ],
+    @ApiErrorResponses(
+        agents = [AgentStatus.AGENT_ROLE_CHANGE_NOT_ALLOWED],
+        defaults = [DefaultStatus.BAD_REQUEST, DefaultStatus.SERVER_ERROR],
+        includeValidationError = true,
     )
     fun login(
         request: DevTestLoginRequest,

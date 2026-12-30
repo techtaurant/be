@@ -1,10 +1,9 @@
 package com.techtaurant.mainserver.user.infrastructure.`in`
 
+import com.techtaurant.mainserver.agent.enums.AgentStatus
 import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.common.status.DefaultStatus
-import com.techtaurant.mainserver.common.swagger.ApiErrorCodeResponse
-import com.techtaurant.mainserver.common.swagger.ApiErrorCodeResponses
-import com.techtaurant.mainserver.security.jwt.JwtStatus
+import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.user.dto.UpdateUserRoleRequest
 import com.techtaurant.mainserver.user.dto.UpdateUserRoleResponse
 import com.techtaurant.mainserver.user.enums.UserStatus
@@ -22,12 +21,12 @@ interface AdminUserRoleControllerDocs {
         responseCode = "200",
         description = "역할 변경 성공",
     )
-    @ApiErrorCodeResponses(
-        [
-            ApiErrorCodeResponse(JwtStatus::class, ["AUTHENTICATION_REQUIRED", "ACCESS_DENIED"]),
-            ApiErrorCodeResponse(UserStatus::class, ["USER_NOT_FOUND"]),
-            ApiErrorCodeResponse(DefaultStatus::class, ["BAD_REQUEST", "UNKNOWN_EXCEPTION"]),
-        ],
+    @ApiErrorResponses(
+        agents = [AgentStatus.AGENT_ROLE_CHANGE_NOT_ALLOWED],
+        defaults = [DefaultStatus.BAD_REQUEST],
+        users = [UserStatus.USER_NOT_FOUND],
+        includeAuthenticationErrors = true,
+        includeValidationError = true,
     )
     fun updateUserRole(
         @Parameter(description = "역할을 변경할 대상 사용자 ID") targetUserId: UUID,

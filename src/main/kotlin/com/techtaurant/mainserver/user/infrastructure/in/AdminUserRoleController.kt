@@ -1,7 +1,6 @@
 package com.techtaurant.mainserver.user.infrastructure.`in`
 
 import com.techtaurant.mainserver.common.dto.ApiResponse
-import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.security.SecurityConstants
 import com.techtaurant.mainserver.user.application.UserWriteService
 import com.techtaurant.mainserver.user.dto.UpdateUserRoleRequest
@@ -19,7 +18,6 @@ import java.util.UUID
 class AdminUserRoleController(
     private val userWriteService: UserWriteService,
 ) : AdminUserRoleControllerDocs {
-    @ApiErrorResponses(includeAuthenticationErrors = true, includeValidationError = true)
     @PatchMapping("/{targetUserId}/role")
     override fun updateUserRole(
         @PathVariable targetUserId: UUID,
