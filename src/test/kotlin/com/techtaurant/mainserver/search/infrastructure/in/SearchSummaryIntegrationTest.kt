@@ -6,9 +6,12 @@ import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestUser
+import com.techtaurant.mainserver.post.entity.Category
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.post.infrastructure.out.CategoryRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
+import com.techtaurant.mainserver.post.saveTestCategory
 import com.techtaurant.mainserver.search.enums.SearchResultType
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.entity.User
@@ -28,6 +31,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
@@ -51,6 +55,9 @@ class SearchSummaryIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var postRepository: PostRepository
+
+    @Autowired
+    private lateinit var categoryRepository: CategoryRepository
 
     @Autowired
     private lateinit var jwtTokenProvider: JwtTokenProvider
@@ -87,6 +94,57 @@ class SearchSummaryIntegrationTest : IntegrationTest() {
             .body("data.organizations.content.name", contains("PostgreSQL 길드"))
             .body("data.organizations.totalCount", equalTo(1))
             .body("data.users", equalTo(EMPTY_GROUP))
+    }
+
+    @Test
+    @DisplayName("전체 탭에서도 부제나 카테고리에만 맞는 글을 부제와 함께 보여 주고 전체 수에 넣는다")
+    fun getSearchSummary_subtitleAndCategoryMatches_returnsPostsAndTotalCount() {
+        // Given
+        val author = userRepository.saveTestUser()
+        val category = categoryRepository.saveTestCategory(author, "서버 운영")
+        val bySubtitle = savePost(title = "첫 글", subtitle = "서버 기초")
+        val byCategory = savePost(title = "둘째 글", author = author, category = category, subtitle = "운영 기초")
+        savePost(title = "초안", subtitle = "서버 구축", status = PostStatusEnum.DRAFT)
+        savePost(title = "비공개", author = author, category = category, status = PostStatusEnum.PRIVATE)
+
+        // When
+        val response = searchSummary("서버")
+
+        // Then
+        response
+            .body("data.posts.totalCount", equalTo(2))
+            .body("data.posts.content.id", containsInAnyOrder(bySubtitle.id.toString(), byCategory.id.toString()))
+            .body("data.posts.content.excerpt.text", containsInAnyOrder("서버 기초", "운영 기초"))
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = ["부제단서", "경로단서"])
+    @DisplayName("부제나 경로가 맞아도 초안, 개인과 조직의 비공개 글, 차단한 사람의 글은 목록과 전체 수에서 빠진다")
+    fun getSearchSummary_hiddenPostMatches_excludesFromListsAndTotalCount(keyword: String) {
+        // Given
+        val viewer = userRepository.saveTestUser()
+        val banned = userRepository.saveTestUser()
+        userBanRepository.save(UserBan(user = viewer, bannedUser = banned))
+        val visible = savePost(title = "부제단서 경로단서")
+        val own = categoryRepository.saveTestCategory(viewer, "경로단서")
+        val other = categoryRepository.saveTestCategory(banned, "경로단서")
+        val organizationId = saveOrganization("연구회").id!!
+        val organizationCategory =
+            categoryRepository.save(Category(user = null, name = "경로단서", path = "경로단서", depth = 1, organizationId = organizationId))
+        savePost(title = "초안", author = viewer, status = PostStatusEnum.DRAFT, subtitle = "부제단서", category = own)
+        savePost(title = "비공개", author = viewer, status = PostStatusEnum.PRIVATE, subtitle = "부제단서", category = own)
+        savePost(title = "조직 글", status = PostStatusEnum.PRIVATE, subtitle = "부제단서", category = organizationCategory)
+        savePost(title = "차단", author = banned, subtitle = "부제단서", category = other)
+
+        // When
+        val summary = searchSummary(keyword, viewer)
+        val posts = search("/open-api/search/posts", keyword, viewer)
+
+        // Then
+        summary
+            .body("data.posts.content.id", contains(visible.id.toString()))
+            .body("data.posts.totalCount", equalTo(1))
+        posts.body("data.content.id", contains(visible.id.toString()))
     }
 
     @Test
@@ -328,7 +386,20 @@ class SearchSummaryIntegrationTest : IntegrationTest() {
         title: String,
         content: String = "본문",
         author: User = userRepository.saveTestUser(),
-    ) = postRepository.save(Post(title = title, content = content, author = author, status = PostStatusEnum.PUBLISHED))
+        status: PostStatusEnum = PostStatusEnum.PUBLISHED,
+        subtitle: String? = null,
+        category: Category? = null,
+    ) = postRepository.save(
+        Post(
+            title = title,
+            content = content,
+            author = author,
+            status = status,
+            subtitle = subtitle,
+            category = category,
+            organizationId = category?.organizationId,
+        ),
+    )
 
     private fun saveOrganization(
         name: String,

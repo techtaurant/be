@@ -6,6 +6,7 @@ import org.jooq.EnumType
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver
 import org.springframework.jdbc.core.JdbcTemplate
 import java.util.UUID
 
@@ -67,6 +68,46 @@ class FlywayMigrationValidationTest : IntegrationTest() {
                 "idx_posts_title_lower_bigm",
                 "idx_posts_content_lower_bigm",
             )
+    }
+
+    @Test
+    @DisplayName("부제 검색 색인은 발행한 글의 소문자 부제만 담는 유효한 pg_bigm 색인이다")
+    fun postSubtitleSearchIndex_afterMigration_isValidForPublishedPostsOnly() {
+        // Given
+        val indexName = "idx_posts_subtitle_lower_bigm"
+
+        // When
+        val definitions =
+            jdbcTemplate.queryForList(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = to_regclass(?) AND indisvalid",
+                String::class.java,
+                indexName,
+            )
+
+        // Then
+        assertThat(definitions).containsExactly(
+            "CREATE INDEX $indexName ON public.posts USING gin (lower((subtitle)::text) gin_bigm_ops) " +
+                "WHERE (status = 'PUBLISHED'::post_status)",
+        )
+    }
+
+    @Test
+    @DisplayName("부제 검색 색인은 IF NOT EXISTS 없이 CREATE INDEX CONCURRENTLY 한 문장으로 만든다")
+    fun postSubtitleSearchIndex_migration_createsConcurrentlyInSingleStatement() {
+        // Given
+        val indexName = "idx_posts_subtitle_lower_bigm"
+        val migrations = PathMatchingResourcePatternResolver().getResources("classpath*:db/migration/V*__*.sql")
+
+        // When
+        val statements =
+            migrations.map { it.getContentAsString(Charsets.UTF_8) }
+                .filter { indexName in it }
+                .flatMap { it.replace(Regex("--[^\\n]*"), "").split(';') }
+                .map { it.trim().replace(Regex("\\s+"), " ") }
+                .filter { it.isNotEmpty() }
+
+        // Then
+        assertThat(statements).singleElement().asString().startsWithIgnoringCase("CREATE INDEX CONCURRENTLY $indexName ")
     }
 
     @Test
