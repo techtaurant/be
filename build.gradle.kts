@@ -152,6 +152,8 @@ kotlin {
 
 val jooqCodegenTables =
     listOf(
+        "agent_token_rooms",
+        "agent_tokens",
         "attachments",
         "categories",
         "comment_like_log",
