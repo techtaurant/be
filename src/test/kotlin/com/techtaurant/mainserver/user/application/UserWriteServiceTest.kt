@@ -21,6 +21,9 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.dao.DataIntegrityViolationException
 import java.util.Locale
 import java.util.Optional
@@ -67,6 +70,39 @@ class UserWriteServiceTest {
         every { userTokenRepository.deleteAllByUserId(any()) } returns 0
         every { attachmentService.confirmAttachmentsByIds(any(), any(), any()) } just runs
         every { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) } just runs
+    }
+
+    @ParameterizedTest
+    @CsvSource("UK_USERS_NAME, USER_NAME_ALREADY_EXISTS", "UK_USERS_HANDLE, USER_HANDLE_ALREADY_EXISTS")
+    @DisplayName("프로필 수정 중 원인 예외에 대문자로 적힌 이름과 아이디 제약을 구별한다")
+    fun updateMe_nestedUniqueViolation_returnsMatchingConflict(
+        constraint: String,
+        expected: UserStatus,
+    ) {
+        // Given
+        val cause = IllegalStateException("duplicate key violates unique constraint $constraint", IllegalStateException())
+        every { userRepository.save(any()) } throws DataIntegrityViolationException("update failed", cause)
+        val request = UpdateUserRequest(name = "새이름", handle = "new-handle")
+
+        // When
+        val error = assertThrows<ApiException> { userWriteService.updateMe(user.id!!, request) }
+
+        // Then
+        assertThat(error.status).isEqualTo(expected)
+    }
+
+    @Test
+    @DisplayName("프로필 수정 중 아이디 형식 제약을 위반하면 중복으로 처리하지 않고 원래 오류를 전달한다")
+    fun updateMe_otherConstraintViolation_rethrowsOriginalException() {
+        // Given
+        val failure = DataIntegrityViolationException("violates check constraint ck_users_handle_format")
+        every { userRepository.save(any()) } throws failure
+
+        // When
+        val error = assertThrows<DataIntegrityViolationException> { userWriteService.updateMe(user.id!!, UpdateUserRequest(name = "새이름")) }
+
+        // Then
+        assertThat(error).isSameAs(failure)
     }
 
     @Test
