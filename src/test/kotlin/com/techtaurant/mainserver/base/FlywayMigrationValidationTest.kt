@@ -297,6 +297,24 @@ class FlywayMigrationValidationTest : IntegrationTest() {
         )
     }
 
+    @Test
+    @DisplayName("홈 피드의 수 정렬 색인은 지우지 않은 맨 위 메시지를 수, 올린 시각, id의 내림차순으로 담는다")
+    fun feedCountSortIndexesAreValidPartialIndexes() {
+        val definitions =
+            jdbcTemplate.queryForList(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indisvalid AND indrelid = 'messages'::regclass",
+                String::class.java,
+            )
+
+        assertThat(definitions).contains(
+            *listOf("view_count", "like_count", "reply_count")
+                .map {
+                    "CREATE INDEX idx_messages_root_$it ON public.messages USING btree ($it DESC, created_at_utc DESC, id DESC) " +
+                        "WHERE ((parent_message_id IS NULL) AND (deleted_at_utc IS NULL))"
+                }.toTypedArray(),
+        )
+    }
+
     private fun assertTemporalColumnsInSync(
         tableName: String,
         id: UUID,

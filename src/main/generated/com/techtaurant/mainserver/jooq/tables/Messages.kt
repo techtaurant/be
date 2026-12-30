@@ -11,7 +11,10 @@ import com.techtaurant.mainserver.jooq.indexes.IDX_MESSAGES_LINK_ID_CREATED_AT_U
 import com.techtaurant.mainserver.jooq.indexes.IDX_MESSAGES_PARENT_MESSAGE_ID
 import com.techtaurant.mainserver.jooq.indexes.IDX_MESSAGES_POST_ID
 import com.techtaurant.mainserver.jooq.indexes.IDX_MESSAGES_ROOT_CREATED_AT_UTC
+import com.techtaurant.mainserver.jooq.indexes.IDX_MESSAGES_ROOT_LIKE_COUNT
 import com.techtaurant.mainserver.jooq.indexes.IDX_MESSAGES_ROOT_MESSAGE_ID_CREATED_AT_UTC
+import com.techtaurant.mainserver.jooq.indexes.IDX_MESSAGES_ROOT_REPLY_COUNT
+import com.techtaurant.mainserver.jooq.indexes.IDX_MESSAGES_ROOT_VIEW_COUNT
 import com.techtaurant.mainserver.jooq.indexes.UK_MESSAGES_POST_ID_REPRESENTATIVE
 import com.techtaurant.mainserver.jooq.keys.MESSAGES_PKEY
 import com.techtaurant.mainserver.jooq.keys.MESSAGES__MESSAGES_AUTHOR_ID_FKEY
@@ -198,7 +201,7 @@ open class Messages(
      */
     constructor(): this(DSL.name("messages"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
-    override fun getIndexes(): List<Index> = listOf(IDX_MESSAGES_AUTHOR_ID_CREATED_AT_UTC, IDX_MESSAGES_LINK_ID_CREATED_AT_UTC, IDX_MESSAGES_PARENT_MESSAGE_ID, IDX_MESSAGES_POST_ID, IDX_MESSAGES_ROOT_CREATED_AT_UTC, IDX_MESSAGES_ROOT_MESSAGE_ID_CREATED_AT_UTC, UK_MESSAGES_POST_ID_REPRESENTATIVE)
+    override fun getIndexes(): List<Index> = listOf(IDX_MESSAGES_AUTHOR_ID_CREATED_AT_UTC, IDX_MESSAGES_LINK_ID_CREATED_AT_UTC, IDX_MESSAGES_PARENT_MESSAGE_ID, IDX_MESSAGES_POST_ID, IDX_MESSAGES_ROOT_CREATED_AT_UTC, IDX_MESSAGES_ROOT_LIKE_COUNT, IDX_MESSAGES_ROOT_MESSAGE_ID_CREATED_AT_UTC, IDX_MESSAGES_ROOT_REPLY_COUNT, IDX_MESSAGES_ROOT_VIEW_COUNT, UK_MESSAGES_POST_ID_REPRESENTATIVE)
     override fun getPrimaryKey(): UniqueKey<MessagesRecord> = MESSAGES_PKEY
     override fun getReferences(): List<ForeignKey<MessagesRecord, *>> = listOf(MESSAGES__MESSAGES_AUTHOR_ID_FKEY, MESSAGES__MESSAGES_LINK_ID_FKEY, MESSAGES__MESSAGES_PARENT_MESSAGE_ID_FKEY, MESSAGES__MESSAGES_POST_ID_FKEY, MESSAGES__MESSAGES_ROOT_MESSAGE_ID_FKEY)
     override fun getChecks(): List<Check<MessagesRecord>> = listOf(
