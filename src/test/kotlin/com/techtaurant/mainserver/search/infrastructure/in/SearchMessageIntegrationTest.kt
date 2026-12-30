@@ -242,6 +242,31 @@ class SearchMessageIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("같은 시각에 올린 두 대화를 한 개씩 이어 찾으면 답글에서만 맞은 대화도 한 번씩 나오고 두 번째 쪽에서 끝난다")
+    fun getSearchMessages_sameCreatedAtWithCursor_returnsEachConversationOnce() {
+        // Given
+        val byReply = saveMessage("보관 기간")
+        val byContent = saveMessage("백업 주기")
+        jdbcTemplate.update("UPDATE messages SET created_at_utc = now() WHERE id IN (?, ?)", byReply, byContent)
+        saveReply(byReply, "매일 백업해요")
+        val expectedIds = listOf(byReply.toString(), byContent.toString()).sortedDescending()
+        val path = "/open-api/search/messages"
+
+        fun pageRequest() = jwtTokenProvider.requestAs(null).queryParam("keyword", "백업").queryParam("size", 1)
+
+        // When
+        val first = pageRequest().`when`().get(path).then().statusCode(HttpStatus.OK.value())
+        val cursor = first.extract().jsonPath().getString("data.nextCursor")
+        assertThat(cursor).isNotBlank()
+        val second = pageRequest().queryParam("cursor", cursor).`when`().get(path).then().statusCode(HttpStatus.OK.value())
+
+        // Then
+        first.body("data.content.id", contains(expectedIds.first())).body("data.hasNext", equalTo(true))
+        second.body("data.content.id", contains(expectedIds.last())).body("data.hasNext", equalTo(false))
+        assertThat(second.extract().jsonPath().getMap<String, Any?>("data")).containsEntry("nextCursor", null)
+    }
+
+    @Test
     @DisplayName("검색어에 맞는 대화가 20개여도 1개일 때와 같은 횟수로 DB를 조회한다")
     fun getSearchMessages_twentyMatchingMessages_keepsStatementCount() {
         // Given
