@@ -168,7 +168,15 @@ class MessageJooqRepository(
                     .where(replies.ROOT_MESSAGE_ID.eq(rootMessages.ID))
                     .and(replies.LINK_ID.isNotNull),
             )
-        return dsl.select(MESSAGES.KIND, rootMessages.ID, rootMessages.POST_ID, rootMessages.LINK_ID, roomIds, replyLinkIds)
+        return dsl.select(
+            MESSAGES.KIND,
+            rootMessages.ID,
+            rootMessages.POST_ID,
+            rootMessages.LINK_ID,
+            roomIds,
+            replyLinkIds,
+            MESSAGES.AUTHOR_ID,
+        )
             .from(MESSAGES)
             .join(rootMessages).on(rootMessages.ID.eq(DSL.coalesce(MESSAGES.ROOT_MESSAGE_ID, MESSAGES.ID)))
             .where(MESSAGES.ID.eq(id))
@@ -176,6 +184,7 @@ class MessageJooqRepository(
                 MessageLocation(
                     rootMessageId = it.value2()!!,
                     kind = it.value1()!!,
+                    authorId = it.value7()!!,
                     roomIds = it.value5().filterNotNull(),
                     postId = it.value3(),
                     linkIds = (it.value6().toList() + it.value4()).filterNotNull().toSet(),

@@ -7,6 +7,7 @@ import java.util.UUID
 data class MessageLocation(
     val rootMessageId: UUID,
     val kind: MessageKind,
+    val authorId: UUID,
     val roomIds: List<UUID>,
     val postId: UUID?,
     val linkIds: Set<UUID>,

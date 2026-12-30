@@ -52,6 +52,8 @@ class RealtimeConnectionRegistry(
 
     fun countOpenConnections(): Int = connections.size
 
+    fun findConnectedUserIds(): Set<UUID> = connections.keys.map { it.userId }.toSet()
+
     fun findConnectedUserIds(userIds: Set<UUID>): Set<UUID> = connections.keys.map { it.userId }.filter { it in userIds }.toSet()
 
     fun hasViewingConnection(): Boolean = connections.values.any { it.screen != RealtimeScreen() }

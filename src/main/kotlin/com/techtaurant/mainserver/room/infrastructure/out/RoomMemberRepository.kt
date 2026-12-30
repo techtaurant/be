@@ -21,12 +21,12 @@ interface RoomMemberRepository {
         userId: UUID,
     )
 
-    /** 참여한 방의 읽은 위치를 앞으로만 옮긴다. */
+    /** 참여한 방의 읽은 위치를 앞으로만 옮기고, 옮겼는지를 준다. */
     fun advanceLastReadAt(
         roomId: UUID,
         userId: UUID,
         lastReadAt: Instant,
-    )
+    ): Boolean
 
     fun findTagIdsWithMembers(tagIds: Collection<UUID>): Set<UUID>
 

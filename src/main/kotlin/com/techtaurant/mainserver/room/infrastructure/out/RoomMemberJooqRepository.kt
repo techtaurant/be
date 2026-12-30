@@ -81,16 +81,16 @@ class RoomMemberJooqRepository(
         roomId: UUID,
         userId: UUID,
         lastReadAt: Instant,
-    ) {
+    ): Boolean {
         val lastReadAtUtc = lastReadAt.atOffset(ZoneOffset.UTC)
-        dsl.update(ROOM_MEMBERS)
+        return dsl.update(ROOM_MEMBERS)
             .set(ROOM_MEMBERS.LAST_READ_AT_UTC, lastReadAtUtc)
             .set(ROOM_MEMBERS.UPDATED_AT_UTC, OffsetDateTime.now(ZoneOffset.UTC))
             .where(ROOM_MEMBERS.TAG_ID.eq(roomId))
             .and(ROOM_MEMBERS.USER_ID.eq(userId))
             .and(ROOM_MEMBERS.JOINED_AT_UTC.isNotNull)
             .and(ROOM_MEMBERS.LAST_READ_AT_UTC.lt(lastReadAtUtc))
-            .execute()
+            .execute() > 0
     }
 
     override fun findTagIdsWithMembers(tagIds: Collection<UUID>): Set<UUID> =
