@@ -13,6 +13,8 @@ interface MessageRepostRepository {
         userId: UUID,
     ): Boolean
 
+    fun deleteAllByUserIdAndRevertRepostCount(userId: UUID)
+
     fun findRepostedMessageIdsIn(
         messageIds: Collection<UUID>,
         userId: UUID,
