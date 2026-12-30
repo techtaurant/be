@@ -501,6 +501,7 @@ class FlywayMigrationValidationTest : IntegrationTest() {
     companion object {
         private val entityBaseTables =
             listOf(
+                "agent_tokens",
                 "attachments",
                 "categories",
                 "comment_like_log",
@@ -542,6 +543,9 @@ class FlywayMigrationValidationTest : IntegrationTest() {
 
         private val extraInstantColumns =
             listOf(
+                TemporalColumn("agent_tokens", "expires_at_utc"),
+                TemporalColumn("agent_tokens", "last_used_at_utc"),
+                TemporalColumn("agent_tokens", "revoked_at_utc"),
                 TemporalColumn("comments", "deleted_at_utc"),
                 TemporalColumn("deleted_posts", "deleted_at_utc"),
                 TemporalColumn("link_crawl_batches", "last_triggered_at_utc"),
@@ -555,6 +559,7 @@ class FlywayMigrationValidationTest : IntegrationTest() {
                 TemporalColumn("message_rooms", "created_at_utc"),
                 TemporalColumn("messages", "deleted_at_utc"),
                 TemporalColumn("notification_recipients", "read_at_utc"),
+                TemporalColumn("organization_invites", "expires_at_utc"),
                 TemporalColumn("organization_join_requests", "resolved_at_utc"),
                 TemporalColumn("post_coauthors", "created_at_utc"),
                 TemporalColumn("posts", "stats_updated_at_utc"),
