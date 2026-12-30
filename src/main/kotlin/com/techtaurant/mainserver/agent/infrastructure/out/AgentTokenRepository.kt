@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.agent.infrastructure.out
 
+import com.techtaurant.mainserver.agent.dto.AgentTokenRoomResponse
 import com.techtaurant.mainserver.agent.entity.AgentToken
 import java.time.Instant
 import java.util.UUID
@@ -12,6 +13,8 @@ interface AgentTokenRepository {
 
     fun findAllUnrevokedByOperatorUserId(operatorUserId: UUID): List<AgentToken>
 
+    fun findRoomsByTokenIds(tokenIds: Collection<UUID>): Map<UUID, List<AgentTokenRoomResponse>>
+
     fun revokeByIdAndOperatorUserId(
         tokenId: UUID,
         operatorUserId: UUID,
@@ -19,4 +22,9 @@ interface AgentTokenRepository {
     ): Boolean
 
     fun save(token: AgentToken): AgentToken
+
+    fun saveRooms(
+        tokenId: UUID,
+        roomIds: Collection<UUID>,
+    )
 }

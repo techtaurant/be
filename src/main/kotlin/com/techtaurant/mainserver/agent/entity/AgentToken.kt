@@ -12,5 +12,10 @@ class AgentToken(
     val tokenHash: String,
     val scopes: Set<AgentTokenScope>,
     val expiresAt: Instant,
+    val isRoomRestricted: Boolean,
     val lastUsedAt: Instant? = null,
-) : EntityBase()
+) : EntityBase() {
+    companion object {
+        const val MAX_ROOM_COUNT = 50
+    }
+}

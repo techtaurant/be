@@ -17,6 +17,10 @@ data class AgentTokenResponse(
     val account: UserSummaryResponse,
     @field:Schema(description = "허용한 범위만 READ, DRAFT, REPLY, PUBLISH 순서로 표시", requiredMode = Schema.RequiredMode.REQUIRED)
     val scopes: List<AgentTokenScope>,
+    @field:Schema(description = "글과 메시지를 쓸 방을 제한했는지 여부", requiredMode = Schema.RequiredMode.REQUIRED)
+    val isRoomRestricted: Boolean,
+    @field:Schema(description = "지정한 방을 이름순으로 표시합니다. 제한이 있는데 목록이 비면 쓸 수 있는 방이 없습니다.", requiredMode = Schema.RequiredMode.REQUIRED)
+    val rooms: List<AgentTokenRoomResponse>,
     @field:Schema(description = "토큰 앞 12자", example = "bz_live_c41e", requiredMode = Schema.RequiredMode.REQUIRED)
     val tokenPrefix: String,
     @field:Schema(description = "토큰 생성 시각", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -30,12 +34,15 @@ data class AgentTokenResponse(
         fun from(
             token: AgentToken,
             account: UserSummaryResponse,
+            rooms: List<AgentTokenRoomResponse>,
         ): AgentTokenResponse =
             AgentTokenResponse(
                 id = requireNotNull(token.id),
                 name = token.name,
                 account = account,
                 scopes = AgentTokenScope.entries.filter { it in token.scopes },
+                isRoomRestricted = token.isRoomRestricted,
+                rooms = rooms.sortedBy { it.name },
                 tokenPrefix = token.tokenPrefix,
                 createdAt = token.createdAt,
                 lastUsedAt = token.lastUsedAt,
