@@ -4,6 +4,7 @@ import com.techtaurant.mainserver.attachment.application.AttachmentService
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.lock.DistributedLock
 import com.techtaurant.mainserver.notification.application.NotificationWriteService
+import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.post.dto.CreatePostRequest
 import com.techtaurant.mainserver.post.dto.UpdatePostRequest
 import com.techtaurant.mainserver.post.entity.Post
@@ -924,6 +925,7 @@ class PostWriteServiceAttachmentTest {
                     status = PostStatusEnum.PUBLISHED,
                 ).apply { id = postId }
             every { postRepository.findPostByIdWithAuthorForUpdate(postId) } returns post
+            every { notificationWriteService.deleteNotificationsByTargets(NotificationTargetType.POST, listOf(postId)) } just runs
 
             // when
             postWriteService.deletePost(postId, author.id!!)

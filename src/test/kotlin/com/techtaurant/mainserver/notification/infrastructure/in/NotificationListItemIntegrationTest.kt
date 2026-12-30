@@ -19,6 +19,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
+import java.util.UUID
 
 @DisplayName("알림 행에 보일 사람·문구·본문 일부 통합 테스트")
 class NotificationListItemIntegrationTest : IntegrationTest() {
@@ -82,8 +84,10 @@ class NotificationListItemIntegrationTest : IntegrationTest() {
     }
 
     @Test
-    @DisplayName("댓글, 답글, 추천 알림은 100자를 넘는 댓글만 앞 100자와 ...으로 줄여 보여 주고, 댓글을 지우면 모두 null이 된다")
-    fun getMyNotifications_longThenDeletedComment_returnsTruncatedPreviewThenNull() {
+    @DisplayName("댓글·답글·추천 알림은 100자 넘는 미리보기를 줄이고 삭제 표시 후 남은 알림에서는 내용을 숨긴다")
+    fun getMyNotifications_remainingAfterCommentSoftDelete_hidesPreviouslyTruncatedPreview(
+        @Autowired jdbcTemplate: JdbcTemplate,
+    ) {
         // Given
         val first100Characters = "가".repeat(100)
         val longContent = first100Characters + "나".repeat(50)
@@ -95,11 +99,16 @@ class NotificationListItemIntegrationTest : IntegrationTest() {
         val previewsBeforeDeletion = getContentPreviewsByType(recipient)
 
         // When
-        deleteComment(actor, commentId)
-        deleteComment(actor, replyId)
-        deleteComment(recipient, myCommentId)
+        val updated =
+            jdbcTemplate.update(
+                "UPDATE comments SET deleted_at_utc = now() WHERE id IN (?, ?, ?)",
+                UUID.fromString(commentId),
+                UUID.fromString(replyId),
+                UUID.fromString(myCommentId),
+            )
 
         // Then
+        assertThat(updated).isEqualTo(3)
         assertThat(previewsBeforeDeletion).isEqualTo(
             mapOf(
                 "POST_COMMENT" to "$first100Characters...",
@@ -210,13 +219,6 @@ class NotificationListItemIntegrationTest : IntegrationTest() {
         postAs(author, "/api/comments", mapOf("postId" to postId, "content" to content, "parentId" to parentId))
             .jsonPath()
             .getString("data.id")
-
-    private fun deleteComment(
-        author: User,
-        commentId: String,
-    ) {
-        assertThat(jwtTokenProvider.requestAs(author).delete("/api/comments/$commentId").statusCode).isEqualTo(204)
-    }
 
     private fun likeComment(
         user: User,
