@@ -12,10 +12,10 @@ import com.techtaurant.mainserver.link.enums.LinkSortType
 import com.techtaurant.mainserver.link.enums.LinkStatus
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
+import com.techtaurant.mainserver.user.application.UserSummaryReadService
 import com.techtaurant.mainserver.user.enums.UserRole
 import com.techtaurant.mainserver.user.enums.UserStatus
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
-import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -26,6 +26,7 @@ class LinkReadService(
     private val linkRepository: LinkRepository,
     private val userLinkRepository: UserLinkRepository,
     private val userRepository: UserRepository,
+    private val userSummaryReadService: UserSummaryReadService,
     private val linkStatsReadService: LinkStatsReadService,
 ) {
     /**
@@ -93,9 +94,12 @@ class LinkReadService(
             linkRepository.findByIdWithTags(linkId)
                 ?: throw ApiException(LinkStatus.LINK_NOT_FOUND)
 
+        val sourceCompanyUserId = findSourceCompanyUserIdByLinkId(listOf(link))[linkId]
+        val registrantId = link.registrantUserId ?: sourceCompanyUserId
         return LinkContentDetailResponse.from(
             link = link,
-            sourceCompanyUserId = findSourceCompanyUserIdByLinkId(listOf(link))[link.id],
+            sourceCompanyUserId = sourceCompanyUserId,
+            registrant = registrantId?.let { userSummaryReadService.getUserSummaries(listOf(it))[it] },
             stats = findStatsByLinkId(listOf(link))[link.id],
         )
     }
@@ -185,9 +189,6 @@ class LinkReadService(
             return emptyMap()
         }
 
-        return linkIds.associateWith { linkId ->
-            userLinkRepository.findFirstSourceByLinkId(linkId, PageRequest.of(0, 1)).firstOrNull()?.user?.id
-                ?: throw ApiException(LinkStatus.LINK_NOT_FOUND)
-        }
+        return userLinkRepository.findFirstCompanyUserIdsByLinkIds(linkIds)
     }
 }

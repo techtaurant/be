@@ -110,6 +110,8 @@ class LinkJooqRepository(
             .set(LINKS.TITLE, link.title)
             .set(LINKS.URL, link.url)
             .set(LINKS.CANONICAL_URL, link.canonicalUrl)
+            .set(LINKS.REGISTRANT_USER_ID, link.registrantUserId)
+            .set(LINKS.PREVIEW_STATUS, link.previewStatus)
             .set(LINKS.SUMMARY, link.summary)
             .set(LINKS.VIEW_COUNT, link.viewCount)
             .set(LINKS.LIKE_COUNT, link.likeCount)
@@ -341,6 +343,8 @@ class LinkJooqRepository(
             likeCount = requireNotNull(likeCount),
             createdAt = requireNotNull(createdAtUtc).toInstant(),
             canonicalUrl = canonicalUrl,
+            registrantUserId = registrantUserId,
+            previewStatus = requireNotNull(previewStatus),
         ).apply {
             id = requireNotNull(this@toLink.id)
             updatedAt = requireNotNull(updatedAtUtc).toInstant()

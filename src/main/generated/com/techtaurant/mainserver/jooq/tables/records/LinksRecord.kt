@@ -5,6 +5,7 @@ package com.techtaurant.mainserver.jooq.tables.records
 
 
 import com.techtaurant.mainserver.jooq.tables.Links
+import com.techtaurant.mainserver.link.enums.LinkPreviewStatus
 
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -72,6 +73,14 @@ open class LinksRecord() : UpdatableRecordImpl<LinksRecord>(Links.LINKS) {
         set(value): Unit = set(12, value)
         get(): String? = get(12) as String?
 
+    open var previewStatus: LinkPreviewStatus?
+        set(value): Unit = set(13, value)
+        get(): LinkPreviewStatus? = get(13) as LinkPreviewStatus?
+
+    open var registrantUserId: UUID?
+        set(value): Unit = set(14, value)
+        get(): UUID? = get(14) as UUID?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -81,7 +90,7 @@ open class LinksRecord() : UpdatableRecordImpl<LinksRecord>(Links.LINKS) {
     /**
      * Create a detached, initialised LinksRecord
      */
-    constructor(id: UUID? = null, title: String? = null, url: String? = null, summary: String? = null, publishedAt: LocalDateTime? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, viewCount: Long? = null, likeCount: Long? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, publishedAtUtc: OffsetDateTime? = null, canonicalUrl: String? = null): this() {
+    constructor(id: UUID? = null, title: String? = null, url: String? = null, summary: String? = null, publishedAt: LocalDateTime? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, viewCount: Long? = null, likeCount: Long? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, publishedAtUtc: OffsetDateTime? = null, canonicalUrl: String? = null, previewStatus: LinkPreviewStatus? = null, registrantUserId: UUID? = null): this() {
         this.id = id
         this.title = title
         this.url = url
@@ -95,6 +104,8 @@ open class LinksRecord() : UpdatableRecordImpl<LinksRecord>(Links.LINKS) {
         this.updatedAtUtc = updatedAtUtc
         this.publishedAtUtc = publishedAtUtc
         this.canonicalUrl = canonicalUrl
+        this.previewStatus = previewStatus
+        this.registrantUserId = registrantUserId
         resetChangedOnNotNull()
     }
 }
