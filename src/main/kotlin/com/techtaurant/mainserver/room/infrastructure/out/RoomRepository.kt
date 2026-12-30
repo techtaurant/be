@@ -12,6 +12,7 @@ interface RoomRepository {
     fun findVisibleRoomsWithMemberCount(
         keyword: String?,
         cursor: RoomCursor?,
+        onlineCountByRoomId: Map<UUID, Int>,
         limit: Int,
     ): List<RoomWithMemberCount>
 }
