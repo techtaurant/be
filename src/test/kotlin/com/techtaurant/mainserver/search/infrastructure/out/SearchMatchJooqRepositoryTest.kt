@@ -1,10 +1,14 @@
 package com.techtaurant.mainserver.search.infrastructure.out
 
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.base.SqlStatementCounter
 import com.techtaurant.mainserver.organization.saveTestUser
+import com.techtaurant.mainserver.post.entity.Category
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.post.infrastructure.out.CategoryRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
+import com.techtaurant.mainserver.post.saveTestCategory
 import com.techtaurant.mainserver.search.dto.SearchCursor
 import com.techtaurant.mainserver.search.dto.SearchKeyword
 import com.techtaurant.mainserver.user.entity.User
@@ -28,7 +32,13 @@ class SearchMatchJooqRepositoryTest : IntegrationTest() {
     private lateinit var searchMatchRepository: SearchMatchRepository
 
     @Autowired
+    private lateinit var sqlStatementCounter: SqlStatementCounter
+
+    @Autowired
     private lateinit var postRepository: PostRepository
+
+    @Autowired
+    private lateinit var categoryRepository: CategoryRepository
 
     @Autowired
     private lateinit var userRepository: UserRepository
@@ -56,6 +66,25 @@ class SearchMatchJooqRepositoryTest : IntegrationTest() {
         // Then
         assertThat(found.matches.map { it.id }).containsExactlyElementsOf(postIdsByScore)
         assertThat(found.matches.map { it.nameMatchScore }).containsExactly(3, 2, 1, 0)
+        assertThat(found.totalCount).isEqualTo(4)
+    }
+
+    @Test
+    @DisplayName("부제나 카테고리만 맞으면 본문만 맞은 글과 같은 0점이고 제목이 맞은 글 다음에 최신순으로 나온다")
+    fun findMatches_nonTitleMatches_orderByLatestWithZeroScore() {
+        // Given
+        val category = categoryRepository.saveTestCategory(author, "PostgreSQL")
+        val title = savePost(title = "처음 쓰는 PostgreSQL", daysAfter = 1)
+        val subtitle = savePost(title = "인덱스", subtitle = "PostgreSQL", daysAfter = 2)
+        val content = savePost(title = "백업", content = "PostgreSQL", daysAfter = 3)
+        val categorized = savePost(title = "복구", category = category, daysAfter = 4)
+
+        // When
+        val found = findPosts("postgresql", limit = 10)
+
+        // Then
+        assertThat(found.matches.map { it.id }).containsExactly(title, categorized, content, subtitle)
+        assertThat(found.matches.map { it.nameMatchScore }).containsExactly(1, 0, 0, 0)
         assertThat(found.totalCount).isEqualTo(4)
     }
 
@@ -119,12 +148,36 @@ class SearchMatchJooqRepositoryTest : IntegrationTest() {
         assertThat(found.totalCount).isEqualTo(3)
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvSource("100%, 1000", "a_b, axb")
+    @DisplayName("부제와 카테고리 경로에서도 퍼센트와 밑줄을 문자 그대로 찾는다")
+    fun findMatches_wildcardsInSubtitleAndCategory_matchLiterally(
+        keyword: String,
+        similarText: String,
+    ) {
+        // Given
+        val subtitle = savePost(title = "부제 일치", subtitle = "내용 $keyword", daysAfter = 1)
+        val category = categoryRepository.saveTestCategory(author, "분류 $keyword")
+        val categorized = savePost(title = "경로 일치", category = category, daysAfter = 2)
+        savePost(title = "부제 불일치", subtitle = "내용 $similarText", daysAfter = 3)
+        savePost(title = "경로 불일치", category = categoryRepository.saveTestCategory(author, "분류 $similarText"), daysAfter = 4)
+
+        // When
+        val found = findPosts(keyword, limit = 10)
+
+        // Then
+        assertThat(found.matches.map { it.id }).containsExactly(categorized, subtitle)
+        assertThat(found.totalCount).isEqualTo(2)
+    }
+
     @Test
-    @DisplayName("한 글자로 찾으면 제목에 든 글만 나오고 본문에만 든 글은 나오지 않는다")
+    @DisplayName("한 글자로 찾으면 제목에 든 글만 나오고 본문, 부제, 카테고리에만 든 글은 나오지 않는다")
     fun findMatches_singleCharacter_searchesTitleOnly() {
         // Given
         val titleMatchId = savePost(title = "처음 배우는 C 언어", daysAfter = 1)
         savePost(title = "포인터 입문", content = "C 언어의 포인터를 다룬다", daysAfter = 2)
+        savePost(title = "구조체", subtitle = "C 언어 입문", daysAfter = 3)
+        savePost(title = "배열", category = categoryRepository.saveTestCategory(author, "C 언어"), daysAfter = 4)
 
         // When
         val found = findPosts("C", limit = 10)
@@ -132,6 +185,19 @@ class SearchMatchJooqRepositoryTest : IntegrationTest() {
         // Then
         assertThat(found.matches.map { it.id }).containsExactly(titleMatchId)
         assertThat(found.totalCount).isEqualTo(1)
+    }
+
+    @Test
+    @DisplayName("부제 부분 색인을 쓸 수 있도록 글을 찾는 SQL에 발행 상태를 상수로 넣는다")
+    fun findMatches_postSearch_inlinesPublishedStatus() {
+        // Given
+        savePost(title = "검색 예시", daysAfter = 1)
+
+        // When
+        val queries = sqlStatementCounter.collectStatements { findPosts("검색", limit = 10) }
+
+        // Then
+        assertThat(queries.filter { "posts" in it }).singleElement().asString().contains("'PUBLISHED'")
     }
 
     @Test
@@ -181,8 +247,10 @@ class SearchMatchJooqRepositoryTest : IntegrationTest() {
         daysAfter: Long,
         postAuthor: User = author,
         status: PostStatusEnum = PostStatusEnum.PUBLISHED,
+        subtitle: String? = null,
+        category: Category? = null,
     ): UUID {
-        val post = Post(title = title, content = content, author = postAuthor, status = status)
+        val post = Post(title = title, content = content, author = postAuthor, status = status, subtitle = subtitle, category = category)
         post.createdAt = Instant.parse("2026-01-01T00:00:00Z").plus(daysAfter, ChronoUnit.DAYS)
         return requireNotNull(postRepository.save(post).id)
     }

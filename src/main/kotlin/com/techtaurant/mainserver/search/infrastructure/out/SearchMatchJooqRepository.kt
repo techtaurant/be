@@ -58,7 +58,7 @@ class SearchMatchJooqRepository(
         keyword: SearchKeyword,
     ): Condition {
         val nameMatchCondition = anyName(target) { containsIgnoreCase(it, keyword.value) }
-        return if (keyword.isSingleCharacter) nameMatchCondition else nameMatchCondition.or(target.otherMatchCondition(keyword))
+        return if (keyword.isSingleCharacter) nameMatchCondition else nameMatchCondition.or(target.otherMatchCondition(dsl, keyword))
     }
 
     private fun nameMatchScore(

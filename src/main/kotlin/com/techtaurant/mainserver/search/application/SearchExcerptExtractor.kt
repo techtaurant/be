@@ -9,12 +9,21 @@ class SearchExcerptExtractor {
     fun extract(
         content: String,
         keyword: SearchKeyword,
+        title: String = "",
+        subtitle: String? = null,
     ): SearchExcerptResponse? {
+        if (subtitle != null) {
+            extractAroundMatch(subtitle, keyword)?.let { return it }
+            if (title.contains(keyword.value, ignoreCase = true)) return cut(subtitle, 0, subtitle.length)
+        }
+
         val plainText = toPlainText(content)
+        extractAroundMatch(plainText, keyword)?.let { return it }
+        if (subtitle != null) return cut(subtitle, 0, subtitle.length)
         if (plainText.isEmpty()) return null
 
-        return extractAroundMatch(plainText, keyword)
-            ?: cut(plainText, start = 0, end = findEndAfter(plainText, start = 0, characterCount = LEADING_CHARACTER_COUNT))
+        val end = findEndAfter(plainText, start = 0, characterCount = LEADING_CHARACTER_COUNT)
+        return cut(plainText, start = 0, end = end)
     }
 
     fun extractAroundMatch(

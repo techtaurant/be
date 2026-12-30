@@ -147,7 +147,7 @@ class SearchReadService(
             SearchPostResponse(
                 id = post.id!!,
                 title = post.title,
-                excerpt = searchExcerptExtractor.extract(post.content, keyword),
+                excerpt = searchExcerptExtractor.extract(post.content, keyword, post.title, post.subtitle),
                 authorName = post.author.name,
                 organizationName = post.organizationId?.let { organizationNameById[it] },
                 readingMinutes = post.readingMinutes,
