@@ -185,6 +185,23 @@ class LinkJooqRepository(
             ),
         )
 
+    override fun findLinkSummariesByIds(linkIds: List<UUID>): List<LinkSummary> {
+        if (linkIds.isEmpty()) return emptyList()
+
+        return dsl.select(LINKS.ID, LINKS.TITLE, LINKS.SUMMARY, LINKS.URL, LINKS.CANONICAL_URL)
+            .from(LINKS)
+            .where(LINKS.ID.`in`(linkIds))
+            .fetch { row ->
+                LinkSummary(
+                    id = requireNotNull(row[LINKS.ID]),
+                    title = requireNotNull(row[LINKS.TITLE]),
+                    summary = requireNotNull(row[LINKS.SUMMARY]),
+                    url = requireNotNull(row[LINKS.URL]),
+                    canonicalUrl = row[LINKS.CANONICAL_URL],
+                )
+            }
+    }
+
     override fun findAllByIdInWithTags(linkIds: List<UUID>): List<Link> =
         if (linkIds.isEmpty()) emptyList() else fetchLinks(LINKS.ID.`in`(linkIds))
 

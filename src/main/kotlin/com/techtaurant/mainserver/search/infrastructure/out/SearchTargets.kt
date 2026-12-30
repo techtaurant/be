@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.search.infrastructure.out
 
 import com.techtaurant.mainserver.common.jooq.containsIgnoreCase
 import com.techtaurant.mainserver.jooq.tables.Categories.Companion.CATEGORIES
+import com.techtaurant.mainserver.jooq.tables.Links.Companion.LINKS
 import com.techtaurant.mainserver.jooq.tables.Organizations.Companion.ORGANIZATIONS
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
 import com.techtaurant.mainserver.jooq.tables.Tags.Companion.TAGS
@@ -33,6 +34,25 @@ object SearchTargets {
                     .or(POSTS.CATEGORY_ID.`in`(categoryIds))
             },
             visibilityCondition = postVisibilityCondition(viewerId),
+        )
+
+    fun link(): SearchTarget =
+        SearchTarget(
+            table = LINKS,
+            idField = LINKS.ID,
+            createdAtField = LINKS.CREATED_AT_UTC,
+            nameFields = listOf(LINKS.TITLE),
+            otherMatchCondition = { _, keyword ->
+                val urlWithoutScheme =
+                    DSL.field(
+                        "substring({0} from {1})",
+                        LINKS.CANONICAL_URL.dataType,
+                        LINKS.CANONICAL_URL,
+                        DSL.inline(9),
+                    )
+                containsIgnoreCase(urlWithoutScheme, keyword.value).or(containsIgnoreCase(LINKS.SUMMARY, keyword.value))
+            },
+            visibilityCondition = DSL.noCondition(),
         )
 
     fun room(): SearchTarget =

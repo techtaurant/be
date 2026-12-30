@@ -3,6 +3,7 @@ package com.techtaurant.mainserver.search.infrastructure.`in`
 import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.search.application.SearchReadService
+import com.techtaurant.mainserver.search.dto.SearchLinkResponse
 import com.techtaurant.mainserver.search.dto.SearchOrganizationResponse
 import com.techtaurant.mainserver.search.dto.SearchPostResponse
 import com.techtaurant.mainserver.search.dto.SearchRoomResponse
@@ -51,6 +52,18 @@ class SearchOpenApiController(
         @AuthenticationPrincipal viewerId: UUID?,
     ): ApiResponse<CursorPageResponse<SearchPostResponse>> =
         ApiResponse.ok(searchReadService.getSearchPosts(requireNotNull(keyword), cursor, size, viewerId))
+
+    @GetMapping("/links")
+    override fun getSearchLinks(
+        @RequestParam(required = false)
+        @NotBlank
+        @Pattern(regexp = "(?sU).*[^\\s\\x1C-\\x1F].*", message = "{jakarta.validation.constraints.NotBlank.message}")
+        @Size(max = 100)
+        keyword: String?,
+        @RequestParam(required = false) cursor: String?,
+        @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
+    ): ApiResponse<CursorPageResponse<SearchLinkResponse>> =
+        ApiResponse.ok(searchReadService.getSearchLinks(requireNotNull(keyword), cursor, size))
 
     @GetMapping("/rooms")
     override fun getSearchRooms(
