@@ -7,6 +7,7 @@ import com.techtaurant.mainserver.message.entity.Message
 import com.techtaurant.mainserver.message.enums.MessageKind
 import com.techtaurant.mainserver.message.enums.MessageStatus
 import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
+import com.techtaurant.mainserver.room.application.RoomReplyNoticeService
 import com.techtaurant.mainserver.user.enums.UserStatus
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import org.springframework.context.ApplicationEventPublisher
@@ -21,6 +22,7 @@ class MessageReplyWriteService(
     private val messageMentionWriteService: MessageMentionWriteService,
     private val messageRepository: MessageRepository,
     private val messageResponseAssembler: MessageResponseAssembler,
+    private val roomReplyNoticeService: RoomReplyNoticeService,
     private val userRepository: UserRepository,
     private val eventPublisher: ApplicationEventPublisher,
 ) {
@@ -62,6 +64,7 @@ class MessageReplyWriteService(
                 ),
             )
         messageMentionWriteService.saveMentions(reply, mentionedUsers)
+        request.roomId?.let { roomReplyNoticeService.notifyOtherRooms(reply.id!!, rootMessageId, it, reply.createdAt) }
         eventPublisher.publishEvent(MessageCreatedEvent(reply.id!!))
         return messageResponseAssembler.assemble(listOf(reply), viewerId = authorId).single()
     }
