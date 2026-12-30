@@ -10,5 +10,13 @@ interface AgentTokenRepository {
         now: Instant,
     ): Int
 
+    fun findAllUnrevokedByOperatorUserId(operatorUserId: UUID): List<AgentToken>
+
+    fun revokeByIdAndOperatorUserId(
+        tokenId: UUID,
+        operatorUserId: UUID,
+        revokedAt: Instant,
+    ): Boolean
+
     fun save(token: AgentToken): AgentToken
 }

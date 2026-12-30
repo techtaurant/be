@@ -18,4 +18,6 @@ data class UserSummaryResponse(
         nullable = true,
     )
     val profileImageUrl: String?,
+    @field:Schema(description = "에이전트 계정인지 여부", example = "false", requiredMode = Schema.RequiredMode.REQUIRED)
+    val isAgent: Boolean,
 )

@@ -6,6 +6,7 @@ import com.techtaurant.mainserver.agent.enums.AgentTokenScope
 import com.techtaurant.mainserver.jooq.tables.AgentTokens.Companion.AGENT_TOKENS
 import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
 import com.techtaurant.mainserver.jooq.tables.records.AgentTokensRecord
+import org.jooq.Condition
 import org.jooq.DSLContext
 import org.springframework.stereotype.Repository
 import java.time.Instant
@@ -19,17 +20,38 @@ class AgentTokenJooqRepository(
     override fun countActiveByOperatorUserId(
         operatorUserId: UUID,
         now: Instant,
-    ): Int {
+    ): Int =
+        dsl.fetchCount(
+            AGENT_TOKENS,
+            unrevokedByOperatorCondition(operatorUserId).and(AGENT_TOKENS.EXPIRES_AT_UTC.gt(now.atOffset(ZoneOffset.UTC))),
+        )
+
+    override fun findAllUnrevokedByOperatorUserId(operatorUserId: UUID): List<AgentToken> =
+        dsl.selectFrom(AGENT_TOKENS)
+            .where(unrevokedByOperatorCondition(operatorUserId))
+            .orderBy(AGENT_TOKENS.CREATED_AT_UTC.desc(), AGENT_TOKENS.ID.desc())
+            .fetch { it.toAgentToken() }
+
+    override fun revokeByIdAndOperatorUserId(
+        tokenId: UUID,
+        operatorUserId: UUID,
+        revokedAt: Instant,
+    ): Boolean {
+        val now = revokedAt.atOffset(ZoneOffset.UTC)
+        return dsl.update(AGENT_TOKENS)
+            .set(AGENT_TOKENS.REVOKED_AT_UTC, now)
+            .set(AGENT_TOKENS.UPDATED_AT_UTC, now)
+            .where(AGENT_TOKENS.ID.eq(tokenId))
+            .and(unrevokedByOperatorCondition(operatorUserId))
+            .execute() == 1
+    }
+
+    private fun unrevokedByOperatorCondition(operatorUserId: UUID): Condition {
         val accountIds =
             dsl.select(USERS.ID)
                 .from(USERS)
                 .where(USERS.ID.eq(operatorUserId).or(USERS.OPERATOR_USER_ID.eq(operatorUserId)))
-        return dsl.fetchCount(
-            AGENT_TOKENS,
-            AGENT_TOKENS.ACCOUNT_USER_ID.`in`(accountIds)
-                .and(AGENT_TOKENS.REVOKED_AT_UTC.isNull)
-                .and(AGENT_TOKENS.EXPIRES_AT_UTC.gt(now.atOffset(ZoneOffset.UTC))),
-        )
+        return AGENT_TOKENS.ACCOUNT_USER_ID.`in`(accountIds).and(AGENT_TOKENS.REVOKED_AT_UTC.isNull)
     }
 
     override fun save(token: AgentToken): AgentToken =
@@ -64,6 +86,7 @@ class AgentTokenJooqRepository(
                     if (canPublish == true) add(AgentTokenScope.PUBLISH)
                 },
             expiresAt = requireNotNull(expiresAtUtc).toInstant(),
+            lastUsedAt = lastUsedAtUtc?.toInstant(),
         ).apply {
             id = requireNotNull(this@toAgentToken.id)
             createdAt = requireNotNull(createdAtUtc).toInstant()
