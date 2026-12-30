@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.user.application
 
+import com.techtaurant.mainserver.agent.enums.AgentStatus
 import com.techtaurant.mainserver.attachment.application.AttachmentService
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.exception.ApiException
@@ -87,6 +88,9 @@ class UserWriteService(
                 ApiException(UserStatus.USER_NOT_FOUND)
             }
 
+        if (user.role == UserRole.AGENT || role == UserRole.AGENT) {
+            throw ApiException(AgentStatus.AGENT_ROLE_CHANGE_NOT_ALLOWED)
+        }
         revokePermanentTokensOnRoleChange(targetUserId, user.role, role)
         user.role = role
         userRepository.save(user)

@@ -51,4 +51,6 @@ interface UserRepository {
     ): List<User>
 
     fun findAllByRoleOrderByNameAsc(role: UserRole): List<User>
+
+    fun findAllByOperatorUserIdOrderByCreatedAtAsc(operatorUserId: UUID): List<User>
 }

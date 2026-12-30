@@ -78,6 +78,7 @@ class UserJooqRepository(
                     .set(USERS.PROVIDER, user.provider)
                     .set(USERS.IDENTIFIER, user.identifier)
                     .set(USERS.ROLE, user.role)
+                    .set(USERS.OPERATOR_USER_ID, user.operatorUserId)
                     .set(USERS.PROFILE_IMAGE_URL, user.profileImageUrl)
                     .set(USERS.SERVICE_PROFILE_IMAGE_ATTACHMENT_ID, user.serviceProfileImageAttachmentId)
                     .set(USERS.CREATED_AT_UTC, now.toUtcOffsetDateTime())
@@ -152,6 +153,12 @@ class UserJooqRepository(
             .fetch()
             .map { record -> record.toUser() }
 
+    override fun findAllByOperatorUserIdOrderByCreatedAtAsc(operatorUserId: UUID): List<User> =
+        dsl.selectFrom(USERS)
+            .where(USERS.OPERATOR_USER_ID.eq(operatorUserId))
+            .orderBy(USERS.CREATED_AT_UTC.asc(), USERS.ID.asc())
+            .fetch { it.toUser() }
+
     private fun similarityTo(
         field: Field<String?>,
         keyword: String,
@@ -168,6 +175,7 @@ class UserJooqRepository(
             .set(USERS.PROVIDER, user.provider)
             .set(USERS.IDENTIFIER, user.identifier)
             .set(USERS.ROLE, user.role)
+            .set(USERS.OPERATOR_USER_ID, user.operatorUserId)
             .set(USERS.PROFILE_IMAGE_URL, user.profileImageUrl)
             .set(USERS.SERVICE_PROFILE_IMAGE_ATTACHMENT_ID, user.serviceProfileImageAttachmentId)
             .set(USERS.UPDATED_AT_UTC, now.toUtcOffsetDateTime())

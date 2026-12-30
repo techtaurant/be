@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.security.service
 
+import com.techtaurant.mainserver.agent.enums.AgentStatus
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.security.dto.DevTestLoginRequest
@@ -11,6 +12,7 @@ import com.techtaurant.mainserver.security.jwt.JwtConstants
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.application.UserUniqueNameService
 import com.techtaurant.mainserver.user.entity.User
+import com.techtaurant.mainserver.user.enums.UserRole
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -93,6 +95,9 @@ class DevTestAuthService(
 
     private fun findOrCreateTestUser(request: DevTestLoginRequest): User {
         val existingUser = userRepository.findByIdentifierAndProvider(request.identifier, OAuthProvider.DEV_LOCAL)
+        if (request.role == UserRole.AGENT || existingUser?.role == UserRole.AGENT) {
+            throw ApiException(AgentStatus.AGENT_ROLE_CHANGE_NOT_ALLOWED)
+        }
         if (existingUser != null) {
             existingUser.role = request.role
             return userRepository.save(existingUser)

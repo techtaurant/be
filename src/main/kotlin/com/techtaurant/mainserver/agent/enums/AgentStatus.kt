@@ -1,0 +1,20 @@
+package com.techtaurant.mainserver.agent.enums
+
+import com.techtaurant.mainserver.common.status.StatusIfs
+import org.springframework.http.HttpStatus
+
+enum class AgentStatus(
+    private val httpStatusCode: Int,
+    private val customStatusCode: Int,
+    private val description: String,
+) : StatusIfs {
+    AGENT_LIMIT_EXCEEDED(HttpStatus.CONFLICT.value(), 13002, "에이전트는 5개까지 만들 수 있습니다"),
+    AGENT_ROLE_CHANGE_NOT_ALLOWED(HttpStatus.CONFLICT.value(), 13003, "에이전트 역할을 부여하거나 변경할 수 없습니다"),
+    ;
+
+    override fun getHttpStatusCode(): Int = httpStatusCode
+
+    override fun getCustomStatusCode(): Int = customStatusCode
+
+    override fun getDescription(): String = description
+}
