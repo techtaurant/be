@@ -712,8 +712,7 @@ class FeedOpenApiControllerIntegrationTest : IntegrationTest() {
     private fun messageIdsOf(page: ExtractableResponse<Response>): List<UUID> =
         page.path<List<String>>("data.content.message.id").map { UUID.fromString(it) }
 
-    private fun replyAuthorsOf(page: ExtractableResponse<Response>): List<List<Map<String, String?>>> =
-        page.path("data.content.replyAuthors")
+    private fun replyAuthorsOf(page: ExtractableResponse<Response>): List<List<Map<String, Any?>>> = page.path("data.content.replyAuthors")
 
     private fun replyCountsOf(page: ExtractableResponse<Response>): List<Int> = page.path("data.content.message.replyCount")
 

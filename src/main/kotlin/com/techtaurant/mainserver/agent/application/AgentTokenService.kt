@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.agent.application
 
+import com.techtaurant.mainserver.agent.dto.AgentTokenResponse
 import com.techtaurant.mainserver.agent.dto.CreateAgentTokenRequest
 import com.techtaurant.mainserver.agent.dto.CreateAgentTokenResponse
 import com.techtaurant.mainserver.agent.entity.AgentToken
@@ -8,6 +9,7 @@ import com.techtaurant.mainserver.agent.infrastructure.out.AgentTokenRepository
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
+import com.techtaurant.mainserver.user.application.UserSummaryReadService
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -23,6 +25,7 @@ private val ALLOWED_EXPIRY_DAYS = setOf(30, 90, 365)
 @Service
 class AgentTokenService(
     private val userRepository: UserRepository,
+    private val userSummaryReadService: UserSummaryReadService,
     private val agentTokenRepository: AgentTokenRepository,
     private val jwtTokenProvider: JwtTokenProvider,
 ) {
@@ -57,5 +60,25 @@ class AgentTokenService(
             )
         val saved = agentTokenRepository.save(token)
         return CreateAgentTokenResponse(requireNotNull(saved.id), rawToken)
+    }
+
+    @Transactional(readOnly = true)
+    fun getAgentTokens(userId: UUID): List<AgentTokenResponse> {
+        val tokens = agentTokenRepository.findAllUnrevokedByOperatorUserId(userId)
+        val accounts = userSummaryReadService.getUserSummaries(tokens.map { it.accountUserId })
+        return tokens.mapNotNull { token ->
+            val account = accounts[token.accountUserId] ?: return@mapNotNull null
+            AgentTokenResponse.from(token, account)
+        }
+    }
+
+    @Transactional
+    fun revokeAgentToken(
+        userId: UUID,
+        tokenId: UUID,
+    ) {
+        if (!agentTokenRepository.revokeByIdAndOperatorUserId(tokenId, userId, Instant.now())) {
+            throw ApiException(AgentStatus.AGENT_TOKEN_NOT_FOUND)
+        }
     }
 }

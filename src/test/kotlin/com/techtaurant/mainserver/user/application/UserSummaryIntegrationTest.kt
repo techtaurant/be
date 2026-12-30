@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.user.application
 
+import com.techtaurant.mainserver.agent.saveTestAgent
 import com.techtaurant.mainserver.attachment.application.S3StorageService
 import com.techtaurant.mainserver.attachment.entity.Attachment
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
@@ -19,6 +20,7 @@ import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.doReturn
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import java.util.UUID
 
@@ -36,12 +38,30 @@ class UserSummaryIntegrationTest : IntegrationTest() {
     @Autowired
     private lateinit var sqlStatementCounter: SqlStatementCounter
 
+    @Autowired
+    private lateinit var jdbc: JdbcTemplate
+
     @MockitoBean
     private lateinit var s3StorageService: S3StorageService
 
     @BeforeEach
     fun stubS3() {
         doReturn(UPLOADED_IMAGE_URL).`when`(s3StorageService).generatePresignedDownloadUrl(anyString(), anyLong())
+    }
+
+    @Test
+    @DisplayName("사람과 에이전트를 함께 조회하면 에이전트의 요약에만 isAgent가 true다")
+    fun getUserSummaries_humanAndAgent_returnsAgentFlagByRole() {
+        // Given
+        val human = userRepository.saveTestUser()
+        val agent = userRepository.saveTestAgent(jdbc, human)
+
+        // When
+        val summaries = userSummaryReadService.getUserSummaries(listOf(human.id!!, agent.id!!))
+
+        // Then
+        assertThat(summaries).containsEntry(human.id!!, summaryOf(human, human.profileImageUrl, isAgent = false))
+            .containsEntry(agent.id!!, summaryOf(agent, null, isAgent = true))
     }
 
     @Test
@@ -158,8 +178,9 @@ class UserSummaryIntegrationTest : IntegrationTest() {
     private fun summaryOf(
         user: User,
         profileImageUrl: String?,
+        isAgent: Boolean = false,
     ): UserSummaryResponse =
-        UserSummaryResponse(id = user.id!!, name = user.name, handle = user.handle!!, profileImageUrl = profileImageUrl)
+        UserSummaryResponse(id = user.id!!, name = user.name, handle = user.handle!!, profileImageUrl = profileImageUrl, isAgent = isAgent)
 
     companion object {
         private const val UPLOADED_IMAGE_URL = "https://cdn.example.com/users/uploaded-profile.png"

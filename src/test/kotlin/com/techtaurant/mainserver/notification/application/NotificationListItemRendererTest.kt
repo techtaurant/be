@@ -359,7 +359,7 @@ class NotificationListItemRendererTest {
         jacksonObjectMapper().findAndRegisterModules().convertValue(listItem)
 
     private fun summaryOf(user: User): UserSummaryResponse =
-        UserSummaryResponse(id = user.id!!, name = user.name, handle = "${user.name}-handle", profileImageUrl = null)
+        UserSummaryResponse(id = user.id!!, name = user.name, handle = "${user.name}-handle", profileImageUrl = null, isAgent = false)
 
     private fun createPost(
         title: String,

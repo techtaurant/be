@@ -12,4 +12,5 @@ class AgentToken(
     val tokenHash: String,
     val scopes: Set<AgentTokenScope>,
     val expiresAt: Instant,
+    val lastUsedAt: Instant? = null,
 ) : EntityBase()

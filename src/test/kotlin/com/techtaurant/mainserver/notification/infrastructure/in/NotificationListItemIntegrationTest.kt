@@ -78,6 +78,7 @@ class NotificationListItemIntegrationTest : IntegrationTest() {
                 "name" to actorWithoutImage.name,
                 "handle" to actorWithoutImage.handle,
                 "profileImageUrl" to null,
+                "isAgent" to false,
             ),
         )
         assertThat(notification["thumbnailUrl"].toString()).endsWith("/static/images/user-thumbnail.png")

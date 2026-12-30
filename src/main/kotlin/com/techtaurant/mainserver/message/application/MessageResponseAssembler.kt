@@ -102,6 +102,7 @@ class MessageResponseAssembler(
                 name = maskedName,
                 handle = maskedName,
                 profileImageUrl = null,
+                isAgent = reply.author.isAgent,
             )
         return reply.copy(
             author = maskedAuthor,
