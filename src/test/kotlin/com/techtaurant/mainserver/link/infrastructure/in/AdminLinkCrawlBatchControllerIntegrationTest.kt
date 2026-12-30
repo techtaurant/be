@@ -10,6 +10,7 @@ import com.techtaurant.mainserver.link.infrastructure.out.LinkCrawlFailedJobRepo
 import com.techtaurant.mainserver.link.infrastructure.out.LinkCrawlRunRepository
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
+import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.post.infrastructure.out.TagRepository
 import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.security.jwt.JwtConstants
@@ -809,12 +810,44 @@ class AdminLinkCrawlBatchControllerIntegrationTest : IntegrationTest() {
         )
     }
 
+    @Test
+    @DisplayName("사용자가 등록한 링크를 다시 수집하면 제목과 요약, 등록 시각을 유지하고 회사만 연결한다")
+    fun runBatch_userRegisteredLink_connectsCompanyWithoutChangingContent() {
+        // Given
+        val url = "https://example.com/article"
+        val link =
+            linkRepository.save(
+                Link(
+                    title = "등록한 제목",
+                    url = url,
+                    summary = "등록한 요약",
+                    createdAt = Instant.parse("2026-05-01T12:00:00Z"),
+                    canonicalUrl = url,
+                    registrantUserId = userRepository.saveTestUser().id,
+                ),
+            )
+
+        // When
+        val response = collectArticle(url)
+
+        // Then
+        response.body("data.existingLinkCount", equalTo(1)).body("data.failedJobCount", equalTo(0))
+        assertNotNull(userLinkRepository.findByUserIdAndLinkId(companyUser.id!!, link.id!!))
+        val collected = linkRepository.findAll().single()
+        assertEquals(link.id, collected.id)
+        assertEquals(
+            Triple(link.title, link.summary, link.createdAt),
+            Triple(collected.title, collected.summary, collected.createdAt),
+        )
+    }
+
     private fun collectArticle(articleUrl: String): ValidatableResponse {
         val listPath = "/articles/${UUID.randomUUID()}"
         val html =
             """
             <div class="article-card">
               <a class="article-link" href="$articleUrl"><div class="title">글</div></a>
+              <div class="summary">수집한 요약</div>
               <div class="published-date">2026-04-20</div>
             </div>
             """.trimIndent()
@@ -834,6 +867,7 @@ class AdminLinkCrawlBatchControllerIntegrationTest : IntegrationTest() {
                     itemSelector = ".article-card",
                     articleLinkSelector = "a.article-link",
                     titleSelector = ".title",
+                    summarySelector = ".summary",
                     createdAtSelectors = ".published-date",
                     cronExpression = "0 0 * * * *",
                 ),

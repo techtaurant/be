@@ -12,6 +12,7 @@ import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.entity.UserLink
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
+import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.security.enums.OAuthProvider
@@ -29,6 +30,7 @@ import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import org.springframework.test.context.bean.override.mockito.MockitoBean
@@ -371,6 +373,33 @@ class AdminCompanyControllerIntegrationTest : IntegrationTest() {
         assertFalse(userLinkRepository.existsById(sharedUserLink.id!!))
         assertTrue(linkRepository.existsById(otherCompanyLink.id!!))
         assertTrue(userLinkRepository.existsById(remainingUserLink.id!!))
+    }
+
+    @Test
+    @DisplayName("회사를 삭제해도 사용자가 등록한 링크와 다른 사용자의 저장은 남고 회사 연결만 사라진다")
+    fun deleteCompany_userRegisteredLink_keepsLinkAndOtherUserSave() {
+        // Given
+        val company = saveCompanyUser(name = "토스", identifier = "company-toss")
+        val link =
+            linkRepository.save(
+                Link("등록 글", "https://example.com/user", "등록한 요약", registrantUserId = normalUser.id),
+            )
+        val companyLink = userLinkRepository.save(UserLink(company, link))
+        val savedLink = userLinkRepository.save(UserLink(userRepository.saveTestUser(), link))
+
+        // When
+        val response =
+            given().cookie(JwtConstants.ACCESS_TOKEN_COOKIE, adminAccessToken)
+                .delete("/admin/companies/${company.id}")
+
+        // Then
+        response.then().statusCode(HttpStatus.NO_CONTENT.value())
+        assertFalse(userRepository.existsById(company.id!!))
+        assertFalse(userLinkRepository.existsById(companyLink.id!!))
+        assertAll(
+            { assertTrue(linkRepository.existsById(link.id!!), "사용자가 등록한 링크가 남아야 한다") },
+            { assertTrue(userLinkRepository.existsById(savedLink.id!!), "다른 사용자의 저장이 남아야 한다") },
+        )
     }
 
     @Test
