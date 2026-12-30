@@ -13,6 +13,7 @@ import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
+import com.techtaurant.mainserver.user.dto.CreateCompanyRequest
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserRole
 import com.techtaurant.mainserver.user.enums.UserStatus
@@ -29,6 +30,8 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.springframework.dao.DataIntegrityViolationException
 import java.util.Optional
 import java.util.UUID
 
@@ -72,6 +75,21 @@ class CompanyAdminServiceTest {
         every { linkRepository.delete(any()) } just runs
         every { messageLikeLogService.deleteLikesByUserId(any()) } just runs
         every { messageRepostService.deleteRepostsByUserId(any()) } just runs
+    }
+
+    @Test
+    @DisplayName("회사 등록 중 아이디가 겹치면 이름 중복으로 바꾸지 않고 원래 오류를 전달한다")
+    fun createCompany_duplicateHandle_rethrowsOriginalException() {
+        // Given
+        val failure = DataIntegrityViolationException("duplicate key violates unique constraint uk_users_handle")
+        every { userRepository.saveAndFlush(any()) } throws failure
+        val request = CreateCompanyRequest(name = "회사", email = "company@example.com")
+
+        // When
+        val error = assertThrows<DataIntegrityViolationException> { companyAdminService.createCompany(request) }
+
+        // Then
+        assertThat(error).isSameAs(failure)
     }
 
     @Test

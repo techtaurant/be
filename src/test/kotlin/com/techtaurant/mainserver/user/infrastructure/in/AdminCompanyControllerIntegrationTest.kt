@@ -12,6 +12,7 @@ import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.entity.UserLink
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
+import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
@@ -104,6 +105,20 @@ class AdminCompanyControllerIntegrationTest : IntegrationTest() {
 
         adminAccessToken = jwtTokenProvider.createAccessToken(adminUser.id!!, adminUser.role)
         userAccessToken = jwtTokenProvider.createAccessToken(normalUser.id!!, normalUser.role)
+    }
+
+    @Test
+    @DisplayName("기존 사용자의 이름으로 회사를 등록하면 409와 1009를 받고 회사는 생기지 않는다")
+    fun createCompany_existingUserName_returnsConflict() {
+        // Given
+        val request = mapOf("name" to " ${normalUser.name} ", "email" to "company@example.com")
+
+        // When
+        val response = jwtTokenProvider.requestAs(adminUser).contentType("application/json").body(request).post("/admin/companies")
+
+        // Then
+        response.then().statusCode(409).body("status", equalTo(1009))
+        assertTrue(userRepository.findAllByRoleOrderByNameAsc(UserRole.COMPANY).isEmpty())
     }
 
     @Test

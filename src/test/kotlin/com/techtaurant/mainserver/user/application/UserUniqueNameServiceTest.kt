@@ -8,6 +8,7 @@ import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
@@ -27,6 +28,40 @@ class UserUniqueNameServiceTest {
     @BeforeEach
     fun setUp() {
         userUniqueNameService = UserUniqueNameService(userRepository)
+    }
+
+    @Test
+    @DisplayName("가입할 때 이름이 계속 겹치면 다섯 번째 저장 오류를 그대로 전달한다")
+    fun saveNewUser_repeatedNameConflicts_rethrowsFifthFailure() {
+        // Given
+        val failures = mutableListOf<DataIntegrityViolationException>()
+        every { userRepository.save(any()) } answers {
+            val cause = IllegalStateException("duplicate key violates unique constraint UK_USERS_NAME")
+            throw DataIntegrityViolationException("insert failed", cause).also { failures += it }
+        }
+
+        // When
+        val error = assertThrows<DataIntegrityViolationException> { userUniqueNameService.saveNewUser(newUser("중복이름")) }
+
+        // Then
+        assertEquals(5, failures.size)
+        assertSame(failures.last(), error)
+    }
+
+    @Test
+    @DisplayName("가입할 때 아이디가 겹치면 이름을 바꿔 재시도하지 않고 원래 오류를 전달한다")
+    fun saveNewUser_duplicateHandle_preservesNameAndRethrows() {
+        // Given
+        val user = newUser("원래이름")
+        val failure = DataIntegrityViolationException("duplicate key violates unique constraint uk_users_handle")
+        every { userRepository.save(any()) } throws failure andThen user
+
+        // When
+        val error = assertThrows<DataIntegrityViolationException> { userUniqueNameService.saveNewUser(user) }
+
+        // Then
+        assertSame(failure, error)
+        assertEquals("원래이름", user.name)
     }
 
     @Test

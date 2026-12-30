@@ -44,10 +44,6 @@ class CompanyAdminService(
     private val messageRepostService: MessageRepostService,
     private val notificationWriteService: NotificationWriteService,
 ) {
-    companion object {
-        private const val USER_NAME_UNIQUE_CONSTRAINT = "uk_users_name"
-    }
-
     @Transactional
     fun createCompany(request: CreateCompanyRequest): CompanyResponse {
         val normalizedName = request.name.trim()
@@ -144,12 +140,6 @@ class CompanyAdminService(
         deleteCompanyLinks(companyUserId)
 
         userRepository.delete(companyUser)
-    }
-
-    private fun isUserNameUniqueConstraintViolation(exception: DataIntegrityViolationException): Boolean {
-        return generateSequence<Throwable>(exception) { current -> current.cause }
-            .mapNotNull { throwable -> throwable.message }
-            .any { message -> message.contains(USER_NAME_UNIQUE_CONSTRAINT, ignoreCase = true) }
     }
 
     private fun getCompanyUser(companyUserId: UUID): User = requireCompany(userRepository.findById(companyUserId))
