@@ -31,7 +31,11 @@ interface RoomTimelineControllerDocs {
     )
     fun getRoomMessages(
         @Parameter(description = "방 ID") roomId: UUID,
-        @Parameter(description = "볼 메시지 종류. 쉼표로 여러 개를 보내고, 생략하면 전체입니다. 답글은 맨 위에 오지 않아 REPLY만 보내면 비어 있습니다")
+        @Parameter(
+            description =
+                "볼 메시지 종류. 쉼표로 여러 개를 보내고, 생략하면 전체입니다. 답글은 맨 위에 오지 않아 REPLY만 보내면 비어 있습니다. " +
+                    "종류를 고르면 답글 알림 칸은 나오지 않습니다",
+        )
         kinds: List<MessageKind>?,
         @Parameter(description = "앞 응답의 previousCursor나 nextCursor. 생략하면 가장 최근 대화입니다") cursor: String?,
         @Parameter(

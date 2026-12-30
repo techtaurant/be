@@ -7,10 +7,12 @@ import com.techtaurant.mainserver.message.dto.MessageTimelineCursor
 import com.techtaurant.mainserver.message.dto.MessageTimelinePageCursors
 import com.techtaurant.mainserver.message.dto.MessageTimelinePosition
 import com.techtaurant.mainserver.message.enums.MessageKind
+import com.techtaurant.mainserver.message.enums.MessageTimelineDirection
 import com.techtaurant.mainserver.message.enums.MessageTimelineDirection.NEXT
 import com.techtaurant.mainserver.message.enums.MessageTimelineDirection.PREVIOUS
 import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.room.dto.FocusedRoomMessageResponse
+import com.techtaurant.mainserver.room.dto.RoomReplyNoticeResponse
 import com.techtaurant.mainserver.room.dto.RoomTimelineEntryResponse
 import com.techtaurant.mainserver.room.dto.RoomTimelineResponse
 import com.techtaurant.mainserver.room.enums.RoomStatus
@@ -60,11 +62,12 @@ class RoomTimelineReadService(
             return getMessagesAround(roomId, viewerId, kinds, focusedThread, size)
         }
 
-        val foundPositions = roomTimelineRepository.findRootMessages(roomId, viewerId, kinds, readCursor, limit = size + 1)
+        val foundPositions = findNearestPositions(roomId, viewerId, kinds, readCursor, limit = size + 1)
         val nearestPositions = foundPositions.take(size)
         val readsNext = readCursor?.direction == NEXT
         val pagePositions = if (readsNext) nearestPositions else nearestPositions.reversed()
-        val pageCursors = MessageTimelinePageCursors.of(readCursor, pagePositions, hasMore = foundPositions.size > size)
+        val pageCursors =
+            MessageTimelinePageCursors.of(readCursor, pagePositions.map { it.position }, hasMore = foundPositions.size > size)
         return assembleResponse(pagePositions, pageCursors, viewerId, focusedThread?.focusedMessage)
     }
 
@@ -106,24 +109,47 @@ class RoomTimelineReadService(
         val previousSize = size / 2
         val nextSize = size - previousSize - 1
         val previousPositions =
-            roomTimelineRepository.findRootMessages(roomId, viewerId, kinds, rootPosition.toCursor(PREVIOUS), limit = previousSize + 1)
-        val nextPositions =
-            roomTimelineRepository.findRootMessages(roomId, viewerId, kinds, rootPosition.toCursor(NEXT), limit = nextSize + 1)
+            findNearestPositions(roomId, viewerId, kinds, rootPosition.toCursor(PREVIOUS), limit = previousSize + 1)
+        val nextPositions = findNearestPositions(roomId, viewerId, kinds, rootPosition.toCursor(NEXT), limit = nextSize + 1)
 
-        val pagePositions = previousPositions.take(previousSize).reversed() + rootPosition + nextPositions.take(nextSize)
+        val pagePositions =
+            previousPositions.take(previousSize).reversed() + RoomTimelinePosition(rootPosition) + nextPositions.take(nextSize)
         val hasPrevious = previousPositions.size > previousSize
         val pageCursors =
             MessageTimelinePageCursors(
-                previousCursor = if (hasPrevious) pagePositions.first().toCursor(PREVIOUS).encode() else null,
+                previousCursor = if (hasPrevious) pagePositions.first().position.toCursor(PREVIOUS).encode() else null,
                 hasPrevious = hasPrevious,
-                nextCursor = pagePositions.last().toCursor(NEXT).encode(),
+                nextCursor = pagePositions.last().position.toCursor(NEXT).encode(),
                 hasNext = nextPositions.size > nextSize,
             )
         return assembleResponse(pagePositions, pageCursors, viewerId, focusedThread.focusedMessage)
     }
 
+    private fun findNearestPositions(
+        roomId: UUID,
+        viewerId: UUID?,
+        kinds: List<MessageKind>,
+        cursor: MessageTimelineCursor?,
+        limit: Int,
+    ): List<RoomTimelinePosition> {
+        val messagePositions =
+            roomTimelineRepository.findRootMessages(roomId, viewerId, kinds, cursor, limit).map { RoomTimelinePosition(it) }
+        // 종류를 고른 대화에는 답글 알림이 없다.
+        if (kinds.isNotEmpty()) {
+            return messagePositions
+        }
+        val noticePositions =
+            roomTimelineRepository.findReplyNotices(roomId, viewerId, cursor, limit)
+                .map { RoomTimelinePosition(it.reply, noticeRootMessageId = it.rootMessageId) }
+
+        // PostgreSQL은 uuid를 부호 없이 비교하지만 UUID.compareTo는 부호 있게 비교하므로 문자열로 견준다.
+        val oldestFirst = compareBy<RoomTimelinePosition>({ it.position.createdAt }, { it.position.messageId.toString() })
+        val nearestFirst = if (cursor?.direction == MessageTimelineDirection.NEXT) oldestFirst else oldestFirst.reversed()
+        return (messagePositions + noticePositions).sortedWith(nearestFirst).take(limit)
+    }
+
     private fun assembleResponse(
-        positions: List<MessageTimelinePosition>,
+        positions: List<RoomTimelinePosition>,
         pageCursors: MessageTimelinePageCursors,
         viewerId: UUID?,
         focusedMessage: FocusedRoomMessageResponse?,
@@ -141,22 +167,67 @@ class RoomTimelineReadService(
     }
 
     private fun assembleEntries(
-        positions: List<MessageTimelinePosition>,
+        positions: List<RoomTimelinePosition>,
         viewerId: UUID?,
         revealedReplyId: UUID?,
     ): List<RoomTimelineEntryResponse> {
-        val createdAtByMessageId = positions.associate { it.messageId to it.createdAt }
-        return messageThreadAssembler.assemble(positions.map { it.messageId }, viewerId, revealedReplyId).map { thread ->
-            RoomTimelineEntryResponse(
-                type = RoomTimelineEntryType.MESSAGE,
-                createdAt = createdAtByMessageId.getValue(thread.message.id),
-                thread = thread,
+        val (noticePositions, messagePositions) = positions.partition { it.noticeRootMessageId != null }
+        val rootMessageIds = messagePositions.map { it.position.messageId }
+        val threadById = messageThreadAssembler.assemble(rootMessageIds, viewerId, revealedReplyId).associateBy { it.message.id }
+        val replyNoticeByReplyId = assembleReplyNotices(noticePositions, viewerId).associateBy { it.replyMessageId }
+
+        return positions.map { it.position }.mapNotNull { (messageId, createdAt) ->
+            val thread = threadById[messageId]
+            val replyNotice = replyNoticeByReplyId[messageId]
+            when {
+                thread != null -> RoomTimelineEntryResponse(RoomTimelineEntryType.MESSAGE, createdAt, thread, replyNotice = null)
+                replyNotice != null -> RoomTimelineEntryResponse(RoomTimelineEntryType.REPLY_NOTICE, createdAt, null, replyNotice)
+                else -> null
+            }
+        }
+    }
+
+    // 이름과 본문에 차단한 사람을 가리는 규칙이 메시지 응답과 같아야 해서 같은 조립을 거친다.
+    private fun assembleReplyNotices(
+        noticePositions: List<RoomTimelinePosition>,
+        viewerId: UUID?,
+    ): List<RoomReplyNoticeResponse> {
+        val messageIds = noticePositions.flatMap { listOfNotNull(it.position.messageId, it.noticeRootMessageId) }.distinct()
+        val messages = messageRepository.findByIds(messageIds)
+        val responseById = messageResponseAssembler.assemble(messages, viewerId).associateBy { it.id }
+
+        return noticePositions.mapNotNull { noticePosition ->
+            val reply = responseById[noticePosition.position.messageId] ?: return@mapNotNull null
+            val rootMessage = responseById[noticePosition.noticeRootMessageId] ?: return@mapNotNull null
+            RoomReplyNoticeResponse(
+                replyMessageId = reply.id,
+                rootMessageId = rootMessage.id,
+                replierName = reply.author.name,
+                rootContentPreview = previewOf(rootMessage.content),
             )
         }
     }
+
+    // 이모지 하나가 반으로 잘리지 않게 코드 포인트로 센다.
+    private fun previewOf(content: String): String {
+        if (content.codePointCount(0, content.length) <= ROOT_CONTENT_PREVIEW_LENGTH) {
+            return content
+        }
+        return content.substring(0, content.offsetByCodePoints(0, ROOT_CONTENT_PREVIEW_LENGTH)) + "…"
+    }
+
+    /** 알림 칸은 [position]이 답글의 자리이고 [noticeRootMessageId]가 있다. */
+    private data class RoomTimelinePosition(
+        val position: MessageTimelinePosition,
+        val noticeRootMessageId: UUID? = null,
+    )
 
     private data class FocusedThread(
         val rootPosition: MessageTimelinePosition,
         val focusedMessage: FocusedRoomMessageResponse,
     )
+
+    companion object {
+        private const val ROOT_CONTENT_PREVIEW_LENGTH = 40
+    }
 }

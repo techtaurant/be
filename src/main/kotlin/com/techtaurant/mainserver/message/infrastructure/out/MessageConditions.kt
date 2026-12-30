@@ -37,6 +37,26 @@ object MessageConditions {
         messages: Messages = MESSAGES,
     ): Condition = isShownTo(viewerId?.let { DSL.value(it) }, messages)
 
+    /** 대화는 지운 답글 아래의 답글도 보이지 않는다. [visibleReply]는 그 행만 보므로 답글 하나를 고를 때는 함께 건다. */
+    fun hasNoDeletedAncestor(replies: Messages = MESSAGES): Condition {
+        val ancestors = DSL.name("ancestors")
+        val parents = MESSAGES.`as`("parents")
+        val ancestorParentId = DSL.field(ancestors.append("parent_message_id"), MESSAGES.PARENT_MESSAGE_ID.dataType)
+        val ancestorDeletedAt = DSL.field(ancestors.append("deleted_at_utc"), MESSAGES.DELETED_AT_UTC.dataType)
+        val ancestorsQuery =
+            ancestors.fields("parent_message_id", "deleted_at_utc").`as`(
+                DSL.select(parents.PARENT_MESSAGE_ID, parents.DELETED_AT_UTC)
+                    .from(parents)
+                    .where(parents.ID.eq(replies.PARENT_MESSAGE_ID))
+                    .unionAll(
+                        DSL.select(parents.PARENT_MESSAGE_ID, parents.DELETED_AT_UTC)
+                            .from(parents)
+                            .join(DSL.table(ancestors)).on(parents.ID.eq(ancestorParentId)),
+                    ),
+            )
+        return DSL.notExists(DSL.withRecursive(ancestorsQuery).selectOne().from(ancestorsQuery).where(ancestorDeletedAt.isNotNull))
+    }
+
     private fun isShownTo(
         viewerId: Field<UUID?>?,
         messages: Messages,
