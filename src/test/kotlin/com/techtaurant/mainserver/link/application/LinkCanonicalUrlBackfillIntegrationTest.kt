@@ -12,6 +12,8 @@ import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
@@ -29,6 +31,8 @@ class LinkCanonicalUrlBackfillIntegrationTest : IntegrationTest() {
     @Autowired private lateinit var userRepository: UserRepository
 
     @Autowired private lateinit var linkSaveService: LinkSaveService
+
+    @Autowired private lateinit var linkReadLogService: LinkReadLogService
 
     @Autowired private lateinit var tagWriteService: TagWriteService
 
@@ -298,6 +302,106 @@ class LinkCanonicalUrlBackfillIntegrationTest : IntegrationTest() {
         assertThat(canonicalUrls()).isEqualTo(mapOf(first to canonicalUrl, second to null))
         assertThat(jdbc.queryForList("SELECT * FROM user_links")).isEqualTo(saves)
         assertThat(jdbc.queryForList("SELECT * FROM link_like_log")).isEqualTo(likes)
+    }
+
+    @Test
+    @DisplayName("두 링크를 모두 읽으면 첫 기록을 유지하고 나중 링크만 읽으면 그 기록을 옮긴다")
+    fun backfill_overlappingReads_keepsFirstAndMovesMissingReads() {
+        // Given
+        val first = saveLink(firstUrl)
+        val second = saveLink(secondUrl)
+        val both = userRepository.saveTestUser().id!!
+        val laterOnly = userRepository.saveTestUser().id!!
+        linkReadLogService.toggleReadStatus(first, both, true)
+        linkReadLogService.toggleReadStatus(second, both, true)
+        linkReadLogService.toggleReadStatus(second, laterOnly, true)
+        val kept = jdbc.queryForMap("SELECT * FROM link_read_log WHERE link_id = ?", first)
+        val moved = jdbc.queryForMap("SELECT * FROM link_read_log WHERE user_id = ?", laterOnly)
+
+        // When
+        service.backfill()
+
+        // Then
+        val reads = jdbc.queryForList("SELECT * FROM link_read_log")
+        assertThat(reads).hasSize(2).contains(kept)
+        assertThat(reads.single { it["user_id"] == laterOnly }).containsEntry("id", moved["id"]).containsEntry("link_id", first)
+    }
+
+    @Test
+    @DisplayName("먼저 저장한 링크의 좋아요가 더 늦게 갱신됐으면 좋아요만 남고 좋아요 수는 1이다")
+    fun backfill_newerLikeOnFirstLink_keepsLikeAndRecounts() {
+        // Given
+        val first = saveLink(firstUrl)
+        val second = saveLink(secondUrl)
+        val user = userRepository.saveTestUser().id!!
+        jdbc.update(
+            """
+            INSERT INTO link_like_log (id, link_id, user_id, is_liked, created_at_utc, updated_at_utc)
+            VALUES (gen_random_uuid(), ?, ?, true, '2025-01-01', '2025-01-03'),
+                   (gen_random_uuid(), ?, ?, false, '2025-01-02', '2025-01-02')
+            """.trimIndent(),
+            first,
+            user,
+            second,
+            user,
+        )
+
+        // When
+        service.backfill()
+
+        // Then
+        val likes = jdbc.queryForList("SELECT link_id, user_id, is_liked FROM link_like_log")
+        assertThat(likes).hasSize(1)
+        assertThat(likes.single()).containsEntry("link_id", first).containsEntry("user_id", user).containsEntry("is_liked", true)
+        assertThat(linkRepository.findById(first).orElseThrow().likeCount).isEqualTo(1L)
+    }
+
+    @Test
+    @DisplayName("나중 링크에만 있는 날짜의 조회·좋아요·저장 수가 그 날짜 그대로 옮겨진다")
+    fun backfill_missingStatDate_movesDailyStats() {
+        // Given
+        val first = saveLink(firstUrl)
+        val second = saveLink(secondUrl)
+        jdbc.update(
+            """
+            INSERT INTO link_daily_stats (id, link_id, stat_date, view_count, like_count, save_count)
+            VALUES (gen_random_uuid(), ?, '2025-01-01', 1, 1, 1), (gen_random_uuid(), ?, '2025-01-02', 7, -2, 3)
+            """.trimIndent(),
+            first,
+            second,
+        )
+
+        // When
+        service.backfill()
+
+        // Then
+        val stats =
+            jdbc.queryForList(
+                "SELECT link_id, view_count, like_count, save_count FROM link_daily_stats WHERE stat_date = '2025-01-02'",
+            )
+        assertThat(stats).hasSize(1)
+        assertThat(stats.single()).containsEntry("link_id", first).containsEntry("view_count", 7L)
+            .containsEntry("like_count", -2L).containsEntry("save_count", 3L)
+    }
+
+    @ParameterizedTest
+    @CsvSource("'',나중 요약", "'   ',나중 요약", "기존 요약,기존 요약")
+    @DisplayName("남길 링크의 요약이 비거나 공백뿐일 때만 나중 링크의 요약을 채운다")
+    fun backfill_duplicateSummary_fillsOnlyBlankSummary(
+        original: String,
+        expected: String,
+    ) {
+        // Given
+        val first = linkRepository.save(Link("먼저 저장", firstUrl, original)).id!!
+        linkRepository.save(Link("나중 저장", secondUrl, "나중 요약"))
+
+        // When
+        service.backfill()
+
+        // Then
+        val link = linkRepository.findAll().single()
+        assertThat(link.id).isEqualTo(first)
+        assertThat(link.summary).isEqualTo(expected)
     }
 
     private fun saveLink(
