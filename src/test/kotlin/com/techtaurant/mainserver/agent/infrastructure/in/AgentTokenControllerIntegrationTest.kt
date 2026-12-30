@@ -62,7 +62,7 @@ class AgentTokenControllerIntegrationTest : IntegrationTest() {
         assertThat(tokenPattern.matches(token)).isTrue()
         val id = UUID.fromString(data.getString("data.id"))
         val row = jdbc.queryForMap("SELECT * FROM agent_tokens WHERE id = ?", id)
-        assertThat(row.values.any { token in it.toString() }).isFalse()
+        assertThat(row.values.filterNotNull().any { token in it.toString() }).isFalse()
         assertThat(row).containsEntry("account_user_id", operator.id).containsEntry("name", "tool")
             .containsEntry("token_prefix", token.take(12)).containsEntry("token_hash", jwtTokenProvider.hashToken(token))
             .containsEntry("can_read", true).containsEntry("can_draft", true)
