@@ -1,6 +1,8 @@
 package com.techtaurant.mainserver.search.application
 
 import com.techtaurant.mainserver.common.dto.CursorPageResponse
+import com.techtaurant.mainserver.link.application.LinkUrlNormalizer
+import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationFollowRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
@@ -12,6 +14,7 @@ import com.techtaurant.mainserver.room.infrastructure.out.RoomRepository
 import com.techtaurant.mainserver.search.dto.SearchCursor
 import com.techtaurant.mainserver.search.dto.SearchExcerptResponse
 import com.techtaurant.mainserver.search.dto.SearchKeyword
+import com.techtaurant.mainserver.search.dto.SearchLinkResponse
 import com.techtaurant.mainserver.search.dto.SearchOrganizationResponse
 import com.techtaurant.mainserver.search.dto.SearchPostResponse
 import com.techtaurant.mainserver.search.dto.SearchResultGroupResponse
@@ -36,6 +39,7 @@ import java.util.UUID
 class SearchReadService(
     private val searchMatchRepository: SearchMatchRepository,
     private val postRepository: PostRepository,
+    private val linkRepository: LinkRepository,
     private val roomRepository: RoomRepository,
     private val roomMemberRepository: RoomMemberRepository,
     private val roomOnlineCounter: RoomOnlineCounter,
@@ -58,6 +62,7 @@ class SearchReadService(
     ): SearchSummaryResponse {
         val searchKeyword = SearchKeyword(keyword)
         val postMatches = findSummaryMatches(SearchTargets.post(viewerId), searchKeyword)
+        val linkMatches = findSummaryMatches(SearchTargets.link(), searchKeyword)
         val roomMatches = findSummaryMatches(SearchTargets.room(), searchKeyword)
         val organizationMatches = findSummaryMatches(SearchTargets.organization(), searchKeyword)
         val userMatches = findSummaryMatches(SearchTargets.user(viewerId), searchKeyword)
@@ -65,6 +70,7 @@ class SearchReadService(
             getBestMatchType(
                 mapOf(
                     SearchResultType.POST to postMatches,
+                    SearchResultType.LINK to linkMatches,
                     SearchResultType.ROOM to roomMatches,
                     SearchResultType.ORGANIZATION to organizationMatches,
                     SearchResultType.USER to userMatches,
@@ -74,6 +80,7 @@ class SearchReadService(
         return SearchSummaryResponse(
             bestMatchType = bestMatchType,
             posts = getResultGroup(postMatches, searchKeyword, ::getPostResponses),
+            links = getResultGroup(linkMatches, searchKeyword, ::getLinkResponses),
             rooms = getResultGroup(roomMatches, searchKeyword, ::getRoomResponses),
             organizations = getResultGroup(organizationMatches, searchKeyword, ::getOrganizationResponses),
             users = getResultGroup(userMatches, searchKeyword, ::getUserResponses),
@@ -86,6 +93,12 @@ class SearchReadService(
         size: Int,
         viewerId: UUID?,
     ): CursorPageResponse<SearchPostResponse> = getSearchPage(SearchTargets.post(viewerId), keyword, cursor, size, ::getPostResponses)
+
+    fun getSearchLinks(
+        keyword: String,
+        cursor: String?,
+        size: Int,
+    ): CursorPageResponse<SearchLinkResponse> = getSearchPage(SearchTargets.link(), keyword, cursor, size, ::getLinkResponses)
 
     fun getSearchRooms(
         keyword: String,
@@ -168,6 +181,21 @@ class SearchReadService(
                 authorName = post.author.name,
                 organizationName = post.organizationId?.let { organizationNameById[it] },
                 readingMinutes = post.readingMinutes,
+            )
+        }
+    }
+
+    private fun getLinkResponses(
+        linkIds: List<UUID>,
+        keyword: SearchKeyword,
+    ): List<SearchLinkResponse> {
+        val linkById = linkRepository.findLinkSummariesByIds(linkIds).associateBy { it.id }
+        return linkIds.mapNotNull { linkById[it] }.map { link ->
+            SearchLinkResponse(
+                id = link.id,
+                title = link.title,
+                excerpt = getIntroductionExcerpt(link.summary.takeIf { it.isNotBlank() }, keyword),
+                canonicalUrl = link.canonicalUrl ?: LinkUrlNormalizer.toCanonicalUrl(link.url),
             )
         }
     }

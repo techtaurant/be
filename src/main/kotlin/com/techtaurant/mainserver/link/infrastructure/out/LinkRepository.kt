@@ -72,8 +72,18 @@ interface LinkRepository {
 
     fun findAllByConnectedUserIdWithTags(companyUserId: UUID): List<Link>
 
+    fun findLinkSummariesByIds(linkIds: List<UUID>): List<LinkSummary>
+
     fun findAllByIdInWithTags(linkIds: List<UUID>): List<Link>
 }
+
+data class LinkSummary(
+    val id: UUID,
+    val title: String,
+    val summary: String,
+    val url: String,
+    val canonicalUrl: String?,
+)
 
 /**
  * 정렬 순서대로 조회된 링크 ID와 실제 정렬값

@@ -12,6 +12,8 @@ data class SearchSummaryResponse(
     val bestMatchType: SearchResultType?,
     @field:Schema(description = "글 묶음")
     val posts: SearchResultGroupResponse<SearchPostResponse>,
+    @field:Schema(description = "링크 묶음")
+    val links: SearchResultGroupResponse<SearchLinkResponse>,
     @field:Schema(description = "방 묶음")
     val rooms: SearchResultGroupResponse<SearchRoomResponse>,
     @field:Schema(description = "조직 묶음")
