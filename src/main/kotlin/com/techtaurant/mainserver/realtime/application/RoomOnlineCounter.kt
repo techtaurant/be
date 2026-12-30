@@ -42,12 +42,15 @@ class RoomOnlineCounter {
         roomIds: Collection<UUID>,
         now: Instant,
     ): Map<UUID, Int> {
-        val userIdsByRoomId =
-            viewersByConnectionKey.entries
-                .filter { it.value.isCounted(now) }
-                .groupBy({ it.value.roomId }, { it.key.userId })
-        return roomIds.associateWith { userIdsByRoomId[it].orEmpty().distinct().size }
+        val onlineCountByRoomId = countOnlineUsersByOnlineRoomIds(now)
+        return roomIds.associateWith { onlineCountByRoomId[it] ?: 0 }
     }
+
+    fun countOnlineUsersByOnlineRoomIds(now: Instant): Map<UUID, Int> =
+        viewersByConnectionKey.entries
+            .filter { it.value.isCounted(now) }
+            .groupBy({ it.value.roomId }, { it.key.userId })
+            .mapValues { (_, userIds) -> userIds.distinct().size }
 
     private fun removeOldestDisconnected(userId: UUID) {
         viewersByConnectionKey.entries

@@ -18,7 +18,8 @@ interface RoomReadControllerDocs {
     @Operation(
         summary = "방 목록 조회",
         description =
-            "참여자, 발행한 글, 링크, 볼 수 있는 메시지 가운데 하나라도 있는 방을 참여자가 많은 순으로 조회합니다. " +
+            "참여자, 발행한 글, 링크, 볼 수 있는 메시지 가운데 하나라도 있는 방을 조회합니다. " +
+                "지금 방 화면을 연 사람이 많은 순이고, 같으면 참여자가 많은 순, 그것도 같으면 방 ID 순입니다. " +
                 "읽을 수 없는 커서를 보내면 빈 페이지를 돌려줍니다.",
     )
     @SwaggerApiResponse(responseCode = "200", description = "방 목록 조회 성공")

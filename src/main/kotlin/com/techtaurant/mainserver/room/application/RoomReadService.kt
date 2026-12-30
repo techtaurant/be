@@ -32,14 +32,20 @@ class RoomReadService(
         }
 
         val nameKeyword = keyword?.let(::normalizeTagName)?.ifEmpty { null }
-        val foundRooms = roomRepository.findVisibleRoomsWithMemberCount(nameKeyword, roomCursor, limit = size + 1)
+        val onlineCountByRoomId = roomOnlineCounter.countOnlineUsersByOnlineRoomIds(Instant.now())
+        val foundRooms = roomRepository.findVisibleRoomsWithMemberCount(nameKeyword, roomCursor, onlineCountByRoomId, limit = size + 1)
         val hasNext = foundRooms.size > size
         val pageRooms = foundRooms.take(size)
-        val nextCursor = if (hasNext) pageRooms.last().let { RoomCursor(it.memberCount, it.room.id).encode() } else null
-        val onlineCountByRoomId = roomOnlineCounter.countOnlineUsersByRoomIds(pageRooms.map { it.room.id }, Instant.now())
+        val nextCursor =
+            if (hasNext) {
+                val lastRoom = pageRooms.last()
+                RoomCursor(onlineCountByRoomId[lastRoom.room.id] ?: 0, lastRoom.memberCount, lastRoom.room.id).encode()
+            } else {
+                null
+            }
 
         return CursorPageResponse(
-            content = pageRooms.map { RoomResponse.from(it.room, it.memberCount, onlineCountByRoomId.getValue(it.room.id)) },
+            content = pageRooms.map { RoomResponse.from(it.room, it.memberCount, onlineCountByRoomId[it.room.id] ?: 0) },
             nextCursor = nextCursor,
             hasNext = hasNext,
             size = pageRooms.size,
