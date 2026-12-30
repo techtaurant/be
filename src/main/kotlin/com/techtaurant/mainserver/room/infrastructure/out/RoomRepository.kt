@@ -7,6 +7,12 @@ import java.util.UUID
 interface RoomRepository {
     fun findById(roomId: UUID): Room?
 
+    fun updateRoom(
+        roomId: UUID,
+        name: String?,
+        description: String?,
+    )
+
     fun countByIds(roomIds: Collection<UUID>): Int
 
     fun findVisibleRoomsWithMemberCount(
