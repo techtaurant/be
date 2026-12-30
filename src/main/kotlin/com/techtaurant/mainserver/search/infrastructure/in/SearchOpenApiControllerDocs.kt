@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.search.dto.SearchOrganizationResponse
 import com.techtaurant.mainserver.search.dto.SearchPostResponse
+import com.techtaurant.mainserver.search.dto.SearchRoomResponse
 import com.techtaurant.mainserver.search.dto.SearchSummaryResponse
 import com.techtaurant.mainserver.search.dto.SearchUserResponse
 import com.techtaurant.mainserver.security.jwt.JwtStatus
@@ -24,9 +25,9 @@ interface SearchOpenApiControllerDocs {
     @Operation(
         summary = "전체 탭 묶음 검색",
         description =
-            "글, 조직, 사람을 한 번에 찾아 종류마다 앞 3개와 맞는 전체 수, 가장 잘 맞는 결과의 종류를 조회합니다. 비로그인 사용자도 조회할 수 있습니다. " +
+            "글, 방, 조직, 사람을 한 번에 찾아 종류마다 앞 3개와 맞는 전체 수, 가장 잘 맞는 결과의 종류를 조회합니다. 비로그인 사용자도 조회할 수 있습니다. " +
                 "묶음의 순서와 찾는 칸은 종류별 검색 목록과 같습니다. " +
-                "가장 잘 맞는 종류는 각 묶음의 첫 항목 가운데 이름이나 제목이 검색어와 가장 잘 맞는 것이며, 같으면 글, 조직, 사람 순서로 앞선 종류입니다. " +
+                "가장 잘 맞는 종류는 각 묶음의 첫 항목 가운데 이름이나 제목이 검색어와 가장 잘 맞는 것이며, 같으면 글, 방, 조직, 사람 순서로 앞선 종류입니다. " +
                 "로그인 사용자가 차단한 사람과 그 사람의 글은 제외합니다.",
     )
     @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
@@ -66,6 +67,28 @@ interface SearchOpenApiControllerDocs {
         @Parameter(description = "페이지 크기 (1-100, 기본값 20)") @Min(1) @Max(100) size: Int,
         @Parameter(hidden = true) viewerId: UUID?,
     ): ApiResponse<CursorPageResponse<SearchPostResponse>>
+
+    @Operation(
+        summary = "방 검색",
+        description =
+            "방 목록에 보이는 방 중 이름이나 소개에 검색어가 든 방을 커서 기반 페이지네이션으로 조회합니다. 비로그인 사용자도 조회할 수 있습니다. " +
+                "이름이 검색어와 같은 방, 검색어로 시작하는 방, 이름 가운데에 든 방, 소개에만 든 방 순서이며 그 안에서는 최신순입니다. " +
+                "대소문자를 가리지 않고, 한 글자 검색어는 이름에서만 찾습니다.",
+    )
+    @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
+    @ApiErrorResponses(
+        includeValidationError = true,
+        jwts = [JwtStatus.ACCESS_TOKEN_EXPIRED],
+    )
+    fun getSearchRooms(
+        @Parameter(description = "검색어 (1-100자, 앞뒤 공백은 떼고 찾는다)", required = true)
+        @NotBlank
+        @Pattern(regexp = "(?sU).*[^\\s\\x1C-\\x1F].*", message = "{jakarta.validation.constraints.NotBlank.message}")
+        @Size(max = 100)
+        keyword: String?,
+        @Parameter(description = "이전 응답의 nextCursor (첫 페이지는 생략, 해석할 수 없으면 빈 페이지)") cursor: String?,
+        @Parameter(description = "페이지 크기 (1-100, 기본값 20)") @Min(1) @Max(100) size: Int,
+    ): ApiResponse<CursorPageResponse<SearchRoomResponse>>
 
     @Operation(
         summary = "조직 검색",

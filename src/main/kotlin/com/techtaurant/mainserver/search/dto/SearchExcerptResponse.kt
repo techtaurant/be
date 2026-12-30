@@ -2,7 +2,7 @@ package com.techtaurant.mainserver.search.dto
 
 import io.swagger.v3.oas.annotations.media.Schema
 
-@Schema(description = "글의 부제나 본문, 조직이나 사람의 소개에서 발췌한 글자")
+@Schema(description = "글의 부제나 본문, 방, 조직, 사람의 소개에서 발췌한 글자")
 data class SearchExcerptResponse(
     @field:Schema(
         description =

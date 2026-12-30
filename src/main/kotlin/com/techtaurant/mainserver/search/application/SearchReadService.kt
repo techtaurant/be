@@ -6,12 +6,16 @@ import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMe
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.post.application.PostOrganizationResolver
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
+import com.techtaurant.mainserver.realtime.application.RoomOnlineCounter
+import com.techtaurant.mainserver.room.infrastructure.out.RoomMemberRepository
+import com.techtaurant.mainserver.room.infrastructure.out.RoomRepository
 import com.techtaurant.mainserver.search.dto.SearchCursor
 import com.techtaurant.mainserver.search.dto.SearchExcerptResponse
 import com.techtaurant.mainserver.search.dto.SearchKeyword
 import com.techtaurant.mainserver.search.dto.SearchOrganizationResponse
 import com.techtaurant.mainserver.search.dto.SearchPostResponse
 import com.techtaurant.mainserver.search.dto.SearchResultGroupResponse
+import com.techtaurant.mainserver.search.dto.SearchRoomResponse
 import com.techtaurant.mainserver.search.dto.SearchSummaryResponse
 import com.techtaurant.mainserver.search.dto.SearchUserResponse
 import com.techtaurant.mainserver.search.enums.SearchResultType
@@ -24,6 +28,7 @@ import com.techtaurant.mainserver.user.infrastructure.out.UserFollowRepository
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
 import java.util.UUID
 
 @Service
@@ -31,6 +36,9 @@ import java.util.UUID
 class SearchReadService(
     private val searchMatchRepository: SearchMatchRepository,
     private val postRepository: PostRepository,
+    private val roomRepository: RoomRepository,
+    private val roomMemberRepository: RoomMemberRepository,
+    private val roomOnlineCounter: RoomOnlineCounter,
     private val organizationRepository: OrganizationRepository,
     private val organizationMemberRepository: OrganizationMemberRepository,
     private val organizationFollowRepository: OrganizationFollowRepository,
@@ -50,12 +58,14 @@ class SearchReadService(
     ): SearchSummaryResponse {
         val searchKeyword = SearchKeyword(keyword)
         val postMatches = findSummaryMatches(SearchTargets.post(viewerId), searchKeyword)
+        val roomMatches = findSummaryMatches(SearchTargets.room(), searchKeyword)
         val organizationMatches = findSummaryMatches(SearchTargets.organization(), searchKeyword)
         val userMatches = findSummaryMatches(SearchTargets.user(viewerId), searchKeyword)
         val bestMatchType =
             getBestMatchType(
                 mapOf(
                     SearchResultType.POST to postMatches,
+                    SearchResultType.ROOM to roomMatches,
                     SearchResultType.ORGANIZATION to organizationMatches,
                     SearchResultType.USER to userMatches,
                 ),
@@ -64,6 +74,7 @@ class SearchReadService(
         return SearchSummaryResponse(
             bestMatchType = bestMatchType,
             posts = getResultGroup(postMatches, searchKeyword, ::getPostResponses),
+            rooms = getResultGroup(roomMatches, searchKeyword, ::getRoomResponses),
             organizations = getResultGroup(organizationMatches, searchKeyword, ::getOrganizationResponses),
             users = getResultGroup(userMatches, searchKeyword, ::getUserResponses),
         )
@@ -75,6 +86,12 @@ class SearchReadService(
         size: Int,
         viewerId: UUID?,
     ): CursorPageResponse<SearchPostResponse> = getSearchPage(SearchTargets.post(viewerId), keyword, cursor, size, ::getPostResponses)
+
+    fun getSearchRooms(
+        keyword: String,
+        cursor: String?,
+        size: Int,
+    ): CursorPageResponse<SearchRoomResponse> = getSearchPage(SearchTargets.room(), keyword, cursor, size, ::getRoomResponses)
 
     fun getSearchOrganizations(
         keyword: String,
@@ -151,6 +168,27 @@ class SearchReadService(
                 authorName = post.author.name,
                 organizationName = post.organizationId?.let { organizationNameById[it] },
                 readingMinutes = post.readingMinutes,
+            )
+        }
+    }
+
+    private fun getRoomResponses(
+        roomIds: List<UUID>,
+        keyword: SearchKeyword,
+    ): List<SearchRoomResponse> {
+        if (roomIds.isEmpty()) return emptyList()
+
+        val roomById = roomRepository.findVisibleRoomsByIds(roomIds).associateBy { it.id }
+        val memberCountByRoomId = roomMemberRepository.countMembersByRoomIds(roomIds)
+        val onlineCountByRoomId = roomOnlineCounter.countOnlineUsersByRoomIds(roomIds, Instant.now())
+
+        return roomIds.mapNotNull { roomById[it] }.map { room ->
+            SearchRoomResponse(
+                id = room.id,
+                name = room.name,
+                excerpt = getIntroductionExcerpt(room.description, keyword),
+                memberCount = memberCountByRoomId.getValue(room.id),
+                onlineCount = onlineCountByRoomId.getValue(room.id),
             )
         }
     }
