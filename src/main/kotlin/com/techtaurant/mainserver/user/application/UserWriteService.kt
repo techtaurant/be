@@ -24,11 +24,6 @@ class UserWriteService(
     private val userResponseAssembler: UserResponseAssembler,
     private val userTokenRepository: UserTokenRepository,
 ) {
-    companion object {
-        private const val USER_NAME_UNIQUE_CONSTRAINT = "uk_users_name"
-        private const val USER_HANDLE_UNIQUE_CONSTRAINT = "uk_users_handle"
-    }
-
     @Transactional
     fun updateMe(
         userId: UUID,
@@ -69,10 +64,10 @@ class UserWriteService(
             try {
                 userRepository.save(user)
             } catch (exception: DataIntegrityViolationException) {
-                if (isUniqueConstraintViolation(exception, USER_NAME_UNIQUE_CONSTRAINT)) {
+                if (isUserNameUniqueConstraintViolation(exception)) {
                     throw ApiException(UserStatus.USER_NAME_ALREADY_EXISTS)
                 }
-                if (isUniqueConstraintViolation(exception, USER_HANDLE_UNIQUE_CONSTRAINT)) {
+                if (isUserHandleUniqueConstraintViolation(exception)) {
                     throw ApiException(UserStatus.USER_HANDLE_ALREADY_EXISTS)
                 }
                 throw exception
@@ -146,14 +141,5 @@ class UserWriteService(
         if (currentRole != requestedRole) {
             userTokenRepository.deleteAllByUserId(targetUserId)
         }
-    }
-
-    private fun isUniqueConstraintViolation(
-        exception: DataIntegrityViolationException,
-        constraintName: String,
-    ): Boolean {
-        return generateSequence<Throwable>(exception) { current -> current.cause }
-            .mapNotNull { throwable -> throwable.message }
-            .any { message -> message.contains(constraintName, ignoreCase = true) }
     }
 }

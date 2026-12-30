@@ -15,7 +15,6 @@ class UserUniqueNameService(
     companion object {
         private const val MAX_SAVE_ATTEMPTS = 5
         private const val RANDOM_NAME_LENGTH = 12
-        private const val USER_NAME_UNIQUE_CONSTRAINT = "uk_users_name"
         private val RANDOM_NAME_CHARACTERS = "abcdefghijklmnopqrstuvwxyz0123456789".toCharArray()
         private val secureRandom = SecureRandom()
     }
@@ -46,12 +45,6 @@ class UserUniqueNameService(
 
         val endIndex = trimmedName.offsetByCodePoints(0, User.MAX_NAME_LENGTH)
         return trimmedName.substring(0, endIndex).trimEnd()
-    }
-
-    private fun isUserNameUniqueConstraintViolation(exception: DataIntegrityViolationException): Boolean {
-        return generateSequence<Throwable>(exception) { current -> current.cause }
-            .mapNotNull { throwable -> throwable.message }
-            .any { message -> message.contains(USER_NAME_UNIQUE_CONSTRAINT, ignoreCase = true) }
     }
 
     private fun generateRandomName(): String {
