@@ -57,6 +57,11 @@ class SearchMatchJooqRepository(
         target: SearchTarget,
         keyword: SearchKeyword,
     ): Condition {
+        // PostgreSQL은 FALSE OR 뒤의 IN을 조인으로 바꾸지 못해 맨 위 메시지를 모두 읽는다.
+        if (target.nameFields.isEmpty()) {
+            return if (keyword.isSingleCharacter) DSL.falseCondition() else target.otherMatchCondition(dsl, keyword)
+        }
+
         val nameMatchCondition = anyName(target) { containsIgnoreCase(it, keyword.value) }
         return if (keyword.isSingleCharacter) nameMatchCondition else nameMatchCondition.or(target.otherMatchCondition(dsl, keyword))
     }
@@ -64,11 +69,14 @@ class SearchMatchJooqRepository(
     private fun nameMatchScore(
         target: SearchTarget,
         keyword: SearchKeyword,
-    ): Field<Int> =
-        DSL.`when`(anyName(target) { DSL.lower(it).eq(keyword.value) }, 3)
+    ): Field<Int> {
+        if (target.nameFields.isEmpty()) return DSL.inline(0)
+
+        return DSL.`when`(anyName(target) { DSL.lower(it).eq(keyword.value) }, 3)
             .`when`(anyName(target) { DSL.lower(it).like("${escapeLikeWildcards(keyword.value)}%", LIKE_ESCAPE_CHAR) }, 2)
             .`when`(anyName(target) { containsIgnoreCase(it, keyword.value) }, 1)
             .otherwise(0)
+    }
 
     private fun anyName(
         target: SearchTarget,

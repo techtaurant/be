@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.search.dto
 
+import com.techtaurant.mainserver.message.dto.MessageResponse
 import com.techtaurant.mainserver.search.enums.SearchResultType
 import io.swagger.v3.oas.annotations.media.Schema
 
@@ -12,6 +13,8 @@ data class SearchSummaryResponse(
     val bestMatchType: SearchResultType?,
     @field:Schema(description = "글 묶음")
     val posts: SearchResultGroupResponse<SearchPostResponse>,
+    @field:Schema(description = "메시지 묶음")
+    val messages: SearchResultGroupResponse<MessageResponse>,
     @field:Schema(description = "링크 묶음")
     val links: SearchResultGroupResponse<SearchLinkResponse>,
     @field:Schema(description = "방 묶음")

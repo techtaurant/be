@@ -3,11 +3,13 @@ package com.techtaurant.mainserver.search.infrastructure.out
 import com.techtaurant.mainserver.common.jooq.containsIgnoreCase
 import com.techtaurant.mainserver.jooq.tables.Categories.Companion.CATEGORIES
 import com.techtaurant.mainserver.jooq.tables.Links.Companion.LINKS
+import com.techtaurant.mainserver.jooq.tables.Messages.Companion.MESSAGES
 import com.techtaurant.mainserver.jooq.tables.Organizations.Companion.ORGANIZATIONS
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
 import com.techtaurant.mainserver.jooq.tables.Tags.Companion.TAGS
 import com.techtaurant.mainserver.jooq.tables.UserBans.Companion.USER_BANS
 import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
+import com.techtaurant.mainserver.message.infrastructure.out.MessageConditions
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.room.infrastructure.out.RoomConditions
 import org.jooq.Condition
@@ -34,6 +36,24 @@ object SearchTargets {
                     .or(POSTS.CATEGORY_ID.`in`(categoryIds))
             },
             visibilityCondition = postVisibilityCondition(viewerId),
+        )
+
+    fun message(viewerId: UUID?): SearchTarget =
+        SearchTarget(
+            table = MESSAGES,
+            idField = MESSAGES.ID,
+            createdAtField = MESSAGES.CREATED_AT_UTC,
+            nameFields = emptyList(),
+            otherMatchCondition = { dsl, keyword ->
+                val hit = MESSAGES.`as`("hit")
+                val rootIds =
+                    dsl.select(DSL.coalesce(hit.ROOT_MESSAGE_ID, hit.ID))
+                        .from(hit)
+                        .where(containsIgnoreCase(hit.SEARCH_TEXT, keyword.value))
+                        .and(MessageConditions.visibleReply(viewerId, hit))
+                MESSAGES.ID.`in`(rootIds)
+            },
+            visibilityCondition = MessageConditions.visibleRootMessage(viewerId),
         )
 
     fun link(): SearchTarget =

@@ -3,6 +3,9 @@ package com.techtaurant.mainserver.search.application
 import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.link.application.LinkUrlNormalizer
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
+import com.techtaurant.mainserver.message.application.MessageResponseAssembler
+import com.techtaurant.mainserver.message.dto.MessageResponse
+import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationFollowRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
@@ -39,6 +42,8 @@ import java.util.UUID
 class SearchReadService(
     private val searchMatchRepository: SearchMatchRepository,
     private val postRepository: PostRepository,
+    private val messageRepository: MessageRepository,
+    private val messageResponseAssembler: MessageResponseAssembler,
     private val linkRepository: LinkRepository,
     private val roomRepository: RoomRepository,
     private val roomMemberRepository: RoomMemberRepository,
@@ -62,6 +67,7 @@ class SearchReadService(
     ): SearchSummaryResponse {
         val searchKeyword = SearchKeyword(keyword)
         val postMatches = findSummaryMatches(SearchTargets.post(viewerId), searchKeyword)
+        val messageMatches = findSummaryMatches(SearchTargets.message(viewerId), searchKeyword)
         val linkMatches = findSummaryMatches(SearchTargets.link(), searchKeyword)
         val roomMatches = findSummaryMatches(SearchTargets.room(), searchKeyword)
         val organizationMatches = findSummaryMatches(SearchTargets.organization(), searchKeyword)
@@ -70,6 +76,7 @@ class SearchReadService(
             getBestMatchType(
                 mapOf(
                     SearchResultType.POST to postMatches,
+                    SearchResultType.MESSAGE to messageMatches,
                     SearchResultType.LINK to linkMatches,
                     SearchResultType.ROOM to roomMatches,
                     SearchResultType.ORGANIZATION to organizationMatches,
@@ -80,6 +87,7 @@ class SearchReadService(
         return SearchSummaryResponse(
             bestMatchType = bestMatchType,
             posts = getResultGroup(postMatches, searchKeyword, ::getPostResponses),
+            messages = getResultGroup(messageMatches, searchKeyword) { ids, _ -> getMessageResponses(ids, viewerId) },
             links = getResultGroup(linkMatches, searchKeyword, ::getLinkResponses),
             rooms = getResultGroup(roomMatches, searchKeyword, ::getRoomResponses),
             organizations = getResultGroup(organizationMatches, searchKeyword, ::getOrganizationResponses),
@@ -93,6 +101,14 @@ class SearchReadService(
         size: Int,
         viewerId: UUID?,
     ): CursorPageResponse<SearchPostResponse> = getSearchPage(SearchTargets.post(viewerId), keyword, cursor, size, ::getPostResponses)
+
+    fun getSearchMessages(
+        keyword: String,
+        cursor: String?,
+        size: Int,
+        viewerId: UUID?,
+    ): CursorPageResponse<MessageResponse> =
+        getSearchPage(SearchTargets.message(viewerId), keyword, cursor, size) { ids, _ -> getMessageResponses(ids, viewerId) }
 
     fun getSearchLinks(
         keyword: String,
@@ -183,6 +199,14 @@ class SearchReadService(
                 readingMinutes = post.readingMinutes,
             )
         }
+    }
+
+    private fun getMessageResponses(
+        messageIds: List<UUID>,
+        viewerId: UUID?,
+    ): List<MessageResponse> {
+        val messageById = messageRepository.findByIds(messageIds).associateBy { it.id!! }
+        return messageResponseAssembler.assemble(messageIds.mapNotNull { messageById[it] }, viewerId)
     }
 
     private fun getLinkResponses(
