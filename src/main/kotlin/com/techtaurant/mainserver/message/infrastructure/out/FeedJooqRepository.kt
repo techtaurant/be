@@ -34,11 +34,12 @@ class FeedJooqRepository(
         limit: Int,
         followerId: UUID?,
     ): List<FeedCursor> {
+        val countField = countFieldOf(sort)
         val messages =
-            MessageConditions.visibleRootMessage(viewerId)
+            MessageConditions.visibleRootMessage(viewerId, shouldCheckBanPerMessage = countField != null && followerId == null)
                 .and(isKindIn(kinds))
                 .and(isCreatedWithin(period))
-                .and(isAfter(cursor, countFieldOf(sort)))
+                .and(isAfter(cursor, countField))
         if (followerId == null) {
             return findMessageCursors(messages, sort, limit)
         }

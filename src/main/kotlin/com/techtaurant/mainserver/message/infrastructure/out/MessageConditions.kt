@@ -16,7 +16,8 @@ object MessageConditions {
     fun visibleRootMessage(
         viewerId: UUID?,
         messages: Messages = MESSAGES,
-    ): Condition = isRootShownTo(viewerId?.let { DSL.value(it) }, messages)
+        shouldCheckBanPerMessage: Boolean = false,
+    ): Condition = isRootShownTo(viewerId?.let { DSL.value(it) }, messages, shouldCheckBanPerMessage)
 
     /** 여러 사람의 것을 한 번에 셀 때는 [viewerId]에 보는 사람의 ID 열을 넘긴다. */
     fun visibleRootMessage(viewerId: Field<UUID?>): Condition = isRootShownTo(viewerId, MESSAGES)
@@ -24,9 +25,10 @@ object MessageConditions {
     private fun isRootShownTo(
         viewerId: Field<UUID?>?,
         messages: Messages,
+        shouldCheckBanPerMessage: Boolean = false,
     ): Condition =
         messages.PARENT_MESSAGE_ID.isNull
-            .and(isShownTo(viewerId, messages))
+            .and(isShownTo(viewerId, messages, shouldCheckBanPerMessage))
             .and(messages.POST_ID.isNull.or(belongsToVisiblePost(viewerId, messages)))
 
     /** 그 행을 지우지 않았고 차단한 사람이 쓰지 않았는지만 본다. 종류와 맨 위 메시지는 확인하지 않는다. */
@@ -38,7 +40,8 @@ object MessageConditions {
     private fun isShownTo(
         viewerId: Field<UUID?>?,
         messages: Messages,
-    ): Condition = messages.DELETED_AT_UTC.isNull.and(isNotBannedBy(viewerId, messages.AUTHOR_ID))
+        shouldCheckBanPerMessage: Boolean = false,
+    ): Condition = messages.DELETED_AT_UTC.isNull.and(isNotBannedBy(viewerId, messages.AUTHOR_ID, shouldCheckBanPerMessage))
 
     // visibleToViewerCondition은 보는 사람을 넘기면 내 비공개 글도 남긴다. 그래서 공개한 글만 고르는 데 쓰고 차단은 따로 본다.
     private fun belongsToVisiblePost(
@@ -58,12 +61,13 @@ object MessageConditions {
     private fun isNotBannedBy(
         viewerId: Field<UUID?>?,
         authorId: Field<UUID?>,
+        shouldCheckBanPerMessage: Boolean = false,
     ): Condition {
         if (viewerId == null) {
             return DSL.noCondition()
         }
-        return DSL.notExists(
-            DSL.selectOne().from(USER_BANS).where(USER_BANS.USER_ID.eq(viewerId)).and(USER_BANS.BANNED_USER_ID.eq(authorId)),
-        )
+        val bans = DSL.selectOne().from(USER_BANS).where(USER_BANS.USER_ID.eq(viewerId)).and(USER_BANS.BANNED_USER_ID.eq(authorId))
+        // offset(0)이 없으면 PostgreSQL이 동점 구간의 남은 행을 거의 없다고 보고, 차단을 조인한 뒤 전부 정렬한다.
+        return DSL.notExists(if (shouldCheckBanPerMessage) bans.offset(0) else bans)
     }
 }
