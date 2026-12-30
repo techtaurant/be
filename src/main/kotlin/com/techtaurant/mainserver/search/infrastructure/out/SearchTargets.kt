@@ -4,9 +4,11 @@ import com.techtaurant.mainserver.common.jooq.containsIgnoreCase
 import com.techtaurant.mainserver.jooq.tables.Categories.Companion.CATEGORIES
 import com.techtaurant.mainserver.jooq.tables.Organizations.Companion.ORGANIZATIONS
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
+import com.techtaurant.mainserver.jooq.tables.Tags.Companion.TAGS
 import com.techtaurant.mainserver.jooq.tables.UserBans.Companion.USER_BANS
 import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.room.infrastructure.out.RoomConditions
 import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.impl.DSL
@@ -31,6 +33,16 @@ object SearchTargets {
                     .or(POSTS.CATEGORY_ID.`in`(categoryIds))
             },
             visibilityCondition = postVisibilityCondition(viewerId),
+        )
+
+    fun room(): SearchTarget =
+        SearchTarget(
+            table = TAGS,
+            idField = TAGS.ID,
+            createdAtField = TAGS.CREATED_AT_UTC,
+            nameFields = listOf(TAGS.NAME),
+            otherMatchCondition = { _, keyword -> containsIgnoreCase(TAGS.DESCRIPTION, keyword.value) },
+            visibilityCondition = RoomConditions.visibleRoom(),
         )
 
     fun organization(): SearchTarget =

@@ -5,6 +5,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.jooq.EnumType
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver
 import org.springframework.jdbc.core.JdbcTemplate
@@ -96,6 +98,45 @@ class FlywayMigrationValidationTest : IntegrationTest() {
     fun postSubtitleSearchIndex_migration_createsConcurrentlyInSingleStatement() {
         // Given
         val indexName = "idx_posts_subtitle_lower_bigm"
+        val migrations = PathMatchingResourcePatternResolver().getResources("classpath*:db/migration/V*__*.sql")
+
+        // When
+        val statements =
+            migrations.map { it.getContentAsString(Charsets.UTF_8) }
+                .filter { indexName in it }
+                .flatMap { it.replace(Regex("--[^\\n]*"), "").split(';') }
+                .map { it.trim().replace(Regex("\\s+"), " ") }
+                .filter { it.isNotEmpty() }
+
+        // Then
+        assertThat(statements).singleElement().asString().startsWithIgnoringCase("CREATE INDEX CONCURRENTLY $indexName ")
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = ["name", "description"])
+    @DisplayName("방 이름과 소개 검색 색인은 각 칸을 소문자로 바꿔 담는 유효한 pg_bigm 색인이다")
+    fun roomSearchIndex_afterMigration_isValidForLowercaseColumn(column: String) {
+        // Given
+        val indexName = "idx_tags_${column}_lower_bigm"
+
+        // When
+        val definitions =
+            jdbcTemplate.queryForList(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = to_regclass(?) AND indisvalid",
+                String::class.java,
+                indexName,
+            )
+
+        // Then
+        assertThat(definitions).containsExactly("CREATE INDEX $indexName ON public.tags USING gin (lower(($column)::text) gin_bigm_ops)")
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = ["name", "description"])
+    @DisplayName("방 이름과 소개 검색 색인은 각각 IF NOT EXISTS 없이 CREATE INDEX CONCURRENTLY 한 문장으로 만든다")
+    fun roomSearchIndex_migration_createsConcurrentlyInSingleStatement(column: String) {
+        // Given
+        val indexName = "idx_tags_${column}_lower_bigm"
         val migrations = PathMatchingResourcePatternResolver().getResources("classpath*:db/migration/V*__*.sql")
 
         // When

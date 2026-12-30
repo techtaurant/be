@@ -234,7 +234,13 @@ class SearchSummaryIntegrationTest : IntegrationTest() {
 
         // Then
         val expectedSummary =
-            mapOf("bestMatchType" to null, "posts" to EMPTY_GROUP, "organizations" to EMPTY_GROUP, "users" to EMPTY_GROUP)
+            mapOf(
+                "bestMatchType" to null,
+                "posts" to EMPTY_GROUP,
+                "rooms" to EMPTY_GROUP,
+                "organizations" to EMPTY_GROUP,
+                "users" to EMPTY_GROUP,
+            )
         response.body("data", equalTo(expectedSummary))
     }
 
@@ -367,7 +373,7 @@ class SearchSummaryIntegrationTest : IntegrationTest() {
             .body("$API_DOCS_PATH.operationId", equalTo("getSearchSummary"))
             .body("$API_DOCS_PATH.parameters.find { it.name == 'keyword' }.required", equalTo(true))
             .body("$API_DOCS_PATH.responses.'400'.content.'application/json'.examples.validation_error.value.status", equalTo(400))
-            .body("components.schemas.SearchSummaryResponse.required", containsInAnyOrder("posts", "organizations", "users"))
+            .body("components.schemas.SearchSummaryResponse.required", containsInAnyOrder("posts", "rooms", "organizations", "users"))
     }
 
     private fun countQueriesWaitingForThisTransaction(): Int =
