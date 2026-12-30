@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.search.infrastructure.out
 
 import com.techtaurant.mainserver.common.jooq.containsIgnoreCase
+import com.techtaurant.mainserver.jooq.tables.Categories.Companion.CATEGORIES
 import com.techtaurant.mainserver.jooq.tables.Organizations.Companion.ORGANIZATIONS
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
 import com.techtaurant.mainserver.jooq.tables.UserBans.Companion.USER_BANS
@@ -18,7 +19,17 @@ object SearchTargets {
             idField = POSTS.ID,
             createdAtField = POSTS.CREATED_AT_UTC,
             nameFields = listOf(POSTS.TITLE),
-            otherMatchCondition = { keyword -> containsIgnoreCase(POSTS.CONTENT, keyword.value) },
+            otherMatchCondition = { dsl, keyword ->
+                val categoryIds =
+                    dsl.select(CATEGORIES.ID)
+                        .from(CATEGORIES)
+                        .where(containsIgnoreCase(CATEGORIES.PATH, keyword.value))
+                        .fetch(CATEGORIES.ID)
+
+                containsIgnoreCase(POSTS.CONTENT, keyword.value)
+                    .or(containsIgnoreCase(POSTS.SUBTITLE, keyword.value))
+                    .or(POSTS.CATEGORY_ID.`in`(categoryIds))
+            },
             visibilityCondition = postVisibilityCondition(viewerId),
         )
 
@@ -28,7 +39,7 @@ object SearchTargets {
             idField = ORGANIZATIONS.ID,
             createdAtField = ORGANIZATIONS.CREATED_AT_UTC,
             nameFields = listOf(ORGANIZATIONS.NAME),
-            otherMatchCondition = { keyword -> containsIgnoreCase(ORGANIZATIONS.DESCRIPTION, keyword.value) },
+            otherMatchCondition = { _, keyword -> containsIgnoreCase(ORGANIZATIONS.DESCRIPTION, keyword.value) },
             visibilityCondition = DSL.noCondition(),
         )
 
@@ -38,12 +49,13 @@ object SearchTargets {
             idField = USERS.ID,
             createdAtField = USERS.CREATED_AT_UTC,
             nameFields = listOf(USERS.NAME, USERS.HANDLE),
-            otherMatchCondition = { keyword -> containsIgnoreCase(USERS.BIO, keyword.value) },
+            otherMatchCondition = { _, keyword -> containsIgnoreCase(USERS.BIO, keyword.value) },
             visibilityCondition = notBannedCondition(viewerId, USERS.ID),
         )
 
     private fun postVisibilityCondition(viewerId: UUID?): Condition =
-        POSTS.STATUS.eq(PostStatusEnum.PUBLISHED).and(notBannedCondition(viewerId, POSTS.AUTHOR_ID))
+        POSTS.STATUS.eq(DSL.inline(PostStatusEnum.PUBLISHED, POSTS.STATUS.dataType))
+            .and(notBannedCondition(viewerId, POSTS.AUTHOR_ID))
 
     private fun notBannedCondition(
         viewerId: UUID?,

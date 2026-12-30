@@ -9,7 +9,12 @@ data class SearchPostResponse(
     val id: UUID,
     @field:Schema(description = "게시물 제목")
     val title: String,
-    @field:Schema(description = "본문에서 자른 글자 (본문이 비었으면 null)", nullable = true)
+    @field:Schema(
+        description =
+            "부제가 있고 제목이나 부제에 검색어가 있으면 부제를 보여 준다. " +
+                "그 외에는 본문 평문의 일치 부분, 부제 전체, 본문 평문 앞 130자 순으로 고른다. 부제와 본문 평문이 모두 없으면 null",
+        nullable = true,
+    )
     val excerpt: SearchExcerptResponse?,
     @field:Schema(description = "작성자 이름")
     val authorName: String,
