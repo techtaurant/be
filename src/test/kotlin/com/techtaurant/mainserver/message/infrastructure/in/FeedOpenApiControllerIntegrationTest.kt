@@ -400,18 +400,31 @@ class FeedOpenApiControllerIntegrationTest : IntegrationTest() {
 
     // 고르지 않은 메시지를 고른 메시지 사이에 둬, 다음 쪽에서 조건을 빠뜨리면 끼어들게 한다.
     @ParameterizedTest
-    @ValueSource(strings = ["LATEST", "LIKE"])
+    @EnumSource(FeedSortType::class)
     @DisplayName("종류와 기간을 건 채 끝까지 이어 읽으면 고른 메시지만 빠지거나 겹치지 않고 온다")
-    fun getFeedMessages_kindsAndPeriodWhilePaging_returnsEveryMessageOnce(sort: String) {
+    fun getFeedMessages_kindsAndPeriodWhilePaging_returnsEveryMessageOnce(sort: FeedSortType) {
         // Given
         val messageIds =
             (1L..5L).map { day ->
                 val createdAt = Instant.now().minus(day, ChronoUnit.DAYS)
-                saveMessage(kind = MessageKind.LINK, linkId = saveLink(), likeCount = -day, createdAt = createdAt)
-                saveMessage(likeCount = -day, createdAt = createdAt.minus(7, ChronoUnit.DAYS))
-                saveMessage(likeCount = -day, createdAt = createdAt)
+
+                fun saveCounted(
+                    createdAt: Instant,
+                    kind: MessageKind = MessageKind.MESSAGE,
+                    linkId: UUID? = null,
+                ) = saveMessage(
+                    kind = kind,
+                    linkId = linkId,
+                    likeCount = -day,
+                    replyCount = -day,
+                    viewCount = -day,
+                    createdAt = createdAt,
+                )
+                saveCounted(createdAt, MessageKind.LINK, saveLink())
+                saveCounted(createdAt.minus(7, ChronoUnit.DAYS))
+                saveCounted(createdAt)
             }
-        val filters = arrayOf("kinds" to "MESSAGE,LINE", "period" to "WEEK", "sort" to sort)
+        val filters = arrayOf("kinds" to "MESSAGE,LINE", "period" to "WEEK", "sort" to sort.name)
 
         // When
         val pages = mutableListOf(getFeed(*filters, size = 2))
@@ -421,6 +434,61 @@ class FeedOpenApiControllerIntegrationTest : IntegrationTest() {
 
         // Then
         assertThat(pages.map { messageIdsOf(it) }).isEqualTo(messageIds.chunked(2))
+    }
+
+    // 볼 수 없는 메시지를 볼 수 있는 메시지와 같은 수, 같은 시각에 둬 어느 쪽 경계에서든 끼어들 수 있게 한다.
+    @ParameterizedTest
+    @EnumSource(FeedSortType::class)
+    @DisplayName("차단한 사람이 있는 채 동점, 0, 0보다 작은 수를 끝까지 이어 읽으면 볼 수 있는 메시지만 순서대로 한 번씩 온다")
+    fun getFeedMessages_bannedUserWhilePaging_returnsEveryVisibleMessageOnce(sort: FeedSortType) {
+        // Given
+        val bannedUser = userRepository.saveTestUser()
+        userBanRepository.save(UserBan(user = viewer, bannedUser = bannedUser))
+        val publishedPostId = savePost(PostStatusEnum.PUBLISHED)
+        val bannedUserPostId = savePost(PostStatusEnum.PUBLISHED, postAuthor = bannedUser)
+        val privatePostId = savePost(PostStatusEnum.PRIVATE)
+        val visibleIds =
+            listOf(1L, 0L, -1L).flatMap { count ->
+                listOf(0L, 10L).flatMap { minute ->
+                    fun saveCounted(
+                        postId: UUID? = null,
+                        messageAuthor: User = author,
+                        deletedAt: Instant? = null,
+                    ) = saveMessage(
+                        minute = minute,
+                        author = messageAuthor,
+                        kind = if (postId == null) MessageKind.MESSAGE else MessageKind.LINE,
+                        postId = postId,
+                        likeCount = count,
+                        replyCount = count,
+                        viewCount = count,
+                        deletedAt = deletedAt,
+                    )
+                    saveCounted(messageAuthor = bannedUser)
+                    saveCounted(postId = bannedUserPostId)
+                    saveCounted(postId = privatePostId)
+                    saveCounted(deletedAt = Instant.now())
+                    listOf(saveCounted(), saveCounted(), saveCounted(postId = publishedPostId))
+                }
+            }
+        val countOf =
+            mapOf<FeedSortType, (Message) -> Long>(
+                FeedSortType.LATEST to { 0 },
+                FeedSortType.VIEW to { it.viewCount },
+                FeedSortType.LIKE to { it.likeCount },
+                FeedSortType.COMMENT to { it.replyCount },
+            ).getValue(sort)
+        val order = compareByDescending(countOf).thenByDescending { it.createdAt }.thenByDescending { it.id.toString() }
+        val expectedIds = messageRepository.findByIds(visibleIds).sortedWith(order).map { it.id }
+
+        // When
+        val pages = mutableListOf(getFeed("sort" to sort.name, user = viewer, size = 2))
+        while (pages.last().path("data.hasNext") && pages.size <= visibleIds.size) {
+            pages += getFeed("sort" to sort.name, user = viewer, cursor = pages.last().path("data.nextCursor"), size = 2)
+        }
+
+        // Then
+        assertThat(pages.flatMap { messageIdsOf(it) }).isEqualTo(expectedIds)
     }
 
     @Test
@@ -606,8 +674,10 @@ class FeedOpenApiControllerIntegrationTest : IntegrationTest() {
     private fun saveLink(): UUID =
         linkRepository.save(Link(title = "링크", url = "https://example.com/${UUID.randomUUID()}", summary = "요약")).id!!
 
-    private fun savePost(status: PostStatusEnum): UUID =
-        postRepository.save(Post(title = "글", content = "본문", author = author, status = status)).id!!
+    private fun savePost(
+        status: PostStatusEnum,
+        postAuthor: User = author,
+    ): UUID = postRepository.save(Post(title = "글", content = "본문", author = postAuthor, status = status)).id!!
 
     // DB가 저장하는 자릿수를 모두 채워, 커서가 시각을 줄여 담으면 이어 읽을 때 드러나게 한다.
     private fun createdAtOf(minute: Long): Instant = Instant.parse("2026-12-01T10:00:00.123456Z").plusSeconds(minute * 60)
