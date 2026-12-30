@@ -6,6 +6,7 @@ import org.jooq.EnumType
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver
@@ -110,6 +111,32 @@ class FlywayMigrationValidationTest : IntegrationTest() {
 
         // Then
         assertThat(statements).singleElement().asString().startsWithIgnoringCase("CREATE INDEX CONCURRENTLY $indexName ")
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(
+        "title, lower((title)::text)",
+        "summary, lower(summary)",
+        "canonical_url, lower(SUBSTRING(canonical_url FROM 9))",
+    )
+    @DisplayName("링크 검색 색인은 제목, 설명, https://를 뺀 주소를 소문자로 담는 유효한 pg_bigm 색인이다")
+    fun linkSearchIndex_afterMigration_isValidForSearchExpression(
+        column: String,
+        expression: String,
+    ) {
+        // Given
+        val indexName = "idx_links_${column}_lower_bigm"
+
+        // When
+        val definitions =
+            jdbcTemplate.queryForList(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = to_regclass(?) AND indisvalid",
+                String::class.java,
+                indexName,
+            )
+
+        // Then
+        assertThat(definitions).containsExactly("CREATE INDEX $indexName ON public.links USING gin ($expression gin_bigm_ops)")
     }
 
     @ParameterizedTest(name = "{0}")
