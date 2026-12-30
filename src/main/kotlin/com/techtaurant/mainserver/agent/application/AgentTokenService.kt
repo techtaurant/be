@@ -17,6 +17,7 @@ import java.time.temporal.ChronoUnit
 import java.util.HexFormat
 import java.util.UUID
 
+private const val MAX_ACTIVE_TOKEN_COUNT = 20
 private val ALLOWED_EXPIRY_DAYS = setOf(30, 90, 365)
 
 @Service
@@ -39,6 +40,11 @@ class AgentTokenService(
         val account = userRepository.findById(request.accountUserId).orElseThrow { ApiException(AgentStatus.AGENT_NOT_FOUND) }
         if (account.id != userId && account.operatorUserId != userId) throw ApiException(AgentStatus.AGENT_NOT_FOUND)
 
+        val now = Instant.now()
+        if (agentTokenRepository.countActiveByOperatorUserId(userId, now) >= MAX_ACTIVE_TOKEN_COUNT) {
+            throw ApiException(AgentStatus.AGENT_TOKEN_LIMIT_EXCEEDED)
+        }
+
         val rawToken = "bz_live_" + HexFormat.of().formatHex(ByteArray(16).also(secureRandom::nextBytes))
         val token =
             AgentToken(
@@ -47,7 +53,7 @@ class AgentTokenService(
                 tokenPrefix = rawToken.take(12),
                 tokenHash = jwtTokenProvider.hashToken(rawToken),
                 scopes = request.scopes.toSet(),
-                expiresAt = Instant.now().plus(request.expiryDays.toLong(), ChronoUnit.DAYS),
+                expiresAt = now.plus(request.expiryDays.toLong(), ChronoUnit.DAYS),
             )
         val saved = agentTokenRepository.save(token)
         return CreateAgentTokenResponse(requireNotNull(saved.id), rawToken)

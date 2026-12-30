@@ -4,15 +4,34 @@ import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.agent.entity.AgentToken
 import com.techtaurant.mainserver.agent.enums.AgentTokenScope
 import com.techtaurant.mainserver.jooq.tables.AgentTokens.Companion.AGENT_TOKENS
+import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
 import com.techtaurant.mainserver.jooq.tables.records.AgentTokensRecord
 import org.jooq.DSLContext
 import org.springframework.stereotype.Repository
+import java.time.Instant
 import java.time.ZoneOffset
+import java.util.UUID
 
 @Repository
 class AgentTokenJooqRepository(
     private val dsl: DSLContext,
 ) : AgentTokenRepository {
+    override fun countActiveByOperatorUserId(
+        operatorUserId: UUID,
+        now: Instant,
+    ): Int {
+        val accountIds =
+            dsl.select(USERS.ID)
+                .from(USERS)
+                .where(USERS.ID.eq(operatorUserId).or(USERS.OPERATOR_USER_ID.eq(operatorUserId)))
+        return dsl.fetchCount(
+            AGENT_TOKENS,
+            AGENT_TOKENS.ACCOUNT_USER_ID.`in`(accountIds)
+                .and(AGENT_TOKENS.REVOKED_AT_UTC.isNull)
+                .and(AGENT_TOKENS.EXPIRES_AT_UTC.gt(now.atOffset(ZoneOffset.UTC))),
+        )
+    }
+
     override fun save(token: AgentToken): AgentToken =
         dsl.insertInto(AGENT_TOKENS)
             .set(AGENT_TOKENS.ID, token.id ?: UuidCreator.getTimeOrderedEpoch())
