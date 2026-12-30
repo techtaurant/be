@@ -265,7 +265,7 @@ class RoomUnreadCountRealtimeIntegrationTest : RealtimeIntegrationTest() {
         messageId: UUID,
         connectedUsers: List<User>,
     ): Int {
-        val registry = RealtimeConnectionRegistry(RealtimeProperties()) { it.run() }
+        val registry = RealtimeConnectionRegistry(RealtimeProperties(), RoomOnlineCounter()) { it.run() }
         connectedUsers.forEach { registry.openConnection(it.id!!, UUID.randomUUID()) }
         val afterCommitTasks = mutableListOf<Runnable>()
         val broadcaster = RealtimeEventBroadcaster(registry)

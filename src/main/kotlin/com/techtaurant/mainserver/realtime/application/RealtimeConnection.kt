@@ -30,6 +30,7 @@ class RealtimeConnection(
                 outputMessage.headers.setConnection("close")
             }
         }
+    var sentOnlineCount: Int? = null
     private val pendingEvents = ArrayDeque<SseEmitter.SseEventBuilder>()
     private var isSending = false
     private var isClosed = false

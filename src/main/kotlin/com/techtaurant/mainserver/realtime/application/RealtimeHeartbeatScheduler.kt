@@ -9,5 +9,8 @@ class RealtimeHeartbeatScheduler(
     private val realtimeConnectionRegistry: RealtimeConnectionRegistry,
 ) {
     @Scheduled(fixedRate = 20_000L, scheduler = REALTIME_HEARTBEAT_TASK_SCHEDULER)
-    fun sendHeartbeats() = realtimeConnectionRegistry.sendHeartbeats()
+    fun sendHeartbeats() {
+        realtimeConnectionRegistry.sendHeartbeats()
+        realtimeConnectionRegistry.sendRoomOnlineCounts()
+    }
 }

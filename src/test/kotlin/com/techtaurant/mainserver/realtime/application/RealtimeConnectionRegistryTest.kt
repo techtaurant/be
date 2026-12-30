@@ -20,7 +20,7 @@ class RealtimeConnectionRegistryTest {
     @DisplayName("서버 한도를 넘은 사용자의 연결만 거절하고 하나가 닫히면 다시 연다")
     fun openConnection_serverLimitExceeded_rejectsUntilConnectionCloses() {
         // Given
-        val registry = RealtimeConnectionRegistry(RealtimeProperties(maxConnections = 3)) { it.run() }
+        val registry = RealtimeConnectionRegistry(RealtimeProperties(maxConnections = 3), RoomOnlineCounter()) { it.run() }
         val connections = List(3) { registry.openForNewUser() }
 
         // When & Then
@@ -40,7 +40,7 @@ class RealtimeConnectionRegistryTest {
         try {
             repeat(500) {
                 // Given
-                val registry = RealtimeConnectionRegistry(RealtimeProperties(maxConnections = 1)) { it.run() }
+                val registry = RealtimeConnectionRegistry(RealtimeProperties(maxConnections = 1), RoomOnlineCounter()) { it.run() }
                 val startTogether = CyclicBarrier(2)
                 val openConnection =
                     Callable {
@@ -64,7 +64,7 @@ class RealtimeConnectionRegistryTest {
     @DisplayName("서버가 종료되면 열린 연결을 모두 닫는다")
     fun applicationContextClosed_openConnections_closesAll() {
         // Given
-        val registry = RealtimeConnectionRegistry(RealtimeProperties()) { it.run() }
+        val registry = RealtimeConnectionRegistry(RealtimeProperties(), RoomOnlineCounter()) { it.run() }
         val applicationContext = AnnotationConfigApplicationContext()
         applicationContext.registerBean(RealtimeConnectionRegistry::class.java, Supplier { registry })
         applicationContext.refresh()

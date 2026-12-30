@@ -29,7 +29,7 @@ interface RoomReadControllerDocs {
         @Parameter(description = "페이지 크기 (1-100, 기본값 20)") @Min(1) @Max(100) size: Int,
     ): ApiResponse<CursorPageResponse<RoomResponse>>
 
-    @Operation(summary = "방 상세 조회", description = "방의 이름, 소개, 참여자 수를 조회합니다. 목록에 나오지 않는 방도 조회할 수 있습니다.")
+    @Operation(summary = "방 상세 조회", description = "방의 이름, 소개, 참여자 수, 지금 그 방 화면을 연 사람 수를 조회합니다. 목록에 나오지 않는 방도 조회할 수 있습니다.")
     @SwaggerApiResponse(responseCode = "200", description = "방 상세 조회 성공")
     @ApiErrorResponses(rooms = [RoomStatus.ROOM_NOT_FOUND], includeValidationError = true)
     fun getRoom(

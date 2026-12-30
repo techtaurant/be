@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.notification.dto.NotificationUnreadCountResponse
 import com.techtaurant.mainserver.realtime.dto.EmptyEventResponse
 import com.techtaurant.mainserver.realtime.dto.MessageCreatedPayload
+import com.techtaurant.mainserver.realtime.dto.RoomOnlineCountPayload
 import com.techtaurant.mainserver.realtime.dto.RoomUnreadCountPayload
 import com.techtaurant.mainserver.realtime.enums.RealtimeStatus
 import io.swagger.v3.oas.annotations.Operation
@@ -27,6 +28,7 @@ interface EventStreamControllerDocs {
                 "안 읽은 알림 수가 바뀌면 notification-unread-count-changed로 지금 수를 보냅니다. " +
                 "지금 보는 방, 글, 링크의 대화에 새 메시지나 답글이 생기면 message-created로 ID를 보냅니다. " +
                 "참여한 방에 새 메시지가 올라오거나 내가 그 방을 읽으면 room-unread-count-changed로 방의 지금 안 읽은 수를 보냅니다. " +
+                "방 화면을 열면 room-online-count-changed로 그 방 화면을 연 로그인 사용자 수를 바로 보내고, 수가 바뀌면 심장 박동 때 다시 보냅니다. " +
                 "화면이 바뀌면 같은 connectionId와 새 화면의 ID로 다시 엽니다. " +
                 "서버는 30분 안팎이 지나면 연결을 정상 종료하고, 브라우저는 retry로 받은 간격 뒤에 다시 연결합니다.",
     )
@@ -43,6 +45,7 @@ interface EventStreamControllerDocs {
                             NotificationUnreadCountResponse::class,
                             MessageCreatedPayload::class,
                             RoomUnreadCountPayload::class,
+                            RoomOnlineCountPayload::class,
                         ],
                     ),
             ),
