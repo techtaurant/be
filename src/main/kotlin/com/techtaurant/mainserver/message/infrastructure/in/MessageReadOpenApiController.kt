@@ -4,6 +4,7 @@ import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.message.application.MessageReadService
 import com.techtaurant.mainserver.message.application.MessageReplyReadService
+import com.techtaurant.mainserver.message.application.MessageViewService
 import com.techtaurant.mainserver.message.dto.MessageResponse
 import com.techtaurant.mainserver.message.dto.MessageThreadResponse
 import com.techtaurant.mainserver.security.SecurityConstants
@@ -13,6 +14,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -24,6 +26,7 @@ import java.util.UUID
 class MessageReadOpenApiController(
     private val messageReadService: MessageReadService,
     private val messageReplyReadService: MessageReplyReadService,
+    private val messageViewService: MessageViewService,
 ) : MessageReadOpenApiControllerDocs {
     @GetMapping("/{messageId}")
     override fun getMessage(
@@ -46,4 +49,13 @@ class MessageReadOpenApiController(
         @RequestParam(required = false) revealedReplyId: UUID?,
         @AuthenticationPrincipal viewerId: UUID?,
     ): ApiResponse<MessageThreadResponse> = ApiResponse.ok(messageReadService.getMessageThread(messageId, viewerId, revealedReplyId))
+
+    @PostMapping("/{messageId}/view-logs")
+    override fun recordMessageView(
+        @PathVariable messageId: UUID,
+        @AuthenticationPrincipal viewerId: UUID?,
+    ): ApiResponse<Unit> {
+        messageViewService.recordView(messageId, viewerId)
+        return ApiResponse.ok(Unit)
+    }
 }

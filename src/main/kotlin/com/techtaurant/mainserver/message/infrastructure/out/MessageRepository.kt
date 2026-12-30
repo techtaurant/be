@@ -36,6 +36,10 @@ interface MessageRepository {
         difference: Long,
     )
 
+    fun incrementViewCount(id: UUID)
+
+    fun incrementRepresentativeViewCount(postId: UUID)
+
     fun findById(id: UUID): Message?
 
     fun findByIdForUpdate(id: UUID): Message?
