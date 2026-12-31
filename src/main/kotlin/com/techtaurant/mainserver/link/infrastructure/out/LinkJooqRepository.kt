@@ -174,12 +174,29 @@ class LinkJooqRepository(
             .execute()
     }
 
-    override fun failPreview(attempt: LinkPreviewAttempt) {
+    override fun failPreview(attempt: LinkPreviewAttempt) = failPreviews(currentAttempt(attempt))
+
+    private fun failPreviews(condition: Condition) {
         dsl.update(LINKS)
             .set(LINKS.PREVIEW_STATUS, LinkPreviewStatus.FAILED)
             .set(LINKS.UPDATED_AT_UTC, databaseNow)
-            .where(currentAttempt(attempt))
+            .where(condition)
             .execute()
+    }
+
+    override fun preparePreviewRetries(limit: Int): List<UUID> {
+        val (exhausted, retryable) =
+            dsl.select(LINKS.ID, LINKS.PREVIEW_ATTEMPT_COUNT)
+                .from(LINKS)
+                .where(previewDue())
+                .orderBy(LINKS.CREATED_AT_UTC)
+                .limit(limit)
+                .fetch()
+                .partition { requireNotNull(it.value2()) >= MAX_ATTEMPTS }
+        if (exhausted.isNotEmpty()) {
+            failPreviews(previewDue().and(LINKS.ID.`in`(exhausted.map { it.value1() })))
+        }
+        return retryable.map { requireNotNull(it.value1()) }
     }
 
     override fun delete(link: Link) {

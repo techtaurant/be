@@ -98,6 +98,7 @@ val IDX_LINK_VIEW_LOG_CREATED_UTC: Index = Internal.createIndex(DSL.name("idx_li
 val IDX_LINK_VIEW_LOG_LINK_CREATED: Index = Internal.createIndex(DSL.name("idx_link_view_log_link_created"), LinkViewLog.LINK_VIEW_LOG, arrayOf(LinkViewLog.LINK_VIEW_LOG.LINK_ID, LinkViewLog.LINK_VIEW_LOG.CREATED_AT.desc()), false)
 val IDX_LINK_VIEW_LOG_LINK_CREATED_UTC: Index = Internal.createIndex(DSL.name("idx_link_view_log_link_created_utc"), LinkViewLog.LINK_VIEW_LOG, arrayOf(LinkViewLog.LINK_VIEW_LOG.LINK_ID, LinkViewLog.LINK_VIEW_LOG.CREATED_AT_UTC.desc()), false)
 val IDX_LINKS_CREATED_AT_UTC_ID: Index = Internal.createIndex(DSL.name("idx_links_created_at_utc_id"), Links.LINKS, arrayOf(Links.LINKS.CREATED_AT_UTC.desc(), Links.LINKS.ID.desc()), false)
+val IDX_LINKS_PREVIEW_STATUS_PENDING: Index = Internal.createIndex(DSL.name("idx_links_preview_status_pending"), Links.LINKS, arrayOf(Links.LINKS.CREATED_AT_UTC), false)
 val IDX_LINKS_PUBLISHED_AT: Index = Internal.createIndex(DSL.name("idx_links_published_at"), Links.LINKS, arrayOf(Links.LINKS.PUBLISHED_AT.desc()), false)
 val IDX_LINKS_PUBLISHED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_links_published_at_utc"), Links.LINKS, arrayOf(Links.LINKS.PUBLISHED_AT_UTC.desc()), false)
 val IDX_LINKS_REGISTRANT_USER_ID_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_links_registrant_user_id_created_at_utc"), Links.LINKS, arrayOf(Links.LINKS.REGISTRANT_USER_ID, Links.LINKS.CREATED_AT_UTC), false)

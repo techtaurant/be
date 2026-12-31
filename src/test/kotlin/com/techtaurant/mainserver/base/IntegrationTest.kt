@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.base
 
 import com.techtaurant.mainserver.link.application.LinkCanonicalUrlBackfillScheduler
+import com.techtaurant.mainserver.link.application.LinkPreviewRetryScheduler
 import com.techtaurant.mainserver.link.application.PublicWebPageFetcher
 import com.techtaurant.mainserver.sitemap.application.SitemapScheduler
 import io.restassured.RestAssured
@@ -29,6 +30,8 @@ abstract class IntegrationTest {
     @MockitoBean private lateinit var sitemapScheduler: SitemapScheduler
 
     @MockitoBean private lateinit var linkCanonicalUrlBackfillScheduler: LinkCanonicalUrlBackfillScheduler
+
+    @MockitoBean private lateinit var linkPreviewRetryScheduler: LinkPreviewRetryScheduler
 
     @MockitoBean protected lateinit var pageFetcher: PublicWebPageFetcher
 
