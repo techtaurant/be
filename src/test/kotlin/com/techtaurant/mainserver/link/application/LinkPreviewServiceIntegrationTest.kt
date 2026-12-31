@@ -79,6 +79,24 @@ class LinkPreviewServiceIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("제목과 설명에서 NUL을 지운 뒤 미리보기를 저장하고 완료한다")
+    fun fillPreview_nullCharacters_savesCleanedTitleAndSummary() {
+        // Given
+        val id = pendingLink()
+        val body = """<meta property="og:title" content="글&#0;제목"><meta property="og:description" content="글&#0;설명">"""
+        `when`(pageFetcher.fetch(url)).thenReturn(html(body))
+
+        // When
+        service.fillPreview(id)
+
+        // Then
+        val link = savedLink(id)
+        assertThat(link.title).isEqualTo("글제목")
+        assertThat(link.summary).isEqualTo("글설명")
+        assertThat(link.previewStatus).isEqualTo(COMPLETED)
+    }
+
+    @Test
     @DisplayName("일시 실패는 1분 안에 다시 요청하지 않고 세 번째 실패 뒤에는 더 요청하지 않는다")
     fun fillPreview_temporaryFailures_stopsAfterThreeAttempts() {
         // Given
