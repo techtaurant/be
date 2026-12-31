@@ -19,6 +19,11 @@ internal object AgentTokenPermissionPolicy {
         if (!hasScope(token, scope)) throw ApiException(AgentStatus.AGENT_TOKEN_SCOPE_REQUIRED)
     }
 
+    fun isRoomAllowed(
+        token: AuthenticatedAgentToken,
+        roomId: UUID,
+    ): Boolean = token.allowedRoomIds?.contains(roomId) ?: true
+
     fun requireAllRoomsAllowed(
         token: AuthenticatedAgentToken,
         roomIds: Collection<UUID>,

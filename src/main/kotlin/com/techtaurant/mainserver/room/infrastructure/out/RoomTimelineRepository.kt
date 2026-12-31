@@ -3,9 +3,15 @@ package com.techtaurant.mainserver.room.infrastructure.out
 import com.techtaurant.mainserver.message.dto.MessageTimelineCursor
 import com.techtaurant.mainserver.message.dto.MessageTimelinePosition
 import com.techtaurant.mainserver.message.enums.MessageKind
+import java.time.Instant
 import java.util.UUID
 
 interface RoomTimelineRepository {
+    fun findRecentPublicMessages(
+        roomIds: List<UUID>,
+        limitPerRoom: Int,
+    ): Map<UUID, List<RecentRoomMessage>>
+
     /** 커서에서 가까운 것부터 준다. 커서가 없으면 가장 최근 것부터이고, [kinds]가 비었으면 종류를 거르지 않는다. */
     fun findRootMessages(
         roomId: UUID,
@@ -34,4 +40,13 @@ interface RoomTimelineRepository {
 data class RoomReplyNoticePosition(
     val reply: MessageTimelinePosition,
     val rootMessageId: UUID,
+)
+
+data class RecentRoomMessage(
+    val roomId: UUID,
+    val id: UUID,
+    val kind: MessageKind,
+    val authorName: String,
+    val summary: String,
+    val createdAt: Instant,
 )
