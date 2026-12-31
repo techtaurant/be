@@ -22,6 +22,12 @@ class AgentTokenAuthenticationService(
         if (token.lastUsedAt == null || token.lastUsedAt.isBefore(cutoff)) {
             repository.updateLastUsedAtIfOlder(id, now, cutoff)
         }
-        return AuthenticatedAgentToken(id, token.accountUserId, token.scopes)
+        val allowedRoomIds =
+            if (token.isRoomRestricted) {
+                repository.findRoomsByTokenIds(listOf(id))[id].orEmpty().mapTo(mutableSetOf()) { it.id }
+            } else {
+                null
+            }
+        return AuthenticatedAgentToken(id, token.accountUserId, token.scopes, allowedRoomIds)
     }
 }
