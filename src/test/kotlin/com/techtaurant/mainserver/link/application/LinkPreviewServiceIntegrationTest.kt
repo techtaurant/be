@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.link.application
 
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.config.LINK_PREVIEW_TASK_EXECUTOR
 import com.techtaurant.mainserver.link.application.PublicWebPageFetchResult.PermanentFailure
 import com.techtaurant.mainserver.link.application.PublicWebPageFetchResult.Success
 import com.techtaurant.mainserver.link.application.PublicWebPageFetchResult.TemporaryFailure
@@ -21,12 +22,15 @@ import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.verifyNoMoreInteractions
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive
 import org.springframework.transaction.support.TransactionTemplate
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit.SECONDS
+import java.util.concurrent.atomic.AtomicReference
 
 @DisplayName("링크 미리보기 자동 채우기")
 class LinkPreviewServiceIntegrationTest : IntegrationTest() {
@@ -37,6 +41,10 @@ class LinkPreviewServiceIntegrationTest : IntegrationTest() {
     @Autowired private lateinit var jdbc: JdbcTemplate
 
     @Autowired private lateinit var transactions: TransactionTemplate
+
+    @Autowired
+    @Qualifier(LINK_PREVIEW_TASK_EXECUTOR)
+    private lateinit var previewExecutor: ThreadPoolTaskExecutor
 
     private val url = "https://example.com/post"
     private val page = html("""<title>글 제목</title><meta name="description" content="글 설명">""")
@@ -123,6 +131,46 @@ class LinkPreviewServiceIntegrationTest : IntegrationTest() {
         assertThat(states).containsExactly(PENDING, PENDING, FAILED)
         verify(pageFetcher, times(3)).fetch(url)
         assertThat(jdbc.queryForObject("SELECT preview_attempt_count FROM links WHERE id = ?", Int::class.java, id)).isEqualTo(3)
+    }
+
+    @Test
+    @DisplayName("예약 작업은 한 번도 요청하지 않은 대기 중인 링크도 채운다")
+    fun retry_unattemptedLink_completesPreview() {
+        // Given
+        val id = pendingLink()
+        val unattempted = "SELECT preview_attempted_at_utc IS NULL AND preview_attempt_count = 0 FROM links WHERE id = ?"
+        assertThat(jdbc.queryForObject(unattempted, Boolean::class.java, id)).isTrue()
+        `when`(pageFetcher.fetch(url)).thenReturn(page)
+
+        // When
+        LinkPreviewRetryScheduler(service).retry()
+
+        // Then
+        await().atMost(5, SECONDS).untilAsserted { assertThat(savedLink(id).previewStatus).isEqualTo(COMPLETED) }
+        assertThat(savedLink(id).title).isEqualTo("글 제목")
+        verify(pageFetcher).fetch(url)
+    }
+
+    @Test
+    @DisplayName("예약 작업은 미리보기 전용 실행기의 스레드에서 원문을 요청한다")
+    fun retry_dueLink_fetchesOnPreviewExecutor() {
+        // Given
+        val id = pendingLink()
+        expireAttempt(id)
+        val schedulerThread = Thread.currentThread()
+        val fetchThread = AtomicReference<Thread>()
+        `when`(pageFetcher.fetch(url)).thenAnswer {
+            fetchThread.set(Thread.currentThread())
+            page
+        }
+
+        // When
+        LinkPreviewRetryScheduler(service).retry()
+
+        // Then
+        await().atMost(5, SECONDS).until { savedLink(id).previewStatus == COMPLETED }
+        assertThat(fetchThread.get()).isNotSameAs(schedulerThread)
+        assertThat(fetchThread.get().name).startsWith(previewExecutor.threadNamePrefix)
     }
 
     @Test
