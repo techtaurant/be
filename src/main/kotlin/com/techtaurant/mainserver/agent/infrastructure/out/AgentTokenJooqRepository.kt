@@ -21,6 +21,25 @@ import java.util.UUID
 class AgentTokenJooqRepository(
     private val dsl: DSLContext,
 ) : AgentTokenRepository {
+    override fun findUnrevokedByHash(tokenHash: String): AgentToken? =
+        dsl.selectFrom(AGENT_TOKENS)
+            .where(AGENT_TOKENS.TOKEN_HASH.eq(tokenHash))
+            .and(AGENT_TOKENS.REVOKED_AT_UTC.isNull)
+            .fetchOne { it.toAgentToken() }
+
+    override fun updateLastUsedAtIfOlder(
+        tokenId: UUID,
+        now: Instant,
+        cutoff: Instant,
+    ) {
+        val lastUsed = AGENT_TOKENS.LAST_USED_AT_UTC
+        dsl.update(AGENT_TOKENS)
+            .set(lastUsed, now.atOffset(ZoneOffset.UTC))
+            .where(AGENT_TOKENS.ID.eq(tokenId))
+            .and(lastUsed.isNull.or(lastUsed.lt(cutoff.atOffset(ZoneOffset.UTC))))
+            .execute()
+    }
+
     override fun countActiveByOperatorUserId(
         operatorUserId: UUID,
         now: Instant,

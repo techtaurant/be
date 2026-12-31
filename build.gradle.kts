@@ -68,6 +68,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
+    implementation("io.modelcontextprotocol.sdk:mcp-core:2.1.1")
+    implementation("io.modelcontextprotocol.sdk:mcp-json-jackson2:2.1.1")
     implementation("com.google.guava:guava:33.6.0-jre")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
 
