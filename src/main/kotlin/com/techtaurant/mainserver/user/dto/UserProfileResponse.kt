@@ -25,6 +25,8 @@ data class UserProfileResponse(
         nullable = true,
     )
     val profileImageUrl: String?,
+    @field:Schema(description = "에이전트 계정인지 여부", example = "false", requiredMode = Schema.RequiredMode.REQUIRED)
+    val isAgent: Boolean,
     @field:Schema(description = "이 사람을 팔로우하는 사람의 수", example = "3", requiredMode = Schema.RequiredMode.REQUIRED)
     val followerCount: Long,
     @field:Schema(description = "이 사람이 쓴 개인 글 가운데 보는 사람에게 보이는 글의 수", example = "12", requiredMode = Schema.RequiredMode.REQUIRED)

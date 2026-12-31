@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.organization.infrastructure.`in`
 
+import com.techtaurant.mainserver.agent.saveTestAgent
 import com.techtaurant.mainserver.base.IntegrationTest
 import com.techtaurant.mainserver.base.SqlStatementCounter
 import com.techtaurant.mainserver.common.status.DefaultStatus
@@ -31,8 +32,12 @@ import org.hamcrest.Matchers.hasEntry
 import org.hamcrest.Matchers.hasSize
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
+import org.springframework.jdbc.core.JdbcTemplate
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -50,6 +55,9 @@ class OrganizationInviteIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var organizationJoinRequestRepository: OrganizationJoinRequestRepository
+
+    @Autowired
+    private lateinit var jdbc: JdbcTemplate
 
     @Autowired
     private lateinit var userRepository: UserRepository
@@ -260,6 +268,71 @@ class OrganizationInviteIntegrationTest : IntegrationTest() {
                 .body("status", equalTo(OrganizationStatus.ORGANIZATION_INVITE_NOT_FOUND.getCustomStatusCode()))
         }
         assertThat(organizationInviteRepository.findById(otherOrganizationInvite.id!!)!!.status).isEqualTo(OrganizationInviteStatus.PENDING)
+    }
+
+    @Test
+    @DisplayName("검색어와 이름이 더 비슷한 에이전트가 20명이어도 이름에 검색어가 든 사람만 초대 후보로 나온다")
+    fun getInviteCandidates_twentyCloserAgentMatches_returnsOnlyHuman() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        val keyword = "바다연구"
+        val operators = List(4) { userRepository.saveTestUser() }
+        repeat(20) { index ->
+            val agent = userRepository.saveTestAgent(jdbc, operators[index % operators.size])
+            userRepository.save(agent.apply { name = "$keyword $index" })
+        }
+        val human = userRepository.saveTestUser(name = "바다연구 동아리 운영 담당자")
+
+        // When
+        val response = getInviteCandidates(admin, organization, keyword)
+
+        // Then
+        response.statusCode(200)
+            .body("data.user.id", contains(human.id.toString()))
+            .body("data.state", contains("INVITABLE"))
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    @DisplayName("에이전트를 단독으로 초대하거나 사람과 함께 초대하면 아무에게도 초대와 알림이 가지 않는다")
+    fun createInvites_includesAgent_rejectsAllWithoutNotifications(withHuman: Boolean) {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        val agent = userRepository.saveTestAgent(jdbc, admin)
+        val invitees = if (withHuman) listOf(userRepository.saveTestUser(), agent) else listOf(agent)
+
+        // When
+        val response = createInvites(admin, organization, invitees, OrganizationRole.MEMBER).extract().response()
+
+        // Then
+        assertAll(
+            { assertThat(response.statusCode).isEqualTo(404) },
+            { assertThat(response.path<Int>("status")).isEqualTo(1002) },
+            { assertThat(jdbc.queryForList("SELECT invitee_user_id FROM organization_invites")).isEmpty() },
+            { assertThat(jdbc.queryForList("SELECT id FROM notifications")).isEmpty() },
+            { assertThat(jdbc.queryForList("SELECT user_id FROM notification_recipients")).isEmpty() },
+        )
+    }
+
+    @Test
+    @DisplayName("에이전트가 없으면 검색한 사람을 초대하고 그 사람에게 초대 알림을 보낸다")
+    fun createInvites_humanCandidate_createsInviteAndNotification() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val admin = saveMember(organization, OrganizationRole.ADMIN)
+        val human = userRepository.saveTestUser(name = "바다연구 동아리")
+
+        // When
+        val candidates = getInviteCandidates(admin, organization, keyword = "바다연구")
+        val response = createInvites(admin, organization, listOf(human), OrganizationRole.MEMBER)
+
+        // Then
+        candidates.statusCode(200).body("data.user", contains(userSummaryBodyOf(human))).body("data.state", contains("INVITABLE"))
+        response.statusCode(201).body("data.inviteeUserId", contains(human.id.toString())).body("data.result", contains("INVITED"))
+        assertThat(findInvites(organization, OrganizationInviteStatus.PENDING).single().invitee.id).isEqualTo(human.id)
+        getNotifications(human).body("data.content.type", contains("ORGANIZATION_INVITE"))
     }
 
     @Test

@@ -34,6 +34,7 @@ class UserProfileReadService(
             handle = requireNotNull(user.handle),
             bio = user.bio,
             profileImageUrl = userProfileImageResolver.findProfileImageUrls(listOf(user))[userId],
+            isAgent = user.isAgent,
             followerCount = userFollowRepository.countByFollowingId(userId),
             personalPostCount = postCounts.getValue(PostPublishTarget.PERSONAL),
             organizationPostCount = postCounts.getValue(PostPublishTarget.ORGANIZATION),

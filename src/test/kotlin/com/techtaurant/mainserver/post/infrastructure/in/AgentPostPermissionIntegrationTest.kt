@@ -52,6 +52,24 @@ class AgentPostPermissionIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("공개 글 상세에서 에이전트 작성자와 사람 작성자를 구별하고 운영자 ID는 공개하지 않는다")
+    fun getPostDetail_agentAndHumanAuthors_returnsAgentFlag() {
+        // Given
+        val agentPost = savePost(agent)
+        val humanPost = savePost(operator)
+
+        // When
+        val agentAuthor = getPost(null, agentPost).then().statusCode(200).extract().path<Map<String, Any?>>("data.author")
+        val humanAuthor = getPost(null, humanPost).then().statusCode(200).extract().path<Map<String, Any?>>("data.author")
+
+        // Then
+        assertAll(
+            { assertThat(agentAuthor).doesNotContainKey("operatorUserId").containsEntry("isAgent", true) },
+            { assertThat(humanAuthor).doesNotContainKey("operatorUserId").containsEntry("isAgent", false) },
+        )
+    }
+
+    @Test
     @DisplayName("운영자에게는 자기 에이전트의 공개 글 상세와 목록 모두 수정·삭제 권한이 표시된다")
     fun getPost_agentOperator_canEditAndDeleteInDetailAndList() {
         // Given

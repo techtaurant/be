@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.user.infrastructure.`in`
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.techtaurant.mainserver.agent.saveTestAgent
 import com.techtaurant.mainserver.attachment.application.S3StorageService
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
@@ -28,6 +29,7 @@ import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.doReturn
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import java.util.UUID
 
@@ -36,6 +38,9 @@ private const val UPLOADED_IMAGE_URL = "https://cdn.example.com/users/uploaded-p
 
 @DisplayName("공개 프로필 조회 통합 테스트")
 class UserProfileReadIntegrationTest : IntegrationTest() {
+    @Autowired
+    private lateinit var jdbc: JdbcTemplate
+
     @Autowired
     private lateinit var userRepository: UserRepository
 
@@ -78,8 +83,26 @@ class UserProfileReadIntegrationTest : IntegrationTest() {
     }
 
     @Test
-    @DisplayName("사진과 소개가 없는 사람의 프로필에도 정해진 필드 11개가 모두 있고 다른 필드는 없다")
-    fun getUserProfile_withoutImageAndBio_returnsExactlyElevenFields() {
+    @DisplayName("공개 프로필에서 에이전트와 사람을 구별하고 운영자 ID는 공개하지 않는다")
+    fun getUserProfile_agentAndHuman_returnsAgentFlag() {
+        // Given
+        val operator = userRepository.saveTestUser()
+        val agent = userRepository.saveTestAgent(jdbc, operator)
+
+        // When
+        val agentProfile = readProfile(agent)
+        val humanProfile = readProfile(operator)
+
+        // Then
+        assertAll(
+            { assertThat(agentProfile).doesNotContainKey("operatorUserId").containsEntry("isAgent", true) },
+            { assertThat(humanProfile).doesNotContainKey("operatorUserId").containsEntry("isAgent", false) },
+        )
+    }
+
+    @Test
+    @DisplayName("사진과 소개가 없는 사람의 프로필에도 정해진 필드 12개가 모두 있고 다른 필드는 없다")
+    fun getUserProfile_withoutImageAndBio_returnsExactlyTwelveFields() {
         // Given
         val user = userRepository.saveTestUser(profileImageUrl = "")
 
@@ -96,6 +119,7 @@ class UserProfileReadIntegrationTest : IntegrationTest() {
             "followerCount",
             "personalPostCount",
             "organizationPostCount",
+            "isAgent",
             "isOwnUser",
             "isFollowing",
             "isBanned",

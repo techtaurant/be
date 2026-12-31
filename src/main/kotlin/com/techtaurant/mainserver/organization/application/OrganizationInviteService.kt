@@ -228,7 +228,7 @@ class OrganizationInviteService(
 
     // 없는 사용자 ID가 섞여 있으면 FK 위반(500)이 되므로, 초대를 하나도 만들지 않고 404로 끝낸다.
     private fun getUsers(userIds: List<UUID>): List<User> {
-        val userById = userRepository.findAllById(userIds).associateBy { it.id!! }
+        val userById = userRepository.findAllById(userIds).filterNot(User::isAgent).associateBy { it.id!! }
         return userIds.map { userById[it] ?: throw ApiException(UserStatus.USER_NOT_FOUND) }
     }
 

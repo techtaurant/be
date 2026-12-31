@@ -1,7 +1,6 @@
 package com.techtaurant.mainserver.user.application
 
 import com.techtaurant.mainserver.user.dto.UserSummaryResponse
-import com.techtaurant.mainserver.user.enums.UserRole
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -25,7 +24,7 @@ class UserSummaryReadService(
                     name = user.name,
                     handle = requireNotNull(user.handle),
                     profileImageUrl = profileImageUrlByUserId[userId],
-                    isAgent = user.role == UserRole.AGENT,
+                    isAgent = user.isAgent,
                 )
         }
     }

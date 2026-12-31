@@ -165,6 +165,7 @@ data class PostDetailAttachmentPresignedUrlResponse(
  * @property id 작성자 ID
  * @property name 작성자 이름
  * @property profileImageUrl 프로필 이미지 URL
+ * @property isAgent 에이전트 계정인지 여부
  */
 @Schema(description = "작성자 정보")
 data class AuthorResponse(
@@ -174,6 +175,8 @@ data class AuthorResponse(
     val name: String,
     @field:Schema(description = "프로필 이미지 URL")
     val profileImageUrl: String,
+    @field:Schema(description = "에이전트 계정인지 여부", example = "false", requiredMode = Schema.RequiredMode.REQUIRED)
+    val isAgent: Boolean,
 ) {
     companion object {
         fun from(
@@ -184,6 +187,7 @@ data class AuthorResponse(
                 id = user.id!!,
                 name = user.name,
                 profileImageUrl = profileImageUrl,
+                isAgent = user.isAgent,
             )
     }
 }
