@@ -62,6 +62,7 @@ app:
 # Logging
 logging:
     level:
+        org.springframework.security.web.FilterChainProxy: INFO
         root: ${LOG_LEVEL:INFO}
 
 management:

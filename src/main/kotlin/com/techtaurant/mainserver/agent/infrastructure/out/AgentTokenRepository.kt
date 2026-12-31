@@ -6,6 +6,14 @@ import java.time.Instant
 import java.util.UUID
 
 interface AgentTokenRepository {
+    fun findUnrevokedByHash(tokenHash: String): AgentToken?
+
+    fun updateLastUsedAtIfOlder(
+        tokenId: UUID,
+        now: Instant,
+        cutoff: Instant,
+    )
+
     fun countActiveByOperatorUserId(
         operatorUserId: UUID,
         now: Instant,
