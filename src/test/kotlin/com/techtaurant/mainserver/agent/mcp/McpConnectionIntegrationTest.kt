@@ -45,8 +45,8 @@ class McpConnectionIntegrationTest : IntegrationTest() {
     private val id get() = UUID.fromString(created.getString("data.id"))
 
     @Test
-    @DisplayName("규격 버전과 빈 도구 목록을 받고 토큰을 폐기하면 바로 다음 요청부터 거절된다")
-    fun connect_validToken_listsNoToolsUntilRevoked() {
+    @DisplayName("규격 버전과 읽기 전용 방 목록 도구를 받고 토큰을 폐기하면 바로 다음 요청부터 거절된다")
+    fun connect_validToken_listsReadOnlyRoomToolUntilRevoked() {
         // Given
         val active = token
 
@@ -62,7 +62,10 @@ class McpConnectionIntegrationTest : IntegrationTest() {
                 init.then().statusCode(200).body("jsonrpc", equalTo("2.0")).body("id", equalTo(1))
                     .body("result.protocolVersion", equalTo("2025-11-25")).body("result.serverInfo.name", equalTo("buzzet"))
             },
-            { tools.then().statusCode(200).body("result.tools", equalTo(emptyList<Any>())) },
+            {
+                tools.then().statusCode(200).body("result.tools.name", equalTo(listOf("list_rooms")))
+                    .body("result.tools[0].annotations.readOnlyHint", equalTo(true))
+            },
             { revoked.assertInvalidToken() },
         )
     }
