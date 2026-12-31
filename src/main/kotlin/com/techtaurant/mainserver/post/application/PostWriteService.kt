@@ -314,11 +314,11 @@ class PostWriteService(
         notificationWriteService.deleteNotificationsByTargets(NotificationTargetType.POST, listOf(postId))
 
         val authorId = post.author.id!!
-        if (authorId != userId) {
+        if (post.organizationId != null && authorId != userId) {
             notificationWriteService.createPostDeletedByAdminNotification(
                 actorUserId = userId,
                 recipientUserId = authorId,
-                organizationId = requireNotNull(post.organizationId),
+                organizationId = post.organizationId,
                 postId = postId,
             )
         }

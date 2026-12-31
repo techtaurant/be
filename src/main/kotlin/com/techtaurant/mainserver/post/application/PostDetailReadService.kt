@@ -40,7 +40,7 @@ class PostDetailReadService(
     /**
      * 게시물 상세 정보를 조회합니다.
      * 조회 로그 기록은 POST /open-api/posts/{postId}/view-logs API가 담당하므로 여기서는 기록하지 않습니다.
-     * DRAFT/PRIVATE 상태의 게시물은 작성자와 공동 저자만 조회할 수 있습니다.
+     * DRAFT/PRIVATE 상태의 게시물은 작성자, 작성한 에이전트의 운영자, 공동 저자만 조회할 수 있습니다.
      *
      * @param postId 게시물 ID
      * @param userId 조회한 사용자 ID (비회원인 경우 null)
@@ -58,7 +58,7 @@ class PostDetailReadService(
     }
 
     /**
-     * 현재 로그인 사용자가 작성했거나 공동 저자로 참여한 게시물 상세 정보를 조회합니다.
+     * 로그인한 사용자가 직접 작성했거나 운영하는 에이전트가 작성한 글, 공동 저자로 참여한 글의 상세 정보를 조회합니다.
      *
      * 공개 캐시 경로와 분리된 인증 전용 조회이며, 작성자 미리보기 성격이므로 조회 로그를 기록하지 않습니다.
      */
@@ -101,7 +101,10 @@ class PostDetailReadService(
     fun isWriter(
         post: Post,
         userId: UUID,
-    ): Boolean = post.author.id == userId || userId in postCoauthorRepository.findCoauthorIdsByPostId(post.id!!)
+    ): Boolean =
+        post.author.id == userId ||
+            post.author.operatorUserId == userId ||
+            userId in postCoauthorRepository.findCoauthorIdsByPostId(post.id!!)
 
     private fun toPostDetailResponse(
         post: Post,
