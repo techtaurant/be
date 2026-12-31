@@ -9,12 +9,18 @@ object LinkPreviewParser {
     private val whitespace = Regex("[\\s\\p{Z}]+")
 
     fun parse(page: PublicWebPageFetchResult.Success): LinkPreview {
-        val document = page.html.inputStream().use { Jsoup.parse(it, page.charset, page.finalUrl) }
+        fun readHtml(charset: String?) = page.html.inputStream().use { Jsoup.parse(it, charset, page.finalUrl) }
+
+        val charset = if (page.charset.equals("EUC-KR", ignoreCase = true)) "MS949" else page.charset
+        val parsed = readHtml(charset)
+        val document = if (parsed.charset().name() == "EUC-KR") readHtml("MS949") else parsed
 
         fun meta(name: String): String? =
-            document.selectFirst("meta[property=$name], meta[name=$name]")?.attr("content")?.takeIf { it.isNotBlank() }
+            document.selectFirst(
+                "meta[property=$name], meta[name=$name]",
+            )?.attr("content")?.replace("\u0000", "")?.takeIf { it.isNotBlank() }
 
-        val title = meta("og:title") ?: meta("twitter:title") ?: document.title()
+        val title = meta("og:title") ?: meta("twitter:title") ?: document.title().replace("\u0000", "")
         val normalizedTitle = title.replace(whitespace, " ").trim().ifEmpty { null }
         val summary = meta("og:description") ?: meta("description").orEmpty()
         return LinkPreview(normalizedTitle?.limit(Link.TITLE_MAX_LENGTH), summary.trim().limit(500))
