@@ -7,4 +7,5 @@ class AuthenticatedAgentToken(
     val tokenId: UUID,
     val accountUserId: UUID,
     val scopes: Set<AgentTokenScope>,
+    val allowedRoomIds: Set<UUID>?,
 )
