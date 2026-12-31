@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.agent.infrastructure.`in`
 
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.techtaurant.mainserver.agent.saveTestAgent
 import com.techtaurant.mainserver.agent.saveTestAgentToken
 import com.techtaurant.mainserver.base.IntegrationTest
@@ -12,6 +13,7 @@ import com.techtaurant.mainserver.room.saveTestRoom
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
+import io.restassured.RestAssured.given
 import io.restassured.response.Response
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.catchThrowable
@@ -208,6 +210,18 @@ class AgentTokenControllerIntegrationTest : IntegrationTest() {
         val tokenId = UUID.fromString(id)
         val saved = jdbc.queryForList("SELECT tag_id FROM agent_token_rooms WHERE agent_token_id = ?", UUID::class.java, tokenId)
         assertThat(saved).containsExactlyInAnyOrder(kotlin.id!!, postgres.id!!)
+    }
+
+    @Test
+    @DisplayName("에이전트 토큰 생성 문서에서 방 ID 목록만 생략할 수 있다")
+    fun apiDocs_createAgentToken_onlyRoomIdsAreOptional() {
+        // When
+        val docs = given().get("/v3/api-docs").then().statusCode(200).extract().asString()
+
+        // Then
+        val schema = jacksonObjectMapper().readTree(docs).at("/components/schemas/CreateAgentTokenRequest")
+        assertThat(schema.path("properties").has("roomIds")).isTrue()
+        assertThat(schema.path("required").map { it.asText() }).containsExactlyInAnyOrder("name", "accountUserId", "scopes", "expiryDays")
     }
 
     @ParameterizedTest
