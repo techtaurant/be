@@ -8,6 +8,8 @@ import com.techtaurant.mainserver.agent.enums.AgentStatus
 import com.techtaurant.mainserver.agent.infrastructure.out.AgentTokenRepository
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.status.DefaultStatus
+import com.techtaurant.mainserver.room.enums.RoomStatus
+import com.techtaurant.mainserver.room.infrastructure.out.RoomRepository
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.application.UserSummaryReadService
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
@@ -27,6 +29,7 @@ class AgentTokenService(
     private val userRepository: UserRepository,
     private val userSummaryReadService: UserSummaryReadService,
     private val agentTokenRepository: AgentTokenRepository,
+    private val roomRepository: RoomRepository,
     private val jwtTokenProvider: JwtTokenProvider,
 ) {
     private val secureRandom = SecureRandom()
@@ -40,8 +43,14 @@ class AgentTokenService(
         if (name.codePointCount(0, name.length) !in 1..40 || request.scopes.isEmpty() || request.expiryDays !in ALLOWED_EXPIRY_DAYS) {
             throw ApiException(DefaultStatus.BAD_REQUEST)
         }
+        if (request.roomIds.size > AgentToken.MAX_ROOM_COUNT) throw ApiException(DefaultStatus.BAD_REQUEST)
         val account = userRepository.findById(request.accountUserId).orElseThrow { ApiException(AgentStatus.AGENT_NOT_FOUND) }
         if (account.id != userId && account.operatorUserId != userId) throw ApiException(AgentStatus.AGENT_NOT_FOUND)
+
+        val roomIds = request.roomIds.distinct()
+        if (roomIds.isNotEmpty() && roomRepository.countByIds(roomIds) != roomIds.size) {
+            throw ApiException(RoomStatus.ROOM_NOT_FOUND)
+        }
 
         val now = Instant.now()
         if (agentTokenRepository.countActiveByOperatorUserId(userId, now) >= MAX_ACTIVE_TOKEN_COUNT) {
@@ -57,18 +66,21 @@ class AgentTokenService(
                 tokenHash = jwtTokenProvider.hashToken(rawToken),
                 scopes = request.scopes.toSet(),
                 expiresAt = now.plus(request.expiryDays.toLong(), ChronoUnit.DAYS),
+                isRoomRestricted = roomIds.isNotEmpty(),
             )
-        val saved = agentTokenRepository.save(token)
-        return CreateAgentTokenResponse(requireNotNull(saved.id), rawToken)
+        val tokenId = requireNotNull(agentTokenRepository.save(token).id)
+        agentTokenRepository.saveRooms(tokenId, roomIds)
+        return CreateAgentTokenResponse(tokenId, rawToken)
     }
 
     @Transactional(readOnly = true)
     fun getAgentTokens(userId: UUID): List<AgentTokenResponse> {
         val tokens = agentTokenRepository.findAllUnrevokedByOperatorUserId(userId)
         val accounts = userSummaryReadService.getUserSummaries(tokens.map { it.accountUserId })
+        val roomsByTokenId = agentTokenRepository.findRoomsByTokenIds(tokens.map { requireNotNull(it.id) })
         return tokens.mapNotNull { token ->
             val account = accounts[token.accountUserId] ?: return@mapNotNull null
-            AgentTokenResponse.from(token, account)
+            AgentTokenResponse.from(token, account, roomsByTokenId[token.id].orEmpty())
         }
     }
 

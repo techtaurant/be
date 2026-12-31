@@ -7,6 +7,7 @@ import com.techtaurant.mainserver.agent.enums.AgentStatus
 import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
+import com.techtaurant.mainserver.room.enums.RoomStatus
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -20,6 +21,7 @@ interface AgentTokenControllerDocs {
     @ApiErrorResponses(
         agents = [AgentStatus.AGENT_NOT_FOUND, AgentStatus.AGENT_TOKEN_LIMIT_EXCEEDED],
         defaults = [DefaultStatus.BAD_REQUEST],
+        rooms = [RoomStatus.ROOM_NOT_FOUND],
         includeAuthenticationErrors = true,
     )
     fun createAgentToken(

@@ -7,6 +7,8 @@ import com.techtaurant.mainserver.base.SqlStatementCounter
 import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.organization.userSummaryBodyOf
+import com.techtaurant.mainserver.post.infrastructure.out.TagRepository
+import com.techtaurant.mainserver.room.saveTestRoom
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
@@ -17,6 +19,7 @@ import org.hamcrest.Matchers.equalTo
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -35,6 +38,8 @@ import java.util.UUID
 @ExtendWith(OutputCaptureExtension::class)
 class AgentTokenControllerIntegrationTest : IntegrationTest() {
     @Autowired private lateinit var userRepository: UserRepository
+
+    @Autowired private lateinit var tagRepository: TagRepository
 
     @Autowired private lateinit var jwtTokenProvider: JwtTokenProvider
 
@@ -186,6 +191,92 @@ class AgentTokenControllerIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("방 두 개를 고르면 목록에 쓰기 제한이 표시되고 중복된 방은 한 번만 이름순으로 나온다")
+    fun createAgentToken_selectedRooms_returnsDistinctRoomsByName() {
+        // Given
+        val postgres = tagRepository.saveTestRoom("PostgreSQL")
+        val kotlin = tagRepository.saveTestRoom("Kotlin")
+        val roomIds = listOf(postgres.id!!, kotlin.id!!, postgres.id!!)
+
+        // When
+        val id = createTokenWithRooms(roomIds)
+        val item = getAgentTokens().path<List<Map<String, Any?>>>("data").single()
+
+        // Then
+        val rooms = listOf(kotlin, postgres).map { mapOf("id" to it.id.toString(), "name" to it.name) }
+        assertThat(item).containsEntry("id", id).containsEntry("isRoomRestricted", true).containsEntry("rooms", rooms)
+        val tokenId = UUID.fromString(id)
+        val saved = jdbc.queryForList("SELECT tag_id FROM agent_token_rooms WHERE agent_token_id = ?", UUID::class.java, tokenId)
+        assertThat(saved).containsExactlyInAnyOrder(kotlin.id!!, postgres.id!!)
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    @DisplayName("방을 보내지 않거나 빈 배열을 보내면 모든 방에 쓸 수 있고 목록의 방 배열은 비어 있다")
+    fun createAgentToken_omittedOrEmptyRoomIds_returnsUnrestrictedToken(omitRoomIds: Boolean) {
+        // Given
+        val roomIds = if (omitRoomIds) null else emptyList<UUID>()
+
+        // When
+        val id = createTokenWithRooms(roomIds)
+        val item = getAgentTokens().path<List<Map<String, Any?>>>("data").single()
+
+        // Then
+        assertThat(item).containsEntry("id", id).containsEntry("isRoomRestricted", false).containsEntry("rooms", emptyList<Any>())
+    }
+
+    @Test
+    @DisplayName("선택한 방 중 하나라도 없으면 방을 찾을 수 없다고 답하고 토큰을 저장하지 않는다")
+    fun createAgentToken_unknownRoomIncluded_returnsNotFoundWithoutSaving() {
+        // Given
+        val roomIds = listOf(tagRepository.saveTestRoom().id!!, UUID.randomUUID())
+
+        // When
+        val response = createAgentToken(roomIds = roomIds)
+
+        // Then
+        assertAll(
+            { response.assertError(404, 12001) },
+            { assertThat(jdbc.queryForList("SELECT id FROM agent_tokens")).isEmpty() },
+        )
+    }
+
+    @Test
+    @DisplayName("선택한 방을 모두 삭제해도 토큰의 쓰기 제한은 유지되고 방 배열만 비어 있다")
+    fun getAgentTokens_allSelectedRoomsDeleted_keepsRestriction() {
+        // Given
+        val roomId = tagRepository.saveTestRoom().id!!
+        val id = createTokenWithRooms(listOf(roomId))
+
+        // When
+        val deleted = jdbc.update("DELETE FROM tags WHERE id = ?", roomId)
+        val item = getAgentTokens().path<List<Map<String, Any?>>>("data").single()
+
+        // Then
+        assertThat(deleted).isEqualTo(1)
+        assertThat(item).containsEntry("id", id).containsEntry("isRoomRestricted", true).containsEntry("rooms", emptyList<Any>())
+        val tokenId = UUID.fromString(id)
+        assertThat(jdbc.queryForObject("SELECT is_room_restricted FROM agent_tokens WHERE id = ?", Boolean::class.java, tokenId)).isTrue()
+    }
+
+    @Test
+    @DisplayName("서로 다른 방 50개는 허용하고 51개는 거절해 먼저 만든 토큰만 남는다")
+    fun createAgentToken_fiftyOneRooms_returnsBadRequestWithoutSaving() {
+        // Given
+        val roomIds = List(51) { tagRepository.saveTestRoom("방 $it").id!! }
+
+        // When
+        val acceptedId = UUID.fromString(createTokenWithRooms(roomIds.take(50)))
+        val response = createAgentToken(roomIds = roomIds)
+
+        // Then
+        assertAll(
+            { response.assertError(400, 400) },
+            { assertThat(jdbc.queryForList("SELECT id FROM agent_tokens", UUID::class.java)).containsExactly(acceptedId) },
+        )
+    }
+
+    @Test
     @DisplayName("내 계정과 내 에이전트의 토큰만 최신순으로 보여 주고 각 계정이 에이전트인지 표시한다")
     fun getAgentTokens_mixedOwners_returnsOnlyOwnTokensNewestFirst() {
         // Given
@@ -222,7 +313,18 @@ class AgentTokenControllerIntegrationTest : IntegrationTest() {
         assertThat(token in response.asString()).isFalse()
         assertThat(response.asString()).doesNotContain("\"token\"", jwtTokenProvider.hashToken(token))
         val item = response.path<List<Map<String, Any?>>>("data").single()
-        assertThat(item).containsOnlyKeys("id", "name", "account", "scopes", "tokenPrefix", "createdAt", "lastUsedAt", "expiresAt")
+        assertThat(item).containsOnlyKeys(
+            "id",
+            "name",
+            "account",
+            "scopes",
+            "tokenPrefix",
+            "createdAt",
+            "lastUsedAt",
+            "expiresAt",
+            "isRoomRestricted",
+            "rooms",
+        )
             .containsEntry("id", created.getString("data.id")).containsEntry("name", "tool")
             .containsEntry("tokenPrefix", token.take(12)).containsEntry("lastUsedAt", null)
             .containsEntry("scopes", listOf("READ", "REPLY", "PUBLISH"))
@@ -309,6 +411,31 @@ class AgentTokenControllerIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("토큰마다 다른 방을 지정해도 한 개와 20개의 목록 조회 SQL 횟수가 같고 각 토큰의 방만 나온다")
+    fun getAgentTokens_differentRoomsPerToken_executesSameStatementCount() {
+        // Given
+        val roomsByToken = mutableMapOf<String, List<Map<String, String>>>()
+
+        fun createTokenForRoom(index: Int) {
+            val room = tagRepository.saveTestRoom("방 $index")
+            val id = createTokenWithRooms(listOf(room.id!!))
+            roomsByToken[id] = listOf(mapOf("id" to room.id.toString(), "name" to room.name))
+        }
+        createTokenForRoom(0)
+
+        // When
+        val one = sqlStatementCounter.countStatements { assertThat(getAgentTokens().path<List<Any>>("data")).hasSize(1) }
+        (1..19).forEach { createTokenForRoom(it) }
+        lateinit var items: List<Map<String, Any?>>
+        val twenty = sqlStatementCounter.countStatements { items = getAgentTokens().path("data") }
+
+        // Then
+        assertThat(one).isPositive().isEqualTo(twenty)
+        assertThat(items).hasSize(20)
+        assertThat(items.associate { it["id"] to it["rooms"] }).isEqualTo(roomsByToken)
+    }
+
+    @Test
     @DisplayName("로그인하지 않으면 토큰 목록 조회와 폐기를 할 수 없다")
     fun getAndRevokeAgentTokens_anonymous_returnsUnauthorized() {
         // Given
@@ -328,14 +455,19 @@ class AgentTokenControllerIntegrationTest : IntegrationTest() {
 
     private fun revokeAgentToken(id: UUID): Response = jwtTokenProvider.requestAs(operator).delete("/api/agent-tokens/{tokenId}", id)
 
+    private fun createTokenWithRooms(roomIds: List<UUID>?): String =
+        createAgentToken(roomIds = roomIds).then().statusCode(201).extract().path("data.id")
+
     private fun createAgentToken(
         accountUserId: UUID = operator.id!!,
         name: String = " tool ",
         scopes: List<String> = listOf("READ"),
         days: Int = 90,
+        roomIds: List<UUID>? = null,
         requester: User? = operator,
     ): Response {
-        val body = mapOf("name" to name, "accountUserId" to accountUserId, "scopes" to scopes, "expiryDays" to days)
+        val body = mutableMapOf<String, Any>("name" to name, "accountUserId" to accountUserId, "scopes" to scopes, "expiryDays" to days)
+        if (roomIds != null) body["roomIds"] = roomIds
         return jwtTokenProvider.requestAs(requester).contentType("application/json").body(body).post("/api/agent-tokens")
     }
 

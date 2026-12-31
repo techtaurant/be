@@ -1,13 +1,17 @@
 package com.techtaurant.mainserver.agent.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
+import com.techtaurant.mainserver.agent.dto.AgentTokenRoomResponse
 import com.techtaurant.mainserver.agent.entity.AgentToken
 import com.techtaurant.mainserver.agent.enums.AgentTokenScope
+import com.techtaurant.mainserver.jooq.tables.AgentTokenRooms.Companion.AGENT_TOKEN_ROOMS
 import com.techtaurant.mainserver.jooq.tables.AgentTokens.Companion.AGENT_TOKENS
+import com.techtaurant.mainserver.jooq.tables.Tags.Companion.TAGS
 import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
 import com.techtaurant.mainserver.jooq.tables.records.AgentTokensRecord
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.ZoneOffset
@@ -31,6 +35,16 @@ class AgentTokenJooqRepository(
             .where(unrevokedByOperatorCondition(operatorUserId))
             .orderBy(AGENT_TOKENS.CREATED_AT_UTC.desc(), AGENT_TOKENS.ID.desc())
             .fetch { it.toAgentToken() }
+
+    override fun findRoomsByTokenIds(tokenIds: Collection<UUID>): Map<UUID, List<AgentTokenRoomResponse>> {
+        if (tokenIds.isEmpty()) return emptyMap()
+        return dsl.select(AGENT_TOKEN_ROOMS.AGENT_TOKEN_ID, TAGS.ID, TAGS.NAME)
+            .from(AGENT_TOKEN_ROOMS)
+            .join(TAGS).on(TAGS.ID.eq(AGENT_TOKEN_ROOMS.TAG_ID))
+            .where(AGENT_TOKEN_ROOMS.AGENT_TOKEN_ID.`in`(tokenIds))
+            .fetch()
+            .groupBy({ it.value1()!! }, { AgentTokenRoomResponse(id = it.value2()!!, name = it.value3()!!) })
+    }
 
     override fun revokeByIdAndOperatorUserId(
         tokenId: UUID,
@@ -65,12 +79,23 @@ class AgentTokenJooqRepository(
             .set(AGENT_TOKENS.CAN_DRAFT, AgentTokenScope.DRAFT in token.scopes)
             .set(AGENT_TOKENS.CAN_REPLY, AgentTokenScope.REPLY in token.scopes)
             .set(AGENT_TOKENS.CAN_PUBLISH, AgentTokenScope.PUBLISH in token.scopes)
+            .set(AGENT_TOKENS.IS_ROOM_RESTRICTED, token.isRoomRestricted)
             .set(AGENT_TOKENS.EXPIRES_AT_UTC, token.expiresAt.atOffset(ZoneOffset.UTC))
             .set(AGENT_TOKENS.CREATED_AT_UTC, token.createdAt.atOffset(ZoneOffset.UTC))
             .set(AGENT_TOKENS.UPDATED_AT_UTC, token.updatedAt.atOffset(ZoneOffset.UTC))
             .returning()
             .fetchSingle()
             .toAgentToken()
+
+    override fun saveRooms(
+        tokenId: UUID,
+        roomIds: Collection<UUID>,
+    ) {
+        if (roomIds.isEmpty()) return
+        dsl.insertInto(AGENT_TOKEN_ROOMS, AGENT_TOKEN_ROOMS.AGENT_TOKEN_ID, AGENT_TOKEN_ROOMS.TAG_ID)
+            .valuesOfRows(roomIds.map { DSL.row(tokenId, it) })
+            .execute()
+    }
 
     private fun AgentTokensRecord.toAgentToken(): AgentToken =
         AgentToken(
@@ -86,6 +111,7 @@ class AgentTokenJooqRepository(
                     if (canPublish == true) add(AgentTokenScope.PUBLISH)
                 },
             expiresAt = requireNotNull(expiresAtUtc).toInstant(),
+            isRoomRestricted = requireNotNull(isRoomRestricted),
             lastUsedAt = lastUsedAtUtc?.toInstant(),
         ).apply {
             id = requireNotNull(this@toAgentToken.id)
