@@ -29,6 +29,8 @@ interface LinkRepository {
 
     fun failPreview(attempt: LinkPreviewAttempt)
 
+    fun preparePreviewRetries(limit: Int): List<UUID>
+
     fun delete(link: Link)
 
     fun deleteAll()

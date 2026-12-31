@@ -7,6 +7,7 @@ package com.techtaurant.mainserver.jooq.tables
 import com.techtaurant.mainserver.jooq.Public
 import com.techtaurant.mainserver.jooq.enums.LinkPreviewStatus
 import com.techtaurant.mainserver.jooq.indexes.IDX_LINKS_CREATED_AT_UTC_ID
+import com.techtaurant.mainserver.jooq.indexes.IDX_LINKS_PREVIEW_STATUS_PENDING
 import com.techtaurant.mainserver.jooq.indexes.IDX_LINKS_PUBLISHED_AT
 import com.techtaurant.mainserver.jooq.indexes.IDX_LINKS_PUBLISHED_AT_UTC
 import com.techtaurant.mainserver.jooq.indexes.IDX_LINKS_REGISTRANT_USER_ID_CREATED_AT_UTC
@@ -191,7 +192,7 @@ open class Links(
      */
     constructor(): this(DSL.name("links"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
-    override fun getIndexes(): List<Index> = listOf(IDX_LINKS_CREATED_AT_UTC_ID, IDX_LINKS_PUBLISHED_AT, IDX_LINKS_PUBLISHED_AT_UTC, IDX_LINKS_REGISTRANT_USER_ID_CREATED_AT_UTC, UK_LINKS_CANONICAL_URL)
+    override fun getIndexes(): List<Index> = listOf(IDX_LINKS_CREATED_AT_UTC_ID, IDX_LINKS_PREVIEW_STATUS_PENDING, IDX_LINKS_PUBLISHED_AT, IDX_LINKS_PUBLISHED_AT_UTC, IDX_LINKS_REGISTRANT_USER_ID_CREATED_AT_UTC, UK_LINKS_CANONICAL_URL)
     override fun getPrimaryKey(): UniqueKey<LinksRecord> = LINKS_PKEY
     override fun getUniqueKeys(): List<UniqueKey<LinksRecord>> = listOf(UK_LINKS_URL)
     override fun getReferences(): List<ForeignKey<LinksRecord, *>> = listOf(LINKS__FK_LINKS_REGISTRANT_USER_ID)
