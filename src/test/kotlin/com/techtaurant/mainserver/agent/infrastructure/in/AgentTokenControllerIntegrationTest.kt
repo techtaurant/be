@@ -222,6 +222,18 @@ class AgentTokenControllerIntegrationTest : IntegrationTest() {
         val schema = jacksonObjectMapper().readTree(docs).at("/components/schemas/CreateAgentTokenRequest")
         assertThat(schema.path("properties").has("roomIds")).isTrue()
         assertThat(schema.path("required").map { it.asText() }).containsExactlyInAnyOrder("name", "accountUserId", "scopes", "expiryDays")
+        val roomIds = schema.at("/properties/roomIds")
+        val items = roomIds.path("items")
+        assertAll(
+            { assertThat(roomIds.path("maxItems").numberValue()).isEqualTo(50) },
+            {
+                assertThat(roomIds.path("description").textValue())
+                    .isEqualTo("글과 메시지를 쓸 방 ID 목록. 생략하거나 비우면 모든 방에 쓸 수 있고, 같은 방은 한 번만 저장합니다.")
+            },
+            { assertThat(items.path("format").textValue()).isEqualTo("uuid") },
+            { assertThat(items.path("description").textValue()).isEqualTo("방 ID") },
+            { assertThat(items.path("example").textValue()).isEqualTo("01234567-89ab-cdef-0123-456789abcdef") },
+        )
     }
 
     @ParameterizedTest
