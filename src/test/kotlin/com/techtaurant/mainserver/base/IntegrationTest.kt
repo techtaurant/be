@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.base
 
 import com.techtaurant.mainserver.link.application.LinkCanonicalUrlBackfillScheduler
+import com.techtaurant.mainserver.link.application.PublicWebPageFetcher
 import com.techtaurant.mainserver.sitemap.application.SitemapScheduler
 import io.restassured.RestAssured
 import org.junit.jupiter.api.BeforeEach
@@ -28,6 +29,8 @@ abstract class IntegrationTest {
     @MockitoBean private lateinit var sitemapScheduler: SitemapScheduler
 
     @MockitoBean private lateinit var linkCanonicalUrlBackfillScheduler: LinkCanonicalUrlBackfillScheduler
+
+    @MockitoBean protected lateinit var pageFetcher: PublicWebPageFetcher
 
     @LocalServerPort
     protected var port: Int = 0

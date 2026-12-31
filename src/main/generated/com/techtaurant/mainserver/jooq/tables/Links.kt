@@ -160,6 +160,18 @@ open class Links(
      */
     val REGISTRANT_USER_ID: TableField<LinksRecord, UUID?> = createField(DSL.name("registrant_user_id"), SQLDataType.UUID, this, "링크를 처음 등록한 사용자(수집한 링크이거나 사용자가 삭제되면 NULL)")
 
+    /**
+     * The column <code>public.links.preview_attempt_count</code>. 링크 미리보기를
+     * 가져오려고 시도한 횟수
+     */
+    val PREVIEW_ATTEMPT_COUNT: TableField<LinksRecord, Int?> = createField(DSL.name("preview_attempt_count"), SQLDataType.INTEGER.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.INTEGER)), this, "링크 미리보기를 가져오려고 시도한 횟수")
+
+    /**
+     * The column <code>public.links.preview_attempted_at_utc</code>. 링크 미리보기를
+     * 마지막으로 요청하기 시작한 시각
+     */
+    val PREVIEW_ATTEMPTED_AT_UTC: TableField<LinksRecord, OffsetDateTime?> = createField(DSL.name("preview_attempted_at_utc"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "링크 미리보기를 마지막으로 요청하기 시작한 시각")
+
     private constructor(alias: Name, aliased: Table<LinksRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<LinksRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<LinksRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)

@@ -1,16 +1,19 @@
 package com.techtaurant.mainserver.link.application
 
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.config.PublicWebPageFetcherConfig
 import com.techtaurant.mainserver.link.application.PublicWebPageFetchResult.PermanentFailure
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig
 import org.springframework.test.util.ReflectionTestUtils
 
 @DisplayName("스프링이 만드는 외부 페이지 요청기 통합 테스트")
-class PublicWebPageFetcherIntegrationTest : IntegrationTest() {
+@SpringJUnitConfig(PublicWebPageFetcherConfig::class)
+class PublicWebPageFetcherIntegrationTest {
     @Autowired
     private lateinit var publicWebPageFetcher: ObjectProvider<PublicWebPageFetcher>
 
@@ -36,5 +39,20 @@ class PublicWebPageFetcherIntegrationTest : IntegrationTest() {
 
         // Then
         assertThat(addressPolicy).isExactlyInstanceOf(PublicAddressPolicy::class.java)
+    }
+}
+
+@DisplayName("외부 페이지 요청기 설정 등록")
+class PublicWebPageFetcherConfigIntegrationTest : IntegrationTest() {
+    @Autowired private lateinit var config: ObjectProvider<PublicWebPageFetcherConfig>
+
+    @Test
+    @DisplayName("앱에 외부 페이지 요청기 설정이 등록된다")
+    fun publicWebPageFetcherConfig_applicationContext_registersConfig() {
+        // When
+        val registered = config.ifAvailable
+
+        // Then
+        assertThat(registered).isNotNull()
     }
 }
