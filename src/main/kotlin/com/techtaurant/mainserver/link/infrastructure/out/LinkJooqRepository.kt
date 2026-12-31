@@ -11,7 +11,9 @@ import com.techtaurant.mainserver.jooq.tables.records.TagsRecord
 import com.techtaurant.mainserver.link.dto.LinkCursor
 import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.enums.LinkPeriod
+import com.techtaurant.mainserver.link.enums.LinkPreviewStatus
 import com.techtaurant.mainserver.link.enums.LinkSortType
+import com.techtaurant.mainserver.link.infrastructure.out.LinkPreviewAttempt.Companion.MAX_ATTEMPTS
 import com.techtaurant.mainserver.post.entity.Tag
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -136,6 +138,49 @@ class LinkJooqRepository(
         } catch (exception: DuplicateKeyException) {
             false
         }
+
+    private val pending = LINKS.PREVIEW_STATUS.eq(DSL.inline(LinkPreviewStatus.PENDING, LINKS.PREVIEW_STATUS.dataType))
+    private val databaseNow = DSL.field("now()", LINKS.PREVIEW_ATTEMPTED_AT_UTC.dataType)
+
+    private fun previewDue(): Condition {
+        val attemptedAt = LINKS.PREVIEW_ATTEMPTED_AT_UTC
+        return pending.and(attemptedAt.isNull.or(attemptedAt.lt(DSL.field("now() - interval '1 minute'", attemptedAt.dataType))))
+    }
+
+    override fun claimPreview(linkId: UUID): LinkPreviewAttempt? =
+        dsl.update(LINKS)
+            .set(LINKS.PREVIEW_ATTEMPT_COUNT, LINKS.PREVIEW_ATTEMPT_COUNT.plus(1))
+            .set(LINKS.PREVIEW_ATTEMPTED_AT_UTC, databaseNow)
+            .where(LINKS.ID.eq(linkId))
+            .and(previewDue())
+            .and(LINKS.PREVIEW_ATTEMPT_COUNT.lt(MAX_ATTEMPTS))
+            .returning(LINKS.URL, LINKS.PREVIEW_ATTEMPT_COUNT)
+            .fetchOne { LinkPreviewAttempt(linkId, requireNotNull(it.url), requireNotNull(it.previewAttemptCount)) }
+
+    private fun currentAttempt(attempt: LinkPreviewAttempt): Condition =
+        pending.and(LINKS.ID.eq(attempt.linkId)).and(LINKS.PREVIEW_ATTEMPT_COUNT.eq(attempt.count))
+
+    override fun completePreview(
+        attempt: LinkPreviewAttempt,
+        title: String?,
+        summary: String,
+    ) {
+        dsl.update(LINKS)
+            .set(LINKS.SUMMARY, summary)
+            .apply { if (title != null) set(LINKS.TITLE, title) }
+            .set(LINKS.PREVIEW_STATUS, LinkPreviewStatus.COMPLETED)
+            .set(LINKS.UPDATED_AT_UTC, databaseNow)
+            .where(currentAttempt(attempt))
+            .execute()
+    }
+
+    override fun failPreview(attempt: LinkPreviewAttempt) {
+        dsl.update(LINKS)
+            .set(LINKS.PREVIEW_STATUS, LinkPreviewStatus.FAILED)
+            .set(LINKS.UPDATED_AT_UTC, databaseNow)
+            .where(currentAttempt(attempt))
+            .execute()
+    }
 
     override fun delete(link: Link) {
         link.id?.let { id ->

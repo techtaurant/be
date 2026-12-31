@@ -19,6 +19,16 @@ interface LinkRepository {
         canonicalUrl: String,
     ): Boolean
 
+    fun claimPreview(linkId: UUID): LinkPreviewAttempt?
+
+    fun completePreview(
+        attempt: LinkPreviewAttempt,
+        title: String?,
+        summary: String,
+    )
+
+    fun failPreview(attempt: LinkPreviewAttempt)
+
     fun delete(link: Link)
 
     fun deleteAll()
@@ -75,6 +85,16 @@ interface LinkRepository {
     fun findLinkSummariesByIds(linkIds: List<UUID>): List<LinkSummary>
 
     fun findAllByIdInWithTags(linkIds: List<UUID>): List<Link>
+}
+
+class LinkPreviewAttempt(
+    val linkId: UUID,
+    val url: String,
+    val count: Int,
+) {
+    companion object {
+        const val MAX_ATTEMPTS = 3
+    }
 }
 
 data class LinkSummary(
