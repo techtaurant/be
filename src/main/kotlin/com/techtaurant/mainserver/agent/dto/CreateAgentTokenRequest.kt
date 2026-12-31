@@ -25,9 +25,9 @@ data class CreateAgentTokenRequest(
         arraySchema =
             Schema(
                 description = "글과 메시지를 쓸 방 ID 목록. 생략하거나 비우면 모든 방에 쓸 수 있고, 같은 방은 한 번만 저장합니다.",
-                requiredMode = Schema.RequiredMode.NOT_REQUIRED,
             ),
     )
+    @get:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED)
     @param:JsonSetter(contentNulls = Nulls.FAIL)
     val roomIds: List<UUID> = emptyList(),
 )
