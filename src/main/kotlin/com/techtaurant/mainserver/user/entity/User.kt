@@ -17,6 +17,9 @@ class User(
     var bio: String? = null,
     var operatorUserId: UUID? = null,
 ) : EntityBase() {
+    val isAgent: Boolean
+        get() = role == UserRole.AGENT
+
     fun getProfileImageSource(): UserProfileImageSource =
         serviceProfileImageAttachmentId?.let(UserProfileImageSource::ServiceAttachment)
             ?: UserProfileImageSource.Url(profileImageUrl)

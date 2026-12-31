@@ -140,6 +140,7 @@ class UserJooqRepository(
 
         return dsl.selectFrom(USERS)
             .where(containsIgnoreCase(USERS.NAME, normalizedKeyword).or(containsIgnoreCase(USERS.HANDLE, normalizedKeyword)))
+            .and(USERS.ROLE.ne(UserRole.AGENT))
             .orderBy(exactMatchOrder.asc(), similarity.desc(), USERS.NAME.asc())
             .limit(limit)
             .fetch()
