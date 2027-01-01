@@ -6,13 +6,15 @@ import java.util.HexFormat
 
 @Component
 class PostLineExtractor {
-    fun extract(content: String): List<PostLine> {
+    fun extract(content: String): List<PostLine> = extract(content.lines())
+
+    internal fun extract(lines: List<String>): List<PostLine> {
         val postLines = mutableListOf<PostLine>()
         val countByHash = mutableMapOf<String, Int>()
         var openFence: CodeFence? = null
         val openItems = OpenListItems()
 
-        for ((index, line) in content.lines().withIndex()) {
+        for ((index, line) in lines.withIndex()) {
             val fence = openFence
             val code = fence?.findCodeIn(line)
             val hasId =
