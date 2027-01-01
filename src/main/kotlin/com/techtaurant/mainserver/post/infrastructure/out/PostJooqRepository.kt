@@ -65,6 +65,7 @@ class PostJooqRepository(
                 .set(POSTS.CATEGORY_ID, post.category?.id)
                 .set(POSTS.THUMBNAIL_IMAGE, post.thumbnailImage)
                 .set(POSTS.STATUS, post.status)
+                .set(POSTS.ORGANIZATION_ID, post.organizationId)
                 .set(POSTS.CREATED_AT_UTC, post.createdAt.atOffset(ZoneOffset.UTC))
                 .set(POSTS.UPDATED_AT_UTC, now.atOffset(ZoneOffset.UTC))
                 .where(POSTS.ID.eq(postId))

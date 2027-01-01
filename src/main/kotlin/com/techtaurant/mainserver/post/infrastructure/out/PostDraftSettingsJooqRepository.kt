@@ -4,6 +4,7 @@ import com.techtaurant.mainserver.jooq.tables.PostDraftSettings.Companion.POST_D
 import com.techtaurant.mainserver.post.entity.PostDraftSettings
 import org.jooq.DSLContext
 import org.springframework.stereotype.Repository
+import java.util.UUID
 
 @Repository
 class PostDraftSettingsJooqRepository(
@@ -23,5 +24,9 @@ class PostDraftSettingsJooqRepository(
             .doUpdate()
             .setAllToExcluded()
             .execute()
+    }
+
+    override fun deleteByPostId(postId: UUID) {
+        dsl.deleteFrom(POST_DRAFT_SETTINGS).where(POST_DRAFT_SETTINGS.POST_ID.eq(postId)).execute()
     }
 }

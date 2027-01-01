@@ -139,6 +139,11 @@ class SeriesPostJooqRepository(
             .and(SERIES_POSTS.POST_ID.eq(postId))
             .execute()
 
+    override fun deleteByPostId(postId: UUID): Int =
+        dsl.deleteFrom(SERIES_POSTS)
+            .where(SERIES_POSTS.POST_ID.eq(postId))
+            .execute()
+
     override fun findCandidatePosts(
         series: Series,
         titleKeyword: String?,

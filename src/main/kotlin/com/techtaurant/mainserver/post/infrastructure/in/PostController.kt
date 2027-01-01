@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -105,6 +106,19 @@ class PostController(
         @AuthenticationPrincipal userId: UUID,
         @Valid @RequestBody request: SavePostDraftRequest,
     ): ApiResponse<SavedPostDraftResponse> = ApiResponse.created(postDraftWriteService.createDraft(userId, request))
+
+    @ApiErrorResponses(
+        organizations = [OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED],
+        posts = [PostStatus.POST_NOT_FOUND],
+        includeAuthenticationErrors = true,
+        includeValidationError = true,
+    )
+    @PutMapping("/drafts/{postId}")
+    override fun replaceDraft(
+        @PathVariable postId: UUID,
+        @Valid @RequestBody request: SavePostDraftRequest,
+        @AuthenticationPrincipal userId: UUID,
+    ): ApiResponse<SavedPostDraftResponse> = ApiResponse.ok(postDraftWriteService.replaceDraft(postId, request, userId))
 
     @ApiErrorResponses(includeAuthenticationErrors = true, includeValidationError = true)
     @GetMapping("/drafts")
