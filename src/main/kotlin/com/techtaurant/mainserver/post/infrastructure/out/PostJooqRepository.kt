@@ -323,7 +323,17 @@ class PostJooqRepository(
         return fetchPosts(listOf(postId), viewerId).firstOrNull()
     }
 
-    override fun findAllByAuthorId(authorId: UUID): List<Post> = fetchPosts(fetchPostIds(POSTS.AUTHOR_ID.eq(authorId)))
+    override fun findAllByAuthorId(authorId: UUID): List<Post> {
+        val postIds =
+            dsl.select(POSTS.ID)
+                .from(POSTS)
+                .where(POSTS.AUTHOR_ID.eq(authorId))
+                .orderBy(POSTS.ID)
+                .forUpdate()
+                .fetch(POSTS.ID)
+
+        return fetchPostsInOrder(postIds)
+    }
 
     override fun findPostDetailById(postId: UUID): Post? = fetchPosts(listOf(postId)).firstOrNull()
 
@@ -366,6 +376,18 @@ class PostJooqRepository(
         )
 
     override fun findPostByIdWithAuthor(postId: UUID): Post? = fetchPosts(listOf(postId)).firstOrNull()
+
+    override fun findPostByIdWithAuthorForNoKeyUpdate(postId: UUID): Post? {
+        val lockedPostId =
+            dsl.select(POSTS.ID)
+                .from(POSTS)
+                .where(POSTS.ID.eq(postId))
+                .forNoKeyUpdate()
+                .fetchOne(POSTS.ID)
+                ?: return null
+
+        return findPostByIdWithAuthor(lockedPostId)
+    }
 
     override fun findPostByIdWithAuthorForUpdate(postId: UUID): Post? {
         val lockedPostId =
@@ -439,11 +461,12 @@ class PostJooqRepository(
             dsl.select(POSTS.ID)
                 .from(POSTS)
                 .where(DSL.and(conditions))
+                .orderBy(POSTS.ID)
                 .limit(limit)
+                .forUpdate()
                 .fetch(POSTS.ID)
-                .filterNotNull()
 
-        return fetchPosts(staleDraftIds)
+        return fetchPostsInOrder(staleDraftIds)
     }
 
     private fun findLatestPostIds(

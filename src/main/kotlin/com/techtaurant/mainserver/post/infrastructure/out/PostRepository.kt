@@ -171,6 +171,7 @@ interface PostRepository {
         viewerId: UUID?,
     ): Post?
 
+    /** 계정 삭제에 필요한 작성자의 글을 ID 오름차순으로 잠그고 같은 순서로 반환합니다. */
     fun findAllByAuthorId(authorId: UUID): List<Post>
 
     /**
@@ -230,6 +231,8 @@ interface PostRepository {
      */
     fun findPostByIdWithAuthorForUpdate(postId: UUID): Post?
 
+    fun findPostByIdWithAuthorForNoKeyUpdate(postId: UUID): Post?
+
     /**
      * 사이트맵에 필요한 PUBLISHED 게시글 ID와 실제 수정 시각만 ID 순서로 조회합니다.
      * 본문과 연관 엔티티는 조회하지 않으며, 마지막 ID 이후를 청크 단위로 반환합니다.
@@ -257,7 +260,7 @@ interface PostRepository {
     fun findPublishedPostsByIdIn(postIds: List<UUID>): List<Post>
 
     /**
-     * 보관 기간이 지난 DRAFT 게시물 목록을 조회합니다.
+     * 보관 기간이 지난 DRAFT 게시물을 ID 오름차순으로 잠그고 같은 순서로 반환합니다.
      *
      * @param before 기준 시각 (이 시각 이전에 수정된 DRAFT 반환)
      * @param limit 조회 개수
