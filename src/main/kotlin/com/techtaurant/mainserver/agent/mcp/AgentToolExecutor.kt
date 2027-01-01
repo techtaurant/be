@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.agent.mcp
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.techtaurant.mainserver.agent.application.AgentRequestLimiter
 import com.techtaurant.mainserver.agent.application.AgentTokenPermissionPolicy
 import com.techtaurant.mainserver.agent.enums.AgentStatus
 import com.techtaurant.mainserver.common.exception.ApiException
@@ -17,6 +18,7 @@ import java.util.concurrent.TimeUnit
 
 @Component
 class AgentToolExecutor(
+    private val limiter: AgentRequestLimiter,
     private val transactions: TransactionOperations,
     private val objectMapper: ObjectMapper,
     private val messages: StatusMessageResolver,
@@ -42,8 +44,17 @@ class AgentToolExecutor(
             try {
                 if (token == null) throw ApiException(AgentStatus.AGENT_TOKEN_INVALID)
                 AgentTokenPermissionPolicy.requireScope(token, tool.requiredScope)
-                val result = transactions.execute { objectMapper.writeValueAsString(tool.execute(token, arguments)) }
-                200 to checkNotNull(result)
+                val retryAfter = limiter.acquireOrRetryAfterSeconds(token, tool.requiredScope)
+                if (retryAfter != null) {
+                    errorResult(AgentStatus.AGENT_REQUEST_LIMIT_EXCEEDED, arrayOf(retryAfter))
+                } else {
+                    try {
+                        val result = transactions.execute { objectMapper.writeValueAsString(tool.execute(token, arguments)) }
+                        200 to checkNotNull(result)
+                    } finally {
+                        limiter.release()
+                    }
+                }
             } catch (e: ApiException) {
                 errorResult(e.status)
             } catch (_: Exception) {
@@ -55,10 +66,13 @@ class AgentToolExecutor(
         return CallToolResult.builder().addTextContent(text).isError(status != 200).build()
     }
 
-    private fun errorResult(status: StatusIfs): Pair<Int, String> =
+    private fun errorResult(
+        status: StatusIfs,
+        arguments: Array<out Any>? = null,
+    ): Pair<Int, String> =
         try {
             val code = status.getCustomStatusCode()
-            val message = messages.resolve(status, request)
+            val message = messages.resolve(status, request, arguments)
             code to objectMapper.writeValueAsString(mapOf("status" to code, "message" to message))
         } catch (_: Exception) {
             500 to """{"status":500,"message":"Server Error"}"""

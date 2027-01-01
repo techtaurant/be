@@ -2,6 +2,8 @@ package com.techtaurant.mainserver.agent.mcp
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.github.benmanes.caffeine.cache.Ticker
+import com.techtaurant.mainserver.agent.application.AgentRequestLimiter
 import com.techtaurant.mainserver.agent.enums.AgentTokenScope
 import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapper
 import io.modelcontextprotocol.server.McpServer
@@ -21,6 +23,9 @@ import org.springframework.context.annotation.Configuration
 class McpServerConfig {
     @JsonIgnoreProperties("stackTrace", "cause", "suppressed", "localizedMessage")
     private interface McpErrorMixin
+
+    @Bean
+    fun agentRequestLimiter() = AgentRequestLimiter(Ticker.systemTicker())
 
     @Bean
     fun mcpServlet(objectMapper: ObjectMapper): ServletRegistrationBean<HttpServletStatelessServerTransport> {

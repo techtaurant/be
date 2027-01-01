@@ -24,9 +24,15 @@ class StatusMessageResolver(
     fun resolve(
         status: StatusIfs,
         request: HttpServletRequest,
+    ): String = resolve(status, request, null)
+
+    fun resolve(
+        status: StatusIfs,
+        request: HttpServletRequest,
+        arguments: Array<out Any>?,
     ): String {
         val responseLocale = acceptLanguageLocaleResolver.resolveLocale(request)
-        return messageSource.getMessage(messageKeyOf(status), null, responseLocale)
+        return messageSource.getMessage(messageKeyOf(status), arguments, responseLocale)
     }
 
     companion object {
