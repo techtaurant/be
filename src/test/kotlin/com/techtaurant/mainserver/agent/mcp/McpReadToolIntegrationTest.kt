@@ -2,7 +2,9 @@ package com.techtaurant.mainserver.agent.mcp
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.techtaurant.mainserver.agent.callMcpTool
 import com.techtaurant.mainserver.agent.enums.AgentTokenScope
+import com.techtaurant.mainserver.agent.mcpClient
 import com.techtaurant.mainserver.agent.mcpRequest
 import com.techtaurant.mainserver.agent.postMcp
 import com.techtaurant.mainserver.base.IntegrationTest
@@ -25,10 +27,13 @@ import com.techtaurant.mainserver.room.saveTestRoomMember
 import com.techtaurant.mainserver.room.saveTestRoomMessage
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
+import io.modelcontextprotocol.spec.McpSchema.CallToolResult
+import io.modelcontextprotocol.spec.McpSchema.TextContent
 import io.restassured.response.Response
 import org.assertj.core.api.Assertions.assertThat
 import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertAll
@@ -325,6 +330,142 @@ class McpReadToolIntegrationTest : IntegrationTest() {
         assertThat(page.required("rooms").size()).isEqualTo(20)
         assertThat(many).isPositive().isEqualTo(single)
     }
+
+    @Test
+    @DisplayName("MCP 클라이언트는 읽기 토큰으로만 방 목록과 링크 찾기를 읽기 전용으로 보고 두 결과를 읽는다")
+    fun listTools_readAndDraftClients_exposesBothReadToolsOnlyToReaders() {
+        // Given
+        val draft = createToken(AgentTokenScope.DRAFT)
+        val read = createToken()
+        val names = setOf("list_rooms", "find_link")
+
+        // When
+        val draftTools =
+            mcpClient(getBaseUrl(), draft).use { client ->
+                client.initialize()
+                client.listTools().tools().map { it.name() }
+            }
+        mcpClient(getBaseUrl(), read).use { client ->
+            client.initialize()
+            val tools = client.listTools().tools().filter { it.name() in names }
+            val rooms = client.callMcpTool("list_rooms")
+
+            // Then
+            assertThat(draftTools).doesNotContainAnyElementsOf(names)
+            assertThat(rooms.readResult().required("rooms").isArray).isTrue()
+            assertAll(
+                {
+                    assertThat(tools.map { it.name() }).containsExactlyInAnyOrderElementsOf(names)
+                    assertThat(tools.map { it.annotations()?.readOnlyHint() }).containsExactly(true, true)
+                },
+                {
+                    val result = client.callMcpTool("find_link", mapOf("url" to "https://example.com/new"))
+                    assertThat(result.readResult().required("isRegistered")).isEqualTo(mapper.nodeFactory.booleanNode(false))
+                },
+            )
+        }
+    }
+
+    @Test
+    @DisplayName("추적 매개변수가 붙은 주소로 등록된 링크를 찾으면 정규 주소와 대화 주소를 받는다")
+    fun findLink_registeredUrlWithTracking_returnsConversationUrl() {
+        // Given
+        val canonical = "https://example.com/a"
+        val link = links.save(Link("등록한 링크", "https://www.example.com/a/", "요약", canonicalUrl = canonical))
+        val token = createToken()
+
+        // When
+        val response = callFindLink(token, mapOf("url" to "https://www.example.com/a?utm_source=x"))
+
+        // Then
+        val expected =
+            mapOf(
+                "isRegistered" to true,
+                "canonicalUrl" to canonical,
+                "link" to
+                    mapOf(
+                        "id" to link.id,
+                        "title" to link.title,
+                        "canonicalUrl" to canonical,
+                        "conversationUrl" to "$CLIENT_URL/links/${link.id}",
+                    ),
+            )
+        assertThat(mapper.readTree(response.resultText(false))).isEqualTo(mapper.valueToTree<JsonNode>(expected))
+    }
+
+    @Test
+    @DisplayName("정규 주소가 등록되지 않았으면 원래 주소가 같아도 미등록으로 표시하고 링크 없이 정규 주소를 준다")
+    fun findLink_unregisteredCanonicalUrl_returnsNullLink() {
+        // Given
+        val url = "http://www.example.com/new/?utm_source=x"
+        links.save(Link("정규 주소가 없는 링크", url, "요약"))
+        val token = createToken()
+
+        // When
+        val response = callFindLink(token, mapOf("url" to url))
+
+        // Then
+        val expected = mapOf("isRegistered" to false, "canonicalUrl" to "https://example.com/new", "link" to null)
+        assertThat(mapper.readTree(response.resultText(false))).isEqualTo(mapper.valueToTree<JsonNode>(expected))
+    }
+
+    @Test
+    @DisplayName("메일 주소로 링크를 찾으면 6011과 등록할 수 없다는 문구를 받는다")
+    fun findLink_mailtoUrl_returnsInvalidLinkError() {
+        // Given
+        val token = createToken()
+
+        // When
+        val response = callFindLink(token, mapOf("url" to "mailto:a@example.org"))
+
+        // Then
+        val error = mapper.readTree(response.resultText(true))
+        assertThat(error.required("status").intValue()).isEqualTo(6011)
+        assertThat(error.required("message").textValue()).isEqualTo("This link URL cannot be registered")
+    }
+
+    @Test
+    @DisplayName("초안 토큰으로 링크 찾기를 직접 호출하면 13021을 받는다")
+    fun findLink_draftOnly_rejectsDirectCall() {
+        // Given
+        val token = createToken(AgentTokenScope.DRAFT)
+
+        // When
+        val response = callFindLink(token, mapOf("url" to "https://example.com/a"))
+
+        // Then
+        assertThat(mapper.readTree(response.resultText(true)).required("status").intValue()).isEqualTo(13021)
+    }
+
+    @Test
+    @DisplayName("링크 찾기에 주소가 빠지거나 다른 입력이 있으면 스키마가 거절한다")
+    fun findLink_missingUrlOrExtraArgument_returnsSchemaError() {
+        // Given
+        val token = createToken()
+
+        // When
+        val missing = callFindLink(token, emptyMap())
+        val extra = callFindLink(token, mapOf("url" to "https://example.com/a", "unexpected" to true))
+
+        // Then
+        assertAll(
+            { assertThat(missing.resultText(true)).isNotBlank().doesNotContain("\"status\"") },
+            { assertThat(extra.resultText(true)).isNotBlank().doesNotContain("\"status\"") },
+        )
+    }
+
+    private fun CallToolResult.readResult(): JsonNode {
+        assertThat(isError()).isFalse()
+        return mapper.readTree((content().single() as TextContent).text())
+    }
+
+    private fun callFindLink(
+        token: String,
+        arguments: Map<String, Any>,
+    ): Response =
+        mcpRequest(token).header("Accept-Language", "en")
+            .postMcp("tools/call", mapOf("name" to "find_link", "arguments" to arguments))
+            .then().statusCode(200).body("error", nullValue()).extract().response()
 
     private fun callRooms(
         token: String,

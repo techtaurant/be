@@ -14,6 +14,7 @@ import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import io.restassured.RestAssured.given
 import io.restassured.response.Response
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers.containsInAnyOrder
 import org.hamcrest.Matchers.equalTo
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -45,8 +46,8 @@ class McpConnectionIntegrationTest : IntegrationTest() {
     private val id get() = UUID.fromString(created.getString("data.id"))
 
     @Test
-    @DisplayName("규격 버전과 읽기 전용 방 목록 도구를 받고 토큰을 폐기하면 바로 다음 요청부터 거절된다")
-    fun connect_validToken_listsReadOnlyRoomToolUntilRevoked() {
+    @DisplayName("규격 버전과 읽기 전용 방 목록·링크 찾기 도구를 받고 토큰을 폐기하면 바로 다음 요청부터 거절된다")
+    fun connect_validToken_listsReadOnlyRoomAndLinkToolsUntilRevoked() {
         // Given
         val active = token
 
@@ -63,8 +64,8 @@ class McpConnectionIntegrationTest : IntegrationTest() {
                     .body("result.protocolVersion", equalTo("2025-11-25")).body("result.serverInfo.name", equalTo("buzzet"))
             },
             {
-                tools.then().statusCode(200).body("result.tools.name", equalTo(listOf("list_rooms")))
-                    .body("result.tools[0].annotations.readOnlyHint", equalTo(true))
+                tools.then().statusCode(200).body("result.tools.name", containsInAnyOrder("list_rooms", "find_link"))
+                    .body("result.tools.annotations.readOnlyHint", equalTo(listOf(true, true)))
             },
             { revoked.assertInvalidToken() },
         )
