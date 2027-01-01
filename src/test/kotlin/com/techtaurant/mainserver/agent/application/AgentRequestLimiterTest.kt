@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.agent.mcp.AuthenticatedAgentToken
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
 import java.util.UUID
 import java.util.concurrent.TimeUnit.SECONDS
 
@@ -67,6 +68,36 @@ class AgentRequestLimiterTest {
         // Then
         assertThat(sameAccount).isEqualTo(60)
         assertThat(otherAccount).isNull()
+    }
+
+    @Test
+    @DisplayName("다른 계정들이 네 자리를 모두 써서 거절된 호출은 읽기와 쓰기 한도에서 차감하지 않는다")
+    fun acquire_allSlotsBusy_preservesReadAndWriteQuotas() {
+        // Given
+        val token = tokenFor(UUID.randomUUID())
+        repeat(4) {
+            val other = tokenFor(UUID.randomUUID())
+            assertThat(limiter.acquireOrRetryAfterSeconds(other, AgentTokenScope.READ)).isNull()
+        }
+
+        // When
+        val read = call(token)
+        val write = call(token, AgentTokenScope.DRAFT)
+        repeat(4) { limiter.release() }
+
+        // Then
+        assertThat(read).isEqualTo(1)
+        assertThat(write).isEqualTo(1)
+        assertAll(
+            {
+                repeat(60) { assertThat(call(token)).describedAs("읽기 %d번째", it + 1).isNull() }
+                assertThat(call(token)).isEqualTo(60)
+            },
+            {
+                repeat(10) { assertThat(call(token, AgentTokenScope.DRAFT)).describedAs("쓰기 %d번째", it + 1).isNull() }
+                assertThat(call(token, AgentTokenScope.DRAFT)).isEqualTo(60)
+            },
+        )
     }
 
     private fun tokenFor(account: UUID) = AuthenticatedAgentToken(UUID.randomUUID(), account, AgentTokenScope.entries.toSet(), null)
