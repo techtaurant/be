@@ -54,7 +54,10 @@ data class SavePostDraftRequest(
     )
     val publishStatus: PostStatusEnum = PostStatusEnum.PUBLISHED,
     @field:JsonSetter(contentNulls = Nulls.FAIL)
-    @field:Schema(description = "본문에 넣은 attachment ID 목록", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+    @field:Schema(
+        description = "본문에 지금 보이는 이미지의 attachment ID 전체 목록. 발행 요청에서 attachmentIds를 생략하면 마지막으로 저장한 목록을 사용한다",
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+    )
     val attachmentIds: List<UUID> = emptyList(),
     @field:Schema(description = "대표 이미지로 쓸 attachment ID")
     val thumbnailAttachmentId: UUID? = null,

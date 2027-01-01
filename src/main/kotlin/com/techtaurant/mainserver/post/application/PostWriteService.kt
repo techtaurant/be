@@ -174,7 +174,7 @@ class PostWriteService(
      * 새 시리즈 이름을 보내면 시리즈를 만들어 첫 회차로 담습니다.
      * 상태 전환 시 DRAFT를 제외한 상태는 제목과 본문이 필수입니다.
      * DRAFT 상태에서는 생성 경로와 동일하게 첨부 확정과 orphan 정리 없이 첨부 소유와 썸네일만 기록합니다.
-     * 본문, 첨부 목록, 썸네일 중 하나라도 전달되면 본문 참조와 현재 썸네일을 기준으로 orphan 첨부를 정리합니다.
+     * 임시 저장 글을 발행하거나 본문, 첨부 목록, 썸네일 중 하나라도 전달하면 본문 참조와 현재 썸네일을 기준으로 첨부를 정리합니다.
      *
      * @param postId 게시물 ID
      * @param request 게시물 수정 요청
@@ -205,7 +205,8 @@ class PostWriteService(
         request.content?.let { post.content = it }
         request.categoryPath?.let { post.category = resolveCategory(it, post.author, post.organizationId) }
 
-        val newStatus = request.status ?: post.status
+        val previousStatus = post.status
+        val newStatus = request.status ?: previousStatus
         val publisherId = publisherIdOf(newStatus, userId)
         request.tags?.let { post.replaceTags(tagWriteService.resolveTags(it, publisherId)) }
 
@@ -228,18 +229,21 @@ class PostWriteService(
         }
 
         if (newStatus != PostStatusEnum.DRAFT) {
+            val isPublishingDraft = previousStatus == PostStatusEnum.DRAFT
             // 썸네일 교체도 이전 썸네일의 참조를 끊으므로 본문·첨부 목록 변경과 같은 정리 대상으로 본다.
             // 그렇지 않으면 본문에 없던 이전 썸네일이 확정 상태로 남아 상세 조회의 첨부 URL 목록에 계속 노출된다.
-            val isAttachmentReferenceChanged =
-                request.content != null || request.attachmentIds != null || request.thumbnailAttachmentId != null
+            val shouldProcessAttachments =
+                isPublishingDraft || request.content != null || request.attachmentIds != null || request.thumbnailAttachmentId != null
 
-            if (isAttachmentReferenceChanged) {
+            if (shouldProcessAttachments) {
                 val attachmentIdsReferencedInContent = post.referencedAttachmentIds()
+                val attachmentIds = request.attachmentIds ?: if (isPublishingDraft) findDraftAttachmentIds(postId) else null
+                val thumbnailAttachmentId = request.thumbnailAttachmentId ?: post.thumbnailImage.takeIf { isPublishingDraft }
 
                 // 확정은 S3 복사를 일으키므로 썸네일과 본문 첨부를 한 번에 넘긴다.
                 // 나눠 호출하면 앞선 호출이 S3를 바꾼 뒤 뒤 호출의 검증이 실패할 수 있고,
                 // 그때 롤백된 DB와 이미 변경된 S3가 어긋난다.
-                if (request.attachmentIds != null || request.thumbnailAttachmentId != null) {
+                if (attachmentIds != null || thumbnailAttachmentId != null) {
                     attachmentService.confirmAttachmentsByIds(
                         referenceId = postId,
                         referenceType = AttachmentReferenceType.POST,
@@ -247,9 +251,9 @@ class PostWriteService(
                             mergeAttachmentIds(
                                 filterAttachmentIdsIncludedInContent(
                                     attachmentIdsReferencedInContent,
-                                    request.attachmentIds,
+                                    attachmentIds,
                                 ),
-                                request.thumbnailAttachmentId,
+                                thumbnailAttachmentId,
                             ),
                     )
                 }
@@ -423,6 +427,14 @@ class PostWriteService(
             recipientUserIds = followerIds,
             postId = post.id!!,
         )
+    }
+
+    // 옛 방식으로 임시 저장한 글은 설정이 없어 무엇을 뺐는지 알 수 없으므로 이 글에 묶인 첨부를 모두 고른다.
+    private fun findDraftAttachmentIds(postId: UUID): List<UUID> {
+        val lastSavedIds = postDraftSettingsRepository.findByPostId(postId)?.attachmentIds?.toSet()
+        if (lastSavedIds?.isEmpty() == true) return emptyList()
+        val claimedIds = attachmentService.getAttachmentIdsByReference(postId, AttachmentReferenceType.POST)
+        return if (lastSavedIds == null) claimedIds else claimedIds.filter { it in lastSavedIds }
     }
 
     private fun filterAttachmentIdsIncludedInContent(

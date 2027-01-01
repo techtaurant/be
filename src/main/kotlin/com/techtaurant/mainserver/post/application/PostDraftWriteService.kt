@@ -111,5 +111,6 @@ class PostDraftWriteService(
             seriesId = request.seriesId,
             newSeriesTitle = request.normalizedNewSeriesTitle,
             publishStatus = request.publishStatus,
+            attachmentIds = request.attachmentIds,
         )
 }

@@ -121,6 +121,12 @@ open class PostDraftSettings(
      */
     val PUBLISH_STATUS: TableField<PostDraftSettingsRecord, PostStatusEnum?> = createField(DSL.name("publish_status"), SQLDataType.VARCHAR.nullable(false).defaultValue(DSL.field(DSL.raw("'PUBLISHED'::post_status"), SQLDataType.VARCHAR)).asEnumDataType(PostStatus::class.java), this, "발행할 때의 공개 범위(PUBLISHED, PRIVATE)", EnumConverter<PostStatus, PostStatusEnum>(PostStatus::class.java, PostStatusEnum::class.java))
 
+    /**
+     * The column <code>public.post_draft_settings.attachment_ids</code>. 마지막으로
+     * 저장할 때 본문에 보인 이미지. 발행할 때 요청에 이미지 목록이 없으면 이 가운데서 확정한다
+     */
+    val ATTACHMENT_IDS: TableField<PostDraftSettingsRecord, Array<UUID?>?> = createField(DSL.name("attachment_ids"), SQLDataType.UUID.array().nullable(false).defaultValue(DSL.field(DSL.raw("'{}'::uuid[]"), SQLDataType.UUID.array())), this, "마지막으로 저장할 때 본문에 보인 이미지. 발행할 때 요청에 이미지 목록이 없으면 이 가운데서 확정한다")
+
     private constructor(alias: Name, aliased: Table<PostDraftSettingsRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<PostDraftSettingsRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<PostDraftSettingsRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)

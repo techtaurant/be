@@ -379,6 +379,12 @@ class AttachmentService(
         )
     }
 
+    @Transactional(readOnly = true)
+    fun getAttachmentIdsByReference(
+        referenceId: UUID,
+        referenceType: AttachmentReferenceType,
+    ): List<UUID> = attachmentRepository.findAllByReferenceIdAndReferenceType(referenceId, referenceType).mapNotNull { it.id }
+
     /**
      * 특정 referenceId에 연결된 CONFIRMED 첨부파일 목록을 조회합니다.
      *

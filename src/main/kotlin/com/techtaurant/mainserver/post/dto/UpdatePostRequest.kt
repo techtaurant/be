@@ -50,7 +50,9 @@ data class UpdatePostRequest(
     )
     val tags: List<String>? = null,
     @field:Schema(
-        description = "새로 확정할 attachment ID 목록 (본문에 참조가 있는 항목만 확정되며, 첨부 유지·삭제는 목록과 무관하게 본문 참조 기준으로 판단)",
+        description =
+            "새로 확정할 attachment ID 목록 (본문에 참조가 있는 항목만 확정되며, 첨부 유지·삭제는 목록과 무관하게 본문 참조 기준으로 판단. " +
+                "임시 저장 글을 발행할 때 생략하면 마지막으로 저장한 목록을 사용하고, 빈 목록을 보내면 본문 이미지를 확정하지 않음)",
         example = "[\"01234567-89ab-cdef-0123-456789abcdef\"]",
     )
     val attachmentIds: List<UUID>? = null,
