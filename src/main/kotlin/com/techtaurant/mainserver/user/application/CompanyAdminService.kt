@@ -8,6 +8,7 @@ import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
 import com.techtaurant.mainserver.message.application.MessageLikeLogService
 import com.techtaurant.mainserver.message.application.MessageRepostService
+import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.notification.application.NotificationWriteService
 import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.post.entity.Post
@@ -42,6 +43,7 @@ class CompanyAdminService(
     private val linkRepository: LinkRepository,
     private val messageLikeLogService: MessageLikeLogService,
     private val messageRepostService: MessageRepostService,
+    private val messageRepository: MessageRepository,
     private val notificationWriteService: NotificationWriteService,
 ) {
     @Transactional
@@ -137,6 +139,8 @@ class CompanyAdminService(
         // 글 삭제는 글, 메시지 순서로 잠그므로 글을 지운 뒤에 쓰거나 추천하거나 리포스트한 메시지를 잠근다.
         messageLikeLogService.deleteLikesByUserId(companyUserId)
         messageRepostService.deleteRepostsByUserId(companyUserId)
+        // 회사 메시지와 함께 CASCADE로 사라질 답글까지 지운 뒤 남은 링크 참조를 확인한다.
+        messageRepository.deleteAllByAuthorId(companyUserId)
         deleteCompanyLinks(companyUserId)
 
         userRepository.delete(companyUser)
