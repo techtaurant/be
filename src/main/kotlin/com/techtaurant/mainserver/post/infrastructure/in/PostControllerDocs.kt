@@ -11,6 +11,8 @@ import com.techtaurant.mainserver.post.dto.CreatePostRequest
 import com.techtaurant.mainserver.post.dto.DraftListItemResponse
 import com.techtaurant.mainserver.post.dto.PostDetailResponse
 import com.techtaurant.mainserver.post.dto.PostResponse
+import com.techtaurant.mainserver.post.dto.SavePostDraftRequest
+import com.techtaurant.mainserver.post.dto.SavedPostDraftResponse
 import com.techtaurant.mainserver.post.dto.UpdatePostRequest
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.security.jwt.JwtStatus
@@ -96,6 +98,16 @@ interface PostControllerDocs {
         @Valid request: UpdatePostRequest,
         userId: UUID,
     ): ApiResponse<PostResponse>
+
+    @Operation(
+        summary = "임시 저장",
+        description = "글과 발행 설정을 쓴 그대로 저장합니다. 태그, 카테고리, 시리즈를 만들지 않으며 조직 멤버인지와 공동 저자 자격은 발행할 때 검사합니다.",
+    )
+    @SwaggerApiResponse(responseCode = "201", description = "저장 성공")
+    fun createDraft(
+        userId: UUID,
+        @Valid request: SavePostDraftRequest,
+    ): ApiResponse<SavedPostDraftResponse>
 
     @Operation(
         summary = "내 임시 저장 게시물 목록 조회 (커서 기반)",

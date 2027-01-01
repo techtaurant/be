@@ -17,8 +17,10 @@ class Tag(
 
 fun normalizeTagName(rawName: String): String = rawName.trim().trimStart('#').trim()
 
+fun isTagNameTooLong(name: String): Boolean = name.codePointCount(0, name.length) > MAX_TAG_NAME_LENGTH
+
 fun validateTagNameLength(name: String) {
-    if (name.codePointCount(0, name.length) > MAX_TAG_NAME_LENGTH) {
+    if (isTagNameTooLong(name)) {
         throw ApiException(TagStatus.TAG_NAME_TOO_LONG)
     }
 }

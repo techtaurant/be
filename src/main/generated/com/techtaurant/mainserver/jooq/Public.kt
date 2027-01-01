@@ -35,6 +35,7 @@ import com.techtaurant.mainserver.jooq.tables.OrganizationMembers
 import com.techtaurant.mainserver.jooq.tables.Organizations
 import com.techtaurant.mainserver.jooq.tables.PostCoauthors
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
+import com.techtaurant.mainserver.jooq.tables.PostDraftSettings
 import com.techtaurant.mainserver.jooq.tables.PostLikeLog
 import com.techtaurant.mainserver.jooq.tables.PostReadLog
 import com.techtaurant.mainserver.jooq.tables.PostTags
@@ -228,6 +229,11 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
     val POST_DAILY_STATS: PostDailyStats get() = PostDailyStats.POST_DAILY_STATS
 
     /**
+     * 임시 저장한 글의 발행 설정. 발행하면 지운다
+     */
+    val POST_DRAFT_SETTINGS: PostDraftSettings get() = PostDraftSettings.POST_DRAFT_SETTINGS
+
+    /**
      * 게시글 좋아요 이벤트 로그
      */
     val POST_LIKE_LOG: PostLikeLog get() = PostLikeLog.POST_LIKE_LOG
@@ -341,6 +347,7 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
         Organizations.ORGANIZATIONS,
         PostCoauthors.POST_COAUTHORS,
         PostDailyStats.POST_DAILY_STATS,
+        PostDraftSettings.POST_DRAFT_SETTINGS,
         PostLikeLog.POST_LIKE_LOG,
         PostReadLog.POST_READ_LOG,
         PostTags.POST_TAGS,
