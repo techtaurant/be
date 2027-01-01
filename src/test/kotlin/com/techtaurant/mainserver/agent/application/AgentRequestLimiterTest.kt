@@ -84,6 +84,7 @@ class AgentRequestLimiterTest {
         val read = call(token)
         val write = call(token, AgentTokenScope.DRAFT)
         repeat(4) { limiter.release() }
+        seconds += 15
 
         // Then
         assertThat(read).isEqualTo(1)
