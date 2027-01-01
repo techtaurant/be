@@ -17,6 +17,7 @@ enum class AgentStatus(
     AGENT_TOKEN_SCOPE_REQUIRED(HttpStatus.FORBIDDEN.value(), 13021, "이 도구를 사용할 권한이 토큰에 없습니다"),
     AGENT_TOKEN_ROOM_NOT_ALLOWED(HttpStatus.FORBIDDEN.value(), 13022, "이 토큰으로 쓸 수 없는 방입니다"),
     AGENT_REQUEST_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS.value(), 13023, "요청이 너무 많아요. {0}초 뒤에 다시 시도해 주세요"),
+    REVIEW_DRAFT_LIMIT_EXCEEDED(HttpStatus.CONFLICT.value(), 13032, "이 계정에 검토를 기다리는 초안이 이미 20개 있습니다"),
     ;
 
     override fun getHttpStatusCode(): Int = httpStatusCode

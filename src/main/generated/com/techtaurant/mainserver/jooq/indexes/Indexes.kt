@@ -37,6 +37,7 @@ import com.techtaurant.mainserver.jooq.tables.PostReadLog
 import com.techtaurant.mainserver.jooq.tables.PostTags
 import com.techtaurant.mainserver.jooq.tables.PostViewLog
 import com.techtaurant.mainserver.jooq.tables.Posts
+import com.techtaurant.mainserver.jooq.tables.ReviewDrafts
 import com.techtaurant.mainserver.jooq.tables.RoomMembers
 import com.techtaurant.mainserver.jooq.tables.RoomReplyNotices
 import com.techtaurant.mainserver.jooq.tables.Series
@@ -154,6 +155,8 @@ val IDX_POSTS_STATS_SYNC: Index = Internal.createIndex(DSL.name("idx_posts_stats
 val IDX_POSTS_STATS_SYNC_UTC: Index = Internal.createIndex(DSL.name("idx_posts_stats_sync_utc"), Posts.POSTS, arrayOf(Posts.POSTS.STATS_UPDATED_AT_UTC, Posts.POSTS.UPDATED_AT_UTC), false)
 val IDX_POSTS_STATUS: Index = Internal.createIndex(DSL.name("idx_posts_status"), Posts.POSTS, arrayOf(Posts.POSTS.STATUS), false)
 val IDX_POSTS_UPDATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_posts_updated_at_utc"), Posts.POSTS, arrayOf(Posts.POSTS.UPDATED_AT_UTC.desc(), Posts.POSTS.ID.desc()), false)
+val IDX_REVIEW_DRAFTS_AUTHOR_USER_ID_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_review_drafts_author_user_id_created_at_utc"), ReviewDrafts.REVIEW_DRAFTS, arrayOf(ReviewDrafts.REVIEW_DRAFTS.AUTHOR_USER_ID, ReviewDrafts.REVIEW_DRAFTS.CREATED_AT_UTC.desc()), false)
+val IDX_REVIEW_DRAFTS_PUBLISHED_POST_ID: Index = Internal.createIndex(DSL.name("idx_review_drafts_published_post_id"), ReviewDrafts.REVIEW_DRAFTS, arrayOf(ReviewDrafts.REVIEW_DRAFTS.PUBLISHED_POST_ID), false)
 val IDX_ROOM_MEMBERS_USER_ID: Index = Internal.createIndex(DSL.name("idx_room_members_user_id"), RoomMembers.ROOM_MEMBERS, arrayOf(RoomMembers.ROOM_MEMBERS.USER_ID), false)
 val IDX_ROOM_REPLY_NOTICES_TAG_ID_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_room_reply_notices_tag_id_created_at_utc"), RoomReplyNotices.ROOM_REPLY_NOTICES, arrayOf(RoomReplyNotices.ROOM_REPLY_NOTICES.TAG_ID, RoomReplyNotices.ROOM_REPLY_NOTICES.CREATED_AT_UTC.desc(), RoomReplyNotices.ROOM_REPLY_NOTICES.REPLY_MESSAGE_ID.desc()), false)
 val IDX_SERIES_CREATOR_USER_ID: Index = Internal.createIndex(DSL.name("idx_series_creator_user_id"), Series.SERIES, arrayOf(Series.SERIES.CREATOR_USER_ID), false)
