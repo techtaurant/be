@@ -12,4 +12,5 @@ class PostDraftSettings(
     val seriesId: UUID?,
     val newSeriesTitle: String?,
     val publishStatus: PostStatusEnum,
+    val attachmentIds: List<UUID>,
 )

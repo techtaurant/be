@@ -10,6 +10,23 @@ import java.util.UUID
 class PostDraftSettingsJooqRepository(
     private val dsl: DSLContext,
 ) : PostDraftSettingsRepository {
+    override fun findByPostId(postId: UUID): PostDraftSettings? =
+        dsl.selectFrom(POST_DRAFT_SETTINGS)
+            .where(POST_DRAFT_SETTINGS.POST_ID.eq(postId))
+            .fetchOne { record ->
+                PostDraftSettings(
+                    postId = postId,
+                    organizationId = record.organizationId,
+                    categoryPath = record.categoryPath!!,
+                    tagNames = record.tagNames!!.filterNotNull(),
+                    coauthorIds = record.coauthorIds!!.filterNotNull(),
+                    seriesId = record.seriesId,
+                    newSeriesTitle = record.newSeriesTitle,
+                    publishStatus = record.publishStatus!!,
+                    attachmentIds = record.attachmentIds!!.filterNotNull(),
+                )
+            }
+
     override fun save(settings: PostDraftSettings) {
         dsl.insertInto(POST_DRAFT_SETTINGS)
             .set(POST_DRAFT_SETTINGS.POST_ID, settings.postId)
@@ -20,6 +37,7 @@ class PostDraftSettingsJooqRepository(
             .set(POST_DRAFT_SETTINGS.SERIES_ID, settings.seriesId)
             .set(POST_DRAFT_SETTINGS.NEW_SERIES_TITLE, settings.newSeriesTitle)
             .set(POST_DRAFT_SETTINGS.PUBLISH_STATUS, settings.publishStatus)
+            .set(POST_DRAFT_SETTINGS.ATTACHMENT_IDS, settings.attachmentIds.toTypedArray())
             .onConflict(POST_DRAFT_SETTINGS.POST_ID)
             .doUpdate()
             .setAllToExcluded()

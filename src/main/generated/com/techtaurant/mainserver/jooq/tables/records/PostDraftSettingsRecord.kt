@@ -51,6 +51,10 @@ open class PostDraftSettingsRecord() : UpdatableRecordImpl<PostDraftSettingsReco
         set(value): Unit = set(7, value)
         get(): PostStatusEnum? = get(7) as PostStatusEnum?
 
+    open var attachmentIds: Array<UUID?>?
+        set(value): Unit = set(8, value)
+        get(): Array<UUID?>? = get(8) as Array<UUID?>?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -60,7 +64,7 @@ open class PostDraftSettingsRecord() : UpdatableRecordImpl<PostDraftSettingsReco
     /**
      * Create a detached, initialised PostDraftSettingsRecord
      */
-    constructor(postId: UUID? = null, organizationId: UUID? = null, categoryPath: String? = null, tagNames: Array<String?>? = null, coauthorIds: Array<UUID?>? = null, seriesId: UUID? = null, newSeriesTitle: String? = null, publishStatus: PostStatusEnum? = null): this() {
+    constructor(postId: UUID? = null, organizationId: UUID? = null, categoryPath: String? = null, tagNames: Array<String?>? = null, coauthorIds: Array<UUID?>? = null, seriesId: UUID? = null, newSeriesTitle: String? = null, publishStatus: PostStatusEnum? = null, attachmentIds: Array<UUID?>? = null): this() {
         this.postId = postId
         this.organizationId = organizationId
         this.categoryPath = categoryPath
@@ -69,6 +73,7 @@ open class PostDraftSettingsRecord() : UpdatableRecordImpl<PostDraftSettingsReco
         this.seriesId = seriesId
         this.newSeriesTitle = newSeriesTitle
         this.publishStatus = publishStatus
+        this.attachmentIds = attachmentIds
         resetChangedOnNotNull()
     }
 }

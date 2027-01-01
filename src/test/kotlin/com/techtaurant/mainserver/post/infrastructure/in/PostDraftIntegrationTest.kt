@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.post.infrastructure.`in`
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.techtaurant.mainserver.attachment.application.S3StorageService
 import com.techtaurant.mainserver.attachment.entity.Attachment
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
@@ -47,7 +48,14 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.ValueSource
+import org.mockito.ArgumentMatchers.anyList
+import org.mockito.ArgumentMatchers.anyLong
+import org.mockito.ArgumentMatchers.anyString
+import org.mockito.Mockito.doAnswer
+import org.mockito.Mockito.doReturn
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.test.context.bean.override.mockito.MockitoBean
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
@@ -78,11 +86,25 @@ class PostDraftIntegrationTest : IntegrationTest() {
 
     @Autowired private lateinit var dsl: DSLContext
 
+    @MockitoBean private lateinit var s3StorageService: S3StorageService
+
+    private val deletedObjectKeys = mutableListOf<String>()
+
     private lateinit var author: User
 
     @BeforeEach
     fun saveAuthor() {
         author = userRepository.saveTestUser()
+    }
+
+    @BeforeEach
+    fun stubS3() {
+        doReturn(true).`when`(s3StorageService).exists(anyString())
+        doReturn("https://example.com/image.jpg").`when`(s3StorageService).generatePresignedDownloadUrl(anyString(), anyLong())
+        doAnswer { invocation ->
+            deletedObjectKeys += invocation.getArgument<List<String>>(0)
+            emptyList<String>()
+        }.`when`(s3StorageService).deleteObjects(anyList())
     }
 
     @Test
@@ -487,6 +509,163 @@ class PostDraftIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("발행했던 글을 임시 저장으로 돌려 이미지를 뺀 뒤 상태만 보내 다시 발행하면 빠진 이미지만 지워지고 본문 이미지와 썸네일은 남는다")
+    fun updatePost_republishDraftWithRemovedImage_deletesOnlyRemovedImage() {
+        // Given
+        val draft =
+            saveDraftWithRemovedImage(AttachmentStatus.CONFIRMED) { body ->
+                val postId = createdIdOf(request(Method.POST, "/api/posts", body))
+                // 예전에 임시 저장으로 되돌린 발행 글은 API가 되돌리기를 막아도 DB에 남아 있으므로 그 상태를 직접 만든다.
+                dsl.update(POSTS).set(POSTS.STATUS, PostStatusEnum.DRAFT).where(POSTS.ID.eq(postId)).execute()
+                postId
+            }
+
+        // When
+        val response = publishWithStatusOnly(draft.postId, PostStatusEnum.PUBLISHED)
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(200)
+        assertOnlyRemovedImageDeleted(draft)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(PostStatusEnum::class, names = ["PUBLISHED", "PRIVATE"])
+    @DisplayName("이미지를 뺀 임시 저장 글을 상태만 보내 발행하면 본문 이미지와 썸네일이 확정되어 주소가 나오고 빠진 이미지만 지워진다")
+    fun updatePost_publishDraftWithStatusOnly_confirmsRemainingImages(status: PostStatusEnum) {
+        // Given
+        val draft = saveDraftWithRemovedImage(AttachmentStatus.TMP, ::createDraft)
+
+        // When
+        val response = publishWithStatusOnly(draft.postId, status)
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(200)
+        assertOnlyRemovedImageDeleted(draft)
+    }
+
+    @Test
+    @DisplayName("다른 글의 이미지, 아무 글에도 묶이지 않은 이미지, 없는 이미지의 ID가 본문에 있어도 발행되고 이 글의 이미지만 확정된다")
+    fun updatePost_publishDraftWithForeignImageIds_confirmsOnlyOwnImage() {
+        // Given
+        val (ownImageId, otherPostImageId, unclaimedImageId) = List(3) { saveTmpAttachment() }
+        attachmentRepository.updateReferenceIdByIds(savePost(PostStatusEnum.DRAFT, userRepository.saveTestUser()), listOf(otherPostImageId))
+        val foreignImages = ATTACHMENTS.ID.`in`(otherPostImageId, unclaimedImageId)
+        val foreignImagesBefore = dsl.selectFrom(ATTACHMENTS).where(foreignImages).orderBy(ATTACHMENTS.ID).fetch()
+        val content = "${listOf(ownImageId, otherPostImageId, unclaimedImageId, UUID.randomUUID())}"
+        val postId = createDraft(mapOf("title" to "제목", "content" to content, "attachmentIds" to listOf(ownImageId)))
+
+        // When
+        val response = publishWithStatusOnly(postId, PostStatusEnum.PUBLISHED)
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(200)
+        assertThat(statusesOfAttachmentsOwnedBy(postId)).isEqualTo(mapOf(ownImageId to AttachmentStatus.CONFIRMED))
+        assertThat(dsl.selectFrom(ATTACHMENTS).where(foreignImages).orderBy(ATTACHMENTS.ID).fetch()).isEqualTo(foreignImagesBefore)
+        assertThat(deletedObjectKeys).isEmpty()
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = ["```\n![로고](%s)\n```", "`![로고](%s)`", "%s"])
+    @DisplayName("본문 이미지를 빼고 그 ID를 글자로만 남긴 임시 저장 글을 발행하면 뺀 이미지는 확정되지도 지워지지도 않고 주소도 나오지 않는다")
+    fun updatePost_publishDraftWithImageLeftAsText_keepsRemovedImageTmp(textFormat: String) {
+        // Given
+        val publishBodies =
+            listOf(PostStatusEnum.PUBLISHED, PostStatusEnum.PRIVATE).flatMap { status ->
+                listOf(mapOf("status" to status), mapOf("status" to status, "attachmentIds" to emptyList<UUID>()))
+            }
+        val removedImageIds = publishBodies.map { saveTmpAttachment() }
+        val postIds = removedImageIds.map { saveDraftInOrder("![로고]($it)" to listOf(it), textFormat.format(it) to emptyList()) }
+
+        // When
+        val responses = postIds.zip(publishBodies) { postId, body -> request(Method.PATCH, "/api/posts/$postId", body) }
+
+        // Then
+        assertThat(responses.map { it.statusCode }).hasSize(4).containsOnly(200)
+        postIds.zip(removedImageIds).forEach { (postId, imageId) -> assertImagesOf(postId, mapOf(imageId to AttachmentStatus.TMP)) }
+    }
+
+    @ParameterizedTest(name = "본문도 보냄: {0}")
+    @ValueSource(booleans = [false, true])
+    @DisplayName("이미지 목록 없이 임시 저장 글을 발행하면 마지막으로 저장한 본문 이미지와 썸네일만 확정된다")
+    fun updatePost_publishDraftWithoutAttachmentIds_confirmsLastSavedImages(sendsContent: Boolean) {
+        // Given
+        val (keptImageId, removedImageId, thumbnailId) = List(3) { saveTmpAttachment() }
+        val imageIds = listOf(keptImageId, removedImageId)
+        val content = "![로고]($keptImageId) `![로고]($removedImageId)`"
+        val postId = saveDraftInOrder("$imageIds" to imageIds, content to listOf(keptImageId), thumbnailId = thumbnailId)
+        val contentBody = if (sendsContent) mapOf("content" to content) else emptyMap()
+
+        // When
+        val response = request(Method.PATCH, "/api/posts/$postId", contentBody + ("status" to PostStatusEnum.PUBLISHED))
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(200)
+        assertImagesOf(
+            postId,
+            mapOf(
+                keptImageId to AttachmentStatus.CONFIRMED,
+                removedImageId to AttachmentStatus.TMP,
+                thumbnailId to AttachmentStatus.CONFIRMED,
+            ),
+        )
+    }
+
+    @Test
+    @DisplayName("빈 이미지 목록을 보내 임시 저장 글을 발행하면 본문 이미지는 확정되지 않고 썸네일만 확정된다")
+    fun updatePost_publishDraftWithEmptyAttachmentIds_confirmsOnlyThumbnail() {
+        // Given
+        val (imageId, thumbnailId) = List(2) { saveTmpAttachment() }
+        val postId = saveDraftInOrder("![로고]($imageId)" to listOf(imageId), thumbnailId = thumbnailId)
+        val body = mapOf("status" to PostStatusEnum.PUBLISHED, "attachmentIds" to emptyList<UUID>())
+
+        // When
+        val response = request(Method.PATCH, "/api/posts/$postId", body)
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(200)
+        assertImagesOf(postId, mapOf(imageId to AttachmentStatus.TMP, thumbnailId to AttachmentStatus.CONFIRMED))
+    }
+
+    @Test
+    @DisplayName("뺐다가 다음 임시 저장에서 되돌린 이미지는 상태만 보내 발행해도 확정된다")
+    fun updatePost_publishDraftWithRestoredImage_confirmsRestoredImage() {
+        // Given
+        val imageId = saveTmpAttachment()
+        val withImage = "![로고]($imageId)" to listOf(imageId)
+        val postId = saveDraftInOrder(withImage, "로고" to emptyList(), withImage)
+
+        // When
+        val response = publishWithStatusOnly(postId, PostStatusEnum.PUBLISHED)
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(200)
+        assertImagesOf(postId, mapOf(imageId to AttachmentStatus.CONFIRMED))
+    }
+
+    @Test
+    @DisplayName("옛 방식으로 임시 저장한 글을 상태만 보내 발행하면 글에 묶인 본문 이미지와 썸네일이 확정된다")
+    fun updatePost_publishLegacyDraftWithStatusOnly_confirmsClaimedImages() {
+        // Given
+        val (imageId, thumbnailId) = List(2) { saveTmpAttachment() }
+        val body =
+            mapOf(
+                "title" to "제목",
+                "content" to "![로고]($imageId)",
+                "attachmentIds" to listOf(imageId),
+                "thumbnailAttachmentId" to thumbnailId,
+                "status" to PostStatusEnum.DRAFT,
+            )
+        val postId = createdIdOf(request(Method.POST, "/api/posts", body))
+
+        // When
+        val response = publishWithStatusOnly(postId, PostStatusEnum.PUBLISHED)
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(200)
+        assertImagesOf(postId, listOf(imageId, thumbnailId).associateWith { AttachmentStatus.CONFIRMED })
+    }
+
+    @Test
     @DisplayName("옛 방식으로 임시 저장한 글을 바꾸면 글에 붙은 조직, 카테고리, 태그, 공동 저자 연결은 비고 같은 값이 설정에 남는다")
     fun replaceDraft_legacyDraft_movesLinksToSettings() {
         // Given
@@ -683,6 +862,69 @@ class PostDraftIntegrationTest : IntegrationTest() {
         body: Map<String, Any?>,
     ): Response = request(Method.PUT, "$DRAFTS_PATH/$postId", body)
 
+    private fun publishWithStatusOnly(
+        postId: UUID,
+        status: PostStatusEnum,
+    ): Response = request(Method.PATCH, "/api/posts/$postId", mapOf("status" to status))
+
+    // 본문 이미지 2장과 썸네일로 저장한 글에서 본문 이미지 한 장을 뺀다.
+    private fun saveDraftWithRemovedImage(
+        attachmentStatus: AttachmentStatus,
+        saveDraft: (Map<String, Any?>) -> UUID,
+    ): DraftWithRemovedImage {
+        val (keptImageId, removedImageId, thumbnailId) = List(3) { saveTmpAttachment() }
+        val imageIds = listOf(keptImageId, removedImageId)
+        val body = mapOf("title" to "제목", "thumbnailAttachmentId" to thumbnailId)
+        val postId = saveDraft(body + mapOf("content" to "$imageIds", "attachmentIds" to imageIds))
+        val response = replaceDraft(postId, body + mapOf("content" to "$keptImageId", "attachmentIds" to listOf(keptImageId)))
+
+        assertThat(response.statusCode).isEqualTo(200)
+        assertThat(statusesOfAttachmentsOwnedBy(postId)).isEqualTo((imageIds + thumbnailId).associateWith { attachmentStatus })
+        assertThat(deletedObjectKeys).isEmpty()
+        val removedObjectKey = attachmentRepository.findAllById(listOf(removedImageId)).single().objectKey
+        return DraftWithRemovedImage(postId, keptImageId, thumbnailId, removedImageId, removedObjectKey)
+    }
+
+    private fun assertOnlyRemovedImageDeleted(draft: DraftWithRemovedImage) {
+        val remainingIds = listOf(draft.keptImageId, draft.thumbnailId)
+        assertThat(statusesOfAttachmentsOwnedBy(draft.postId)).isEqualTo(remainingIds.associateWith { AttachmentStatus.CONFIRMED })
+        assertThat(attachmentRepository.existsById(draft.removedImageId)).isFalse()
+        assertThat(deletedObjectKeys).containsExactly(draft.removedObjectKey)
+
+        val detail = request(Method.GET, "/api/users/me/posts/${draft.postId}", null).jsonPath()
+        assertThat(detail.getString("data.thumbnailAttachmentId")).isEqualTo(draft.thumbnailId.toString())
+        assertThat(detail.getList<String>("data.attachmentPresignedUrls.attachmentId"))
+            .containsExactlyInAnyOrderElementsOf(remainingIds.map { it.toString() })
+    }
+
+    // 본문과 이미지 목록의 첫 쌍으로 임시 저장한 뒤 나머지 쌍으로 차례로 바꾼다.
+    private fun saveDraftInOrder(
+        vararg contentsWithImageIds: Pair<String, List<UUID>>,
+        thumbnailId: UUID? = null,
+    ): UUID {
+        val bodies =
+            contentsWithImageIds.map { (content, imageIds) ->
+                mapOf("title" to "제목", "content" to content, "attachmentIds" to imageIds, "thumbnailAttachmentId" to thumbnailId)
+            }
+        val postId = createDraft(bodies.first())
+        bodies.drop(1).forEach { body -> assertThat(replaceDraft(postId, body).statusCode).isEqualTo(200) }
+        return postId
+    }
+
+    private fun assertImagesOf(
+        postId: UUID,
+        statuses: Map<UUID, AttachmentStatus>,
+    ) {
+        assertThat(statusesOfAttachmentsOwnedBy(postId)).isEqualTo(statuses)
+        assertThat(deletedObjectKeys).isEmpty()
+        val detail = request(Method.GET, "/api/users/me/posts/$postId", null).jsonPath()
+        val confirmedIds = statuses.filterValues { it == AttachmentStatus.CONFIRMED }.keys.map { it.toString() }
+        assertThat(detail.getList<String>("data.attachmentPresignedUrls.attachmentId")).containsExactlyInAnyOrderElementsOf(confirmedIds)
+    }
+
+    private fun statusesOfAttachmentsOwnedBy(postId: UUID): Map<UUID, AttachmentStatus> =
+        attachmentRepository.findAllByReferenceIdAndReferenceType(postId, AttachmentReferenceType.POST).associate { it.id!! to it.status }
+
     private fun request(
         method: Method,
         path: String,
@@ -732,6 +974,14 @@ class PostDraftIntegrationTest : IntegrationTest() {
                 fileSize = 1024L,
             ),
         ).id!!
+
+    private data class DraftWithRemovedImage(
+        val postId: UUID,
+        val keptImageId: UUID,
+        val thumbnailId: UUID,
+        val removedImageId: UUID,
+        val removedObjectKey: String,
+    )
 
     companion object {
         private const val DRAFTS_PATH = "/api/posts/drafts"
