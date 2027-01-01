@@ -82,7 +82,7 @@ class PostWriteServiceAttachmentTest {
         every { attachmentService.confirmAttachmentsByIds(any(), any(), any()) } just runs
         every { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) } just runs
         every { attachmentService.deleteAttachmentsByReference(any(), any()) } just runs
-        every { postRepository.findPostByIdWithAuthorForUpdate(any()) } answers {
+        every { postRepository.findPostByIdWithAuthorForNoKeyUpdate(any()) } answers {
             postRepository.findPostByIdWithAuthor(firstArg())
         }
 
@@ -119,7 +119,7 @@ class PostWriteServiceAttachmentTest {
 
             // then
             assertThat(response.title).isEqualTo("수정 제목")
-            verify(exactly = 1) { postRepository.findPostByIdWithAuthorForUpdate(postId) }
+            verify(exactly = 1) { postRepository.findPostByIdWithAuthorForNoKeyUpdate(postId) }
         }
     }
 

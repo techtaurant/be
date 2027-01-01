@@ -10,6 +10,7 @@ import com.techtaurant.mainserver.attachment.infrastructure.out.AttachmentReposi
 import com.techtaurant.mainserver.base.IntegrationTest
 import com.techtaurant.mainserver.base.SqlStatementCounter
 import com.techtaurant.mainserver.base.awaitRequestWaitingForThisTransaction
+import com.techtaurant.mainserver.base.awaitRequestsWaitingForLock
 import com.techtaurant.mainserver.jooq.tables.Attachments.Companion.ATTACHMENTS
 import com.techtaurant.mainserver.jooq.tables.Categories.Companion.CATEGORIES
 import com.techtaurant.mainserver.jooq.tables.PostCoauthors.Companion.POST_COAUTHORS
@@ -29,6 +30,7 @@ import com.techtaurant.mainserver.organization.userSummaryBodyOf
 import com.techtaurant.mainserver.post.application.ExpiredDraftCleanupService
 import com.techtaurant.mainserver.post.application.PostDraftWriteService
 import com.techtaurant.mainserver.post.application.PostWriteService
+import com.techtaurant.mainserver.post.application.TemporaryContentCleanupScheduler
 import com.techtaurant.mainserver.post.dto.SavePostDraftRequest
 import com.techtaurant.mainserver.post.dto.UpdatePostRequest
 import com.techtaurant.mainserver.post.entity.Post
@@ -41,6 +43,7 @@ import com.techtaurant.mainserver.series.infrastructure.out.SeriesPostRepository
 import com.techtaurant.mainserver.series.infrastructure.out.SeriesRepository
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.entity.UserFollow
+import com.techtaurant.mainserver.user.enums.UserRole
 import com.techtaurant.mainserver.user.infrastructure.out.UserFollowRepository
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import io.restassured.http.ContentType
@@ -54,6 +57,7 @@ import org.jooq.impl.DSL
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
@@ -64,6 +68,8 @@ import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.doReturn
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.transaction.support.TransactionTemplate
@@ -94,6 +100,8 @@ class PostDraftIntegrationTest : IntegrationTest() {
     @Autowired private lateinit var seriesPostRepository: SeriesPostRepository
 
     @Autowired private lateinit var expiredDraftCleanupService: ExpiredDraftCleanupService
+
+    @Autowired private lateinit var temporaryContentCleanupScheduler: TemporaryContentCleanupScheduler
 
     @Autowired private lateinit var jwtTokenProvider: JwtTokenProvider
 
@@ -555,6 +563,162 @@ class PostDraftIntegrationTest : IntegrationTest() {
             listOf(post.status, post.title, post.content),
         ).containsExactly(PostStatusEnum.PUBLISHED, replacement.title, replacement.content)
     }
+
+    @ParameterizedTest
+    @EnumSource(PostStatusEnum::class)
+    @DisplayName("글을 참조하는 트랜잭션이 끝나기 전에도 임시 저장 글을 고치거나 발행할 수 있다")
+    fun updatePost_postHeldForKeyShare_completesWithoutWaiting(status: PostStatusEnum) {
+        // Given
+        val postId = createDraft(mapOf("title" to "제목", "content" to "본문"))
+
+        // When
+        val (pending, completed) =
+            transactionTemplate.execute {
+                jdbcTemplate.queryForList("SELECT id FROM posts WHERE id = ? FOR KEY SHARE", postId)
+                val body = mapOf("title" to "고친 제목", "status" to status)
+                val edit = CompletableFuture.supplyAsync { request(Method.PATCH, "/api/posts/$postId", body) }
+                jdbcTemplate.awaitRequestWaitingForThisTransaction(edit)
+                edit to edit.isDone
+            }!!
+
+        // Then
+        assertThat(pending.get(10, TimeUnit.SECONDS).statusCode).isEqualTo(200)
+        assertThat(completed).isTrue()
+        assertThat(dsl.fetchValue(POSTS.STATUS, POSTS.ID.eq(postId))).isEqualTo(status)
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "BATCH, PUT, DRAFT",
+        "BATCH, PATCH, DRAFT",
+        "BATCH, PATCH, PUBLISHED",
+        "BATCH, PATCH, PRIVATE",
+        "LIST, PUT, DRAFT",
+        "LIST, PATCH, DRAFT",
+        "LIST, PATCH, PUBLISHED",
+        "LIST, PATCH, PRIVATE",
+    )
+    @DisplayName("만료 정리가 저장이나 발행을 기다렸다면 먼저 저장하거나 발행한 글과 첨부를 그대로 둔다")
+    fun deleteExpiredDrafts_whileSavingOrPublishing_keepsPostAndAttachments(
+        cleanup: String,
+        method: Method,
+        status: PostStatusEnum,
+    ) {
+        // Given
+        val imageId = saveTmpAttachment()
+        val thumbnailId = saveTmpAttachment()
+        val content = "![그림]($imageId)"
+        val postId = saveDraftInOrder(content to listOf(imageId), thumbnailId = thumbnailId)
+        val expiredAt = OffsetDateTime.now(ZoneOffset.UTC).minusDays(15)
+        dsl.update(POSTS).set(POSTS.UPDATED_AT_UTC, expiredAt).where(POSTS.ID.eq(postId)).execute()
+
+        // When
+        val (savedRows, pending) =
+            transactionTemplate.execute {
+                if (method == Method.PUT) {
+                    val body =
+                        SavePostDraftRequest(
+                            title = "새 제목",
+                            content = content,
+                            attachmentIds = listOf(imageId),
+                            thumbnailAttachmentId = thumbnailId,
+                        )
+                    postDraftWriteService.replaceDraft(postId, body, author.id!!)
+                } else {
+                    postWriteService.updatePost(postId, UpdatePostRequest(title = "새 제목", status = status), author.id!!)
+                }
+                assertThat(dsl.fetchValue(POSTS.STATUS, POSTS.ID.eq(postId))).isEqualTo(status)
+                val saved = draftRows()
+                val task = startCleanup(cleanup)
+                jdbcTemplate.awaitRequestWaitingForThisTransaction(task)
+                assertThat(task.isDone).isFalse()
+                saved to task
+            }!!
+
+        // Then
+        pending.get(10, TimeUnit.SECONDS)
+        assertThat(draftRows()).isEqualTo(savedRows)
+        val expectedStatus = if (status == PostStatusEnum.DRAFT) AttachmentStatus.TMP else AttachmentStatus.CONFIRMED
+        assertThat(statusesOfAttachmentsOwnedBy(postId)).isEqualTo(listOf(imageId, thumbnailId).associateWith { expectedStatus })
+        assertThat(deletedObjectKeys).isEmpty()
+    }
+
+    @Test
+    @DisplayName("만료 정리는 글을 작은 ID부터 모두 잠근 뒤 첨부를 정리한다")
+    fun deleteExpiredDrafts_blockedOnHigherId_locksLowerIdFirst() {
+        // Given
+        val imageId = saveTmpAttachment()
+        val attached = saveDraftInOrder("![그림]($imageId)" to listOf(imageId))
+        val (lower, higher) = listOf(attached, createDraft(emptyMap())).sortedBy { it.toString() }
+        val expiredAt = OffsetDateTime.now(ZoneOffset.UTC).minusDays(15)
+        listOf(higher, lower).forEach { id ->
+            dsl.update(POSTS).set(POSTS.UPDATED_AT_UTC, expiredAt).where(POSTS.ID.eq(id)).execute()
+        }
+
+        // When
+        val (pending, unlockedPosts, unlockedImages) =
+            transactionTemplate.execute {
+                jdbcTemplate.queryForList("SELECT id FROM posts WHERE id = ? FOR UPDATE", higher)
+                val task = CompletableFuture.supplyAsync { expiredDraftCleanupService.deleteExpiredDrafts(100, null) }
+                jdbcTemplate.awaitRequestWaitingForThisTransaction(task)
+                assertThat(task.isDone).isFalse()
+                val posts = jdbcTemplate.queryForList("SELECT id FROM posts WHERE id = ? FOR KEY SHARE SKIP LOCKED", lower)
+                val images = jdbcTemplate.queryForList("SELECT id FROM attachments WHERE id = ? FOR UPDATE SKIP LOCKED", imageId)
+                Triple(task, posts, images)
+            }!!
+
+        // Then
+        assertThat(pending.get(10, TimeUnit.SECONDS)).isEqualTo(2)
+        assertThat(unlockedImages).hasSize(1)
+        assertThat(unlockedPosts).isEmpty()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["BATCH", "LIST"])
+    @ExtendWith(OutputCaptureExtension::class)
+    @DisplayName("회사 계정 삭제와 회사의 만료 임시 저장 글 정리가 겹쳐도 둘 다 성공하고 글과 첨부가 사라진다")
+    fun deleteCompany_whileCleaningOwnExpiredDraft_bothSucceed(
+        cleanup: String,
+        output: CapturedOutput,
+    ) {
+        // Given
+        author = userRepository.save(author.apply { role = UserRole.COMPANY })
+        val admin = userRepository.save(userRepository.saveTestUser().apply { role = UserRole.ADMIN })
+        val imageId = saveTmpAttachment()
+        val postId = saveDraftInOrder("![그림]($imageId)" to listOf(imageId))
+        val expiredAt = OffsetDateTime.now(ZoneOffset.UTC).minusDays(15)
+        dsl.update(POSTS).set(POSTS.UPDATED_AT_UTC, expiredAt).where(POSTS.ID.eq(postId)).execute()
+
+        // When
+        val (deletion, cleaning) =
+            transactionTemplate.execute {
+                jdbcTemplate.queryForList("SELECT id FROM attachments WHERE id = ? FOR UPDATE", imageId)
+                val delete = waitingRequest { request(Method.DELETE, "/admin/companies/${author.id}", null, admin) }
+                val task = startCleanup(cleanup)
+                jdbcTemplate.awaitRequestsWaitingForLock(listOf(delete, task))
+                assertThat(task.isDone).isFalse()
+                delete to task
+            }!!
+
+        // Then
+        CompletableFuture.allOf(deletion, cleaning).get(15, TimeUnit.SECONDS)
+        assertThat(deletion.get().statusCode).isEqualTo(204)
+        // 목록 조회는 만료 정리에 실패해도 오류를 기록하고 200을 반환한다.
+        assertThat(output.all).doesNotContain("Failed to delete expired drafts", "deadlock detected")
+        assertThat(userRepository.existsById(author.id!!)).isFalse()
+        assertThat(postRepository.existsById(postId)).isFalse()
+        assertThat(attachmentRepository.existsById(imageId)).isFalse()
+        assertThat(dsl.fetchCount(POST_DRAFT_SETTINGS)).isZero()
+    }
+
+    private fun startCleanup(cleanup: String): CompletableFuture<Void> =
+        CompletableFuture.runAsync {
+            if (cleanup == "BATCH") {
+                temporaryContentCleanupScheduler.deleteExpiredTemporaryContent()
+            } else {
+                assertThat(request(Method.GET, DRAFTS_PATH, null).statusCode).isEqualTo(200)
+            }
+        }
 
     private fun waitingRequest(send: () -> Response): CompletableFuture<Response> =
         CompletableFuture.supplyAsync { send() }.also {

@@ -94,7 +94,7 @@ class PostWriteServiceValidationTest {
         every { attachmentService.claimTmpAttachments(any(), any(), any()) } just runs
         every { attachmentService.confirmAttachmentsByIds(any(), any(), any()) } just runs
         every { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) } just runs
-        every { postRepository.findPostByIdWithAuthorForUpdate(any()) } answers {
+        every { postRepository.findPostByIdWithAuthorForNoKeyUpdate(any()) } answers {
             postRepository.findPostByIdWithAuthor(firstArg())
         }
         every { postRepository.save(any()) } answers {
