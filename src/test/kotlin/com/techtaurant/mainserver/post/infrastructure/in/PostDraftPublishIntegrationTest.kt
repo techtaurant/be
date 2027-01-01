@@ -305,6 +305,29 @@ class PostDraftPublishIntegrationTest : IntegrationTest() {
         assertThat(listOf(omittedSeriesResponse, requestedSeriesResponse).map { it.statusCode }).containsOnly(200)
     }
 
+    @Test
+    @DisplayName("공동 저자가 둘 다 멤버인 조직으로 임시 저장 글을 발행하면 작성자의 개인 시리즈에서 글이 빠진다")
+    fun updatePost_coauthorPublishesDraftToOrganization_removesFromAuthorPersonalSeries() {
+        // Given
+        val coauthor = userRepository.saveTestUser()
+        val organization = saveOrganizationOf(author, coauthor = coauthor)
+        val draftId = savePost(PostStatusEnum.DRAFT)
+        postCoauthorRepository.saveCoauthors(draftId, listOf(coauthor.id!!))
+        val personalSeriesId = saveSeries(organizationId = null)
+        seriesPostRepository.appendPost(personalSeriesId, draftId)
+        assertThat(seriesPostRepository.findSeriesIdsByPostId(draftId)).containsExactly(personalSeriesId)
+
+        // When
+        val response = updatePost(draftId, PUBLISH_BODY + ("organizationId" to organization.id), coauthor)
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(200)
+        val post = dsl.selectFrom(POSTS).where(POSTS.ID.eq(draftId)).fetchSingle()
+        assertThat(post.status).isEqualTo(PostStatusEnum.PUBLISHED)
+        assertThat(post.organizationId).isEqualTo(organization.id)
+        assertThat(seriesPostRepository.findSeriesIdsByPostId(draftId)).isEmpty()
+    }
+
     @ParameterizedTest
     @CsvSource("PUBLISHED, false", "PRIVATE, false", "PUBLISHED, true", "PRIVATE, true")
     @DisplayName("임시 저장 설정에 조직이 있어도 발행할 때 보낸 조직을 따르고 생략하면 개인 글이 된다")
