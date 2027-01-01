@@ -100,6 +100,42 @@ class AgentRequestLimiterTest {
         )
     }
 
+    @Test
+    @DisplayName("자리가 없어 거절되어도 이미 쓴 횟수와 첫 호출부터 세는 1분은 그대로 유지된다")
+    fun acquire_allSlotsBusy_preservesExistingCountsAndWindowStart() {
+        // Given
+        val token = tokenFor(UUID.randomUUID())
+        assertThat(call(token)).isNull()
+        assertThat(call(token, AgentTokenScope.DRAFT)).isNull()
+        seconds += 15
+        repeat(4) {
+            val other = tokenFor(UUID.randomUUID())
+            assertThat(limiter.acquireOrRetryAfterSeconds(other, AgentTokenScope.READ)).isNull()
+        }
+
+        // When
+        val read = call(token)
+        val write = call(token, AgentTokenScope.DRAFT)
+        repeat(4) { limiter.release() }
+
+        // Then
+        assertThat(read).isEqualTo(1)
+        assertThat(write).isEqualTo(1)
+        assertAll(
+            {
+                repeat(59) { assertThat(call(token)).describedAs("읽기 %d번째", it + 2).isNull() }
+                assertThat(call(token)).describedAs("읽기 61번째").isEqualTo(45)
+            },
+            {
+                repeat(9) { assertThat(call(token, AgentTokenScope.DRAFT)).describedAs("쓰기 %d번째", it + 2).isNull() }
+                assertThat(call(token, AgentTokenScope.DRAFT)).describedAs("쓰기 11번째").isEqualTo(45)
+            },
+        )
+        seconds += 45
+        assertThat(call(token)).isNull()
+        assertThat(call(token, AgentTokenScope.DRAFT)).isNull()
+    }
+
     private fun tokenFor(account: UUID) = AuthenticatedAgentToken(UUID.randomUUID(), account, AgentTokenScope.entries.toSet(), null)
 
     private fun call(
