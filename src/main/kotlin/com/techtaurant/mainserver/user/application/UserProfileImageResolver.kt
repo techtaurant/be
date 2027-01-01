@@ -64,7 +64,7 @@ class UserProfileImageResolver(
         return absoluteUrl(candidate)
     }
 
-    private fun defaultUserThumbnailUrl(): String = absoluteUrl(defaultUserThumbnailUrl)
+    internal fun defaultUserThumbnailUrl(): String = absoluteUrl(defaultUserThumbnailUrl)
 
     private fun absoluteUrl(url: String): String {
         return when {
