@@ -325,25 +325,18 @@ class PostWriteServiceValidationTest {
         }
 
         @Test
-        @DisplayName("DRAFT 상태만 변경하면 생략한 썸네일과 첨부를 유지한다")
-        fun updatePost_toDraft_keepsOmittedThumbnailAndAttachments() {
+        @DisplayName("발행한 게시물을 DRAFT로 바꾸면 CANNOT_REVERT_TO_DRAFT로 실패한다")
+        fun updatePost_publishedToDraft_throwsCannotRevertToDraft() {
             // given
-            val thumbnailAttachmentId = UUID.randomUUID()
-            val post = publishedPost().apply { thumbnailImage = thumbnailAttachmentId }
+            val post = publishedPost()
             every { postRepository.findPostByIdWithAuthor(post.id!!) } returns post
 
-            // when
-            postWriteService.updatePost(
-                post.id!!,
-                UpdatePostRequest(status = PostStatusEnum.DRAFT),
-                author.id!!,
-            )
-
-            // then
-            assertThat(post.status).isEqualTo(PostStatusEnum.DRAFT)
-            assertThat(post.thumbnailImage).isEqualTo(thumbnailAttachmentId)
-            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any()) }
-            verify(exactly = 0) { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) }
+            // when & then
+            assertThatThrownBy {
+                postWriteService.updatePost(post.id!!, UpdatePostRequest(status = PostStatusEnum.DRAFT), author.id!!)
+            }.isInstanceOf(ApiException::class.java)
+                .hasMessage(PostStatus.valueOf("CANNOT_REVERT_TO_DRAFT").getDescription())
+            assertThat(post.status).isEqualTo(PostStatusEnum.PUBLISHED)
         }
 
         @Test

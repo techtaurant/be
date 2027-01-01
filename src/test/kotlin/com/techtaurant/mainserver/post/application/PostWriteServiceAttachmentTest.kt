@@ -689,7 +689,7 @@ class PostWriteServiceAttachmentTest {
         }
 
         @Test
-        @DisplayName("DRAFT 상태만 지정하면 생략한 첨부와 썸네일은 유지한다")
+        @DisplayName("DRAFT 게시물에 DRAFT 상태만 다시 보내면 생략한 첨부와 썸네일은 유지한다")
         fun updatePost_withDraftStatusOnly_keepsOmittedAttachmentsAndThumbnail() {
             // given
             val postId = UUID.randomUUID()
@@ -700,7 +700,7 @@ class PostWriteServiceAttachmentTest {
                     content = "기존 본문",
                     author = author,
                     thumbnailImage = currentThumbnailAttachmentId,
-                    status = PostStatusEnum.PUBLISHED,
+                    status = PostStatusEnum.DRAFT,
                 ).apply { id = postId }
 
             every { postRepository.findPostByIdWithAuthor(postId) } returns post
@@ -720,8 +720,8 @@ class PostWriteServiceAttachmentTest {
         }
 
         @Test
-        @DisplayName("DRAFT로 전환하면서 본문과 첨부를 전달하면 썸네일만 저장하고 첨부를 확정하거나 정리하지 않는다")
-        fun updatePost_toDraftWithAttachmentFields_savesThumbnailAndSkipsConfirmAndCleanup() {
+        @DisplayName("DRAFT 게시물에 DRAFT 상태와 함께 본문과 첨부를 전달하면 썸네일만 저장하고 첨부를 확정하거나 정리하지 않는다")
+        fun updatePost_draftStatusWithAttachmentFields_savesThumbnailAndSkipsConfirmAndCleanup() {
             // given
             val postId = UUID.randomUUID()
             val newAttachmentId = UUID.randomUUID()
@@ -730,7 +730,7 @@ class PostWriteServiceAttachmentTest {
                     title = "기존 제목",
                     content = "기존 본문",
                     author = author,
-                    status = PostStatusEnum.PUBLISHED,
+                    status = PostStatusEnum.DRAFT,
                 ).apply { id = postId }
 
             every { postRepository.findPostByIdWithAuthor(postId) } returns post
