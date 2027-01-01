@@ -1,0 +1,82 @@
+package com.techtaurant.mainserver.agent.application
+
+import com.techtaurant.mainserver.agent.enums.AgentTokenScope
+import com.techtaurant.mainserver.agent.mcp.AuthenticatedAgentToken
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import java.util.UUID
+import java.util.concurrent.TimeUnit.SECONDS
+
+@DisplayName("에이전트 계정별 도구 호출 한도")
+class AgentRequestLimiterTest {
+    private var seconds = 17L
+    private val limiter = AgentRequestLimiter { SECONDS.toNanos(seconds) }
+
+    @Test
+    @DisplayName("읽기 61번째부터 남은 초를 알려 주고 첫 호출에서 60초가 지나면 다시 허용한다")
+    fun acquire_readLimitReached_resetsOneMinuteAfterFirstCall() {
+        // Given
+        val token = tokenFor(UUID.randomUUID())
+        assertThat(call(token)).isNull()
+        seconds += 48
+        repeat(59) { assertThat(call(token)).isNull() }
+
+        // When
+        val rejected = call(token)
+        seconds += 11
+        val lastSecond = call(token)
+        seconds++
+        val nextWindow = call(token)
+
+        // Then
+        assertThat(rejected).isEqualTo(12)
+        assertThat(lastSecond).isEqualTo(1)
+        assertThat(nextWindow).isNull()
+    }
+
+    @Test
+    @DisplayName("쓰기 범위를 합쳐 열 번까지 허용하고 쓰기 한도를 채워도 읽기는 허용한다")
+    fun acquire_writeLimitReached_stillAllowsReads() {
+        // Given
+        val token = tokenFor(UUID.randomUUID())
+        val writes = listOf(AgentTokenScope.DRAFT, AgentTokenScope.REPLY, AgentTokenScope.PUBLISH)
+        repeat(10) { assertThat(call(token, writes[it % writes.size])).isNull() }
+
+        // When
+        val write = call(token, AgentTokenScope.DRAFT)
+        val read = call(token)
+
+        // Then
+        assertThat(write).isEqualTo(60)
+        assertThat(read).isNull()
+    }
+
+    @Test
+    @DisplayName("같은 계정의 두 토큰은 읽기 한도를 공유하고 다른 계정은 따로 센다")
+    fun acquire_alternatingTokens_countsOnlySameAccountTogether() {
+        // Given
+        val account = UUID.randomUUID()
+        val tokens = listOf(tokenFor(account), tokenFor(account))
+        repeat(60) { assertThat(call(tokens[it % 2])).isNull() }
+
+        // When
+        val sameAccount = call(tokens.first())
+        val otherAccount = call(tokenFor(UUID.randomUUID()))
+
+        // Then
+        assertThat(sameAccount).isEqualTo(60)
+        assertThat(otherAccount).isNull()
+    }
+
+    private fun tokenFor(account: UUID) = AuthenticatedAgentToken(UUID.randomUUID(), account, AgentTokenScope.entries.toSet(), null)
+
+    private fun call(
+        token: AuthenticatedAgentToken,
+        scope: AgentTokenScope = AgentTokenScope.READ,
+    ): Int? {
+        val retryAfter = limiter.acquireOrRetryAfterSeconds(token, scope)
+        if (retryAfter == null) limiter.release()
+        return retryAfter
+    }
+}
