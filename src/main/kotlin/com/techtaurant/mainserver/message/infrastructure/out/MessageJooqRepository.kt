@@ -1,6 +1,8 @@
 package com.techtaurant.mainserver.message.infrastructure.out
 
 import com.github.f4b6a3.uuid.UuidCreator
+import com.techtaurant.mainserver.common.exception.ApiException
+import com.techtaurant.mainserver.jooq.keys.MESSAGES__MESSAGES_LINK_ID_FKEY
 import com.techtaurant.mainserver.jooq.tables.MessageLikeLog.Companion.MESSAGE_LIKE_LOG
 import com.techtaurant.mainserver.jooq.tables.MessageReposts.Companion.MESSAGE_REPOSTS
 import com.techtaurant.mainserver.jooq.tables.MessageRooms.Companion.MESSAGE_ROOMS
@@ -8,6 +10,7 @@ import com.techtaurant.mainserver.jooq.tables.Messages.Companion.MESSAGES
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
 import com.techtaurant.mainserver.jooq.tables.Tags.Companion.TAGS
 import com.techtaurant.mainserver.jooq.tables.records.MessagesRecord
+import com.techtaurant.mainserver.link.enums.LinkStatus
 import com.techtaurant.mainserver.message.application.MessageLocation
 import com.techtaurant.mainserver.message.application.MessageReplyNode
 import com.techtaurant.mainserver.message.dto.MessageRoomResponse
@@ -20,6 +23,9 @@ import org.jooq.CommonTableExpression
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
+import org.postgresql.util.PSQLException
+import org.postgresql.util.PSQLState
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -411,25 +417,37 @@ class MessageJooqRepository(
         messageId: UUID,
         message: Message,
     ) {
-        dsl.insertInto(MESSAGES)
-            .set(MESSAGES.ID, messageId)
-            .set(MESSAGES.KIND, message.kind)
-            .set(MESSAGES.AUTHOR_ID, message.authorId)
-            .set(MESSAGES.PARENT_MESSAGE_ID, message.parentMessageId)
-            .set(MESSAGES.ROOT_MESSAGE_ID, message.rootMessageId)
-            .set(MESSAGES.POST_ID, message.postId)
-            .set(MESSAGES.LINK_ID, message.linkId)
-            .set(MESSAGES.CONTENT, message.content)
-            .set(MESSAGES.CONTINUED_CONTENTS, message.continuedContents.toTypedArray<String?>())
-            .set(MESSAGES.SEARCH_TEXT, message.searchText)
-            .set(MESSAGES.LIKE_COUNT, message.likeCount)
-            .set(MESSAGES.REPLY_COUNT, message.replyCount)
-            .set(MESSAGES.REPOST_COUNT, message.repostCount)
-            .set(MESSAGES.VIEW_COUNT, message.viewCount)
-            .set(MESSAGES.DELETED_AT_UTC, message.deletedAt?.atOffset(ZoneOffset.UTC))
-            .set(MESSAGES.CREATED_AT_UTC, message.createdAt.atOffset(ZoneOffset.UTC))
-            .set(MESSAGES.UPDATED_AT_UTC, message.updatedAt.atOffset(ZoneOffset.UTC))
-            .execute()
+        try {
+            dsl.insertInto(MESSAGES)
+                .set(MESSAGES.ID, messageId)
+                .set(MESSAGES.KIND, message.kind)
+                .set(MESSAGES.AUTHOR_ID, message.authorId)
+                .set(MESSAGES.PARENT_MESSAGE_ID, message.parentMessageId)
+                .set(MESSAGES.ROOT_MESSAGE_ID, message.rootMessageId)
+                .set(MESSAGES.POST_ID, message.postId)
+                .set(MESSAGES.LINK_ID, message.linkId)
+                .set(MESSAGES.CONTENT, message.content)
+                .set(MESSAGES.CONTINUED_CONTENTS, message.continuedContents.toTypedArray<String?>())
+                .set(MESSAGES.SEARCH_TEXT, message.searchText)
+                .set(MESSAGES.LIKE_COUNT, message.likeCount)
+                .set(MESSAGES.REPLY_COUNT, message.replyCount)
+                .set(MESSAGES.REPOST_COUNT, message.repostCount)
+                .set(MESSAGES.VIEW_COUNT, message.viewCount)
+                .set(MESSAGES.DELETED_AT_UTC, message.deletedAt?.atOffset(ZoneOffset.UTC))
+                .set(MESSAGES.CREATED_AT_UTC, message.createdAt.atOffset(ZoneOffset.UTC))
+                .set(MESSAGES.UPDATED_AT_UTC, message.updatedAt.atOffset(ZoneOffset.UTC))
+                .execute()
+        } catch (exception: DataIntegrityViolationException) {
+            val cause = exception.mostSpecificCause as? PSQLException ?: throw exception
+            val error = cause.serverErrorMessage ?: throw exception
+            if (cause.sqlState == PSQLState.FOREIGN_KEY_VIOLATION.state &&
+                error.table == MESSAGES.name &&
+                error.constraint == MESSAGES__MESSAGES_LINK_ID_FKEY.name
+            ) {
+                throw ApiException(LinkStatus.LINK_NOT_FOUND)
+            }
+            throw exception
+        }
     }
 
     private fun insertMessageRooms(
