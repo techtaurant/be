@@ -4,6 +4,7 @@ import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.jooq.tables.LinkDailyStats.Companion.LINK_DAILY_STATS
 import com.techtaurant.mainserver.jooq.tables.LinkTags.Companion.LINK_TAGS
 import com.techtaurant.mainserver.jooq.tables.Links.Companion.LINKS
+import com.techtaurant.mainserver.jooq.tables.Messages.Companion.MESSAGES
 import com.techtaurant.mainserver.jooq.tables.Tags.Companion.TAGS
 import com.techtaurant.mainserver.jooq.tables.UserLinks.Companion.USER_LINKS
 import com.techtaurant.mainserver.jooq.tables.records.LinksRecord
@@ -197,6 +198,20 @@ class LinkJooqRepository(
             failPreviews(previewDue().and(LINKS.ID.`in`(exhausted.map { it.value1() })))
         }
         return retryable.map { requireNotNull(it.value1()) }
+    }
+
+    override fun findIdsReferencedByMessages(linkIds: Collection<UUID>): Set<UUID> {
+        if (linkIds.isEmpty()) return emptySet()
+
+        dsl.select(LINKS.ID).from(LINKS)
+            .where(LINKS.ID.`in`(linkIds))
+            .orderBy(LINKS.ID)
+            .forUpdate()
+            .execute()
+
+        return dsl.selectDistinct(MESSAGES.LINK_ID).from(MESSAGES)
+            .where(MESSAGES.LINK_ID.`in`(linkIds))
+            .fetchSet { requireNotNull(it.value1()) }
     }
 
     override fun delete(link: Link) {

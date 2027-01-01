@@ -9,6 +9,7 @@ import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
 import com.techtaurant.mainserver.message.application.MessageLikeLogService
 import com.techtaurant.mainserver.message.application.MessageRepostService
+import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.security.enums.OAuthProvider
@@ -47,6 +48,7 @@ class CompanyAdminServiceTest {
     private val linkRepository: LinkRepository = mockk()
     private val messageLikeLogService: MessageLikeLogService = mockk()
     private val messageRepostService: MessageRepostService = mockk()
+    private val messageRepository: MessageRepository = mockk()
 
     private val companyAdminService =
         CompanyAdminService(
@@ -60,6 +62,7 @@ class CompanyAdminServiceTest {
             linkRepository = linkRepository,
             messageLikeLogService = messageLikeLogService,
             messageRepostService = messageRepostService,
+            messageRepository = messageRepository,
             notificationWriteService = mockk(relaxUnitFun = true),
         )
 
@@ -113,7 +116,9 @@ class CompanyAdminServiceTest {
         every { userRepository.findByIdForDelete(companyUser.id!!) } returns Optional.of(companyUser)
         every { postRepository.findAllByAuthorId(companyUser.id!!) } returns listOf(post)
         every { postRepository.deleteAll(listOf(post)) } just runs
+        every { messageRepository.deleteAllByAuthorId(companyUser.id!!) } just runs
         every { userLinkRepository.findAllByUserId(companyUser.id!!) } returns listOf(userLink)
+        every { linkRepository.findIdsReferencedByMessages(any()) } returns emptySet()
         every { userLinkRepository.deleteAllByLink(link) } returns 2L
 
         companyAdminService.deleteCompany(companyUser.id!!)

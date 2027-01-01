@@ -31,6 +31,9 @@ interface LinkRepository {
 
     fun preparePreviewRetries(limit: Int): List<UUID>
 
+    // 삭제 후보 링크를 ID 순으로 FOR UPDATE 잠근 뒤 별도 쿼리로 삭제된 메시지까지 참조를 확인한다.
+    fun findIdsReferencedByMessages(linkIds: Collection<UUID>): Set<UUID>
+
     fun delete(link: Link)
 
     fun deleteAll()

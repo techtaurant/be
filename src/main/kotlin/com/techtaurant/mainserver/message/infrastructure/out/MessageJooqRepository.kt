@@ -143,6 +143,10 @@ class MessageJooqRepository(
             .execute()
     }
 
+    override fun deleteAllByAuthorId(authorId: UUID) {
+        dsl.deleteFrom(MESSAGES).where(MESSAGES.AUTHOR_ID.eq(authorId)).execute()
+    }
+
     override fun findByIds(ids: Collection<UUID>): List<Message> {
         if (ids.isEmpty()) {
             return emptyList()
