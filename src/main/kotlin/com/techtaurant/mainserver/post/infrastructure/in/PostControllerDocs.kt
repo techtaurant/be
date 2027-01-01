@@ -67,6 +67,10 @@ interface PostControllerDocs {
         summary = "게시물 수정",
         description =
             "임시 저장 글을 발행하면 작성 시각이 발행 시각으로 바뀝니다. 발행한 글은 임시 저장으로 되돌릴 수 없습니다. " +
+                "발행할 때 organizationId를 보내면 해당 조직 글이 됩니다. 생략하면 글 자체에 지정된 조직을 유지하고, 없으면 개인 글이 됩니다. " +
+                "작성자가 기존 조직을 떠난 초안은 발행할 수 없습니다. 조직을 바꾸려면 요청자와 작성자, 남는 공동 저자가 모두 새 조직의 멤버여야 합니다. " +
+                "조직을 옮기면 기존 시리즈에서 빠지고, categoryPath를 생략하면 새 조직의 같은 경로를 사용합니다. " +
+                "발행한 글에 다른 organizationId를 보내면 400과 오류 코드 2017을 반환합니다. " +
                 "개인 글은 작성자와 공동 저자가 수정할 수 있고, 에이전트가 쓴 글은 그 운영자도 수정할 수 있습니다. " +
                 "조직 글은 그 조직 멤버인 작성자와 공동 저자만 수정할 수 있습니다. " +
                 "coauthorIds를 보내면 공동 저자 목록을 그 목록으로 교체하며(빈 목록은 모두 해제), 목록을 바꾸는 것은 작성자만 할 수 있습니다. " +
@@ -84,12 +88,12 @@ interface PostControllerDocs {
                 [
                     "TITLE_REQUIRED", "CONTENT_REQUIRED", "CATEGORY_DEPTH_EXCEEDED", "CANNOT_MODIFY_OTHERS_POST", "POST_NOT_FOUND",
                     "CANNOT_MODIFY_COAUTHORS", "CANNOT_ADD_SELF_AS_COAUTHOR", "COAUTHOR_NOT_MUTUAL_FOLLOW",
-                    "COAUTHOR_NOT_ORGANIZATION_MEMBER", "CANNOT_REVERT_TO_DRAFT",
+                    "COAUTHOR_NOT_ORGANIZATION_MEMBER", "CANNOT_REVERT_TO_DRAFT", "CANNOT_CHANGE_ORGANIZATION",
                 ],
             ),
             ApiErrorCodeResponse(JwtStatus::class, ["AUTHENTICATION_REQUIRED"]),
             ApiErrorCodeResponse(LockStatus::class, ["LOCK_ACQUISITION_FAILED"]),
-            ApiErrorCodeResponse(OrganizationStatus::class, ["ORGANIZATION_MEMBER_REQUIRED"]),
+            ApiErrorCodeResponse(OrganizationStatus::class, ["ORGANIZATION_NOT_FOUND", "ORGANIZATION_MEMBER_REQUIRED"]),
             ApiErrorCodeResponse(SeriesStatus::class, ["SERIES_NOT_FOUND", "CANNOT_MODIFY_OTHERS_SERIES", "SERIES_POST_NOT_ALLOWED"]),
             ApiErrorCodeResponse(DefaultStatus::class, ["UNKNOWN_EXCEPTION"]),
         ],

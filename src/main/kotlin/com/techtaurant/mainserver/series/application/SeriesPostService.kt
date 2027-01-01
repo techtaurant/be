@@ -90,6 +90,12 @@ class SeriesPostService(
         }
     }
 
+    // 글의 조직이 바뀌면 담을 수 있는 시리즈도 모두 바뀌므로, 요청한 사람이 다룰 수 없는 시리즈에서도 뺀다.
+    @Transactional
+    fun removePostFromAllSeries(postId: UUID) {
+        seriesPostRepository.deleteByPostId(postId)
+    }
+
     /**
      * 순서를 바꾼 글의 rank만 받아 고친다. 받지 않은 글은 rank가 그대로라, 보는 사람에게 보이지 않는 글도 제자리를 지킨다.
      * 화면을 불러온 뒤 다른 사람이 뺀 글이 섞여 있으면 아무것도 바꾸지 않는다.

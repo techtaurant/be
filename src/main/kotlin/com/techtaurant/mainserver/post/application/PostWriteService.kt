@@ -152,6 +152,7 @@ class PostWriteService(
      * 새 시리즈 이름을 보내면 시리즈를 만들어 첫 회차로 담습니다.
      * 발행한 글(PUBLISHED/PRIVATE)은 제목과 본문이 필수이고 DRAFT로 되돌릴 수 없습니다.
      * DRAFT를 발행하면 작성 시각을 지금으로 바꾸고 발행 설정을 지우며, PUBLISHED면 팔로워에게 알립니다.
+     * 임시 저장 글의 발행 조직이 바뀌면 카테고리와 시리즈를 새 조직에 맞춥니다.
      * DRAFT 상태에서는 생성 경로와 동일하게 첨부 확정과 orphan 정리 없이 첨부 소유와 썸네일만 기록합니다.
      * 임시 저장 글을 발행하거나 본문, 첨부 목록, 썸네일 중 하나라도 전달하면 본문 참조와 현재 썸네일을 기준으로 첨부를 정리합니다.
      *
@@ -160,6 +161,7 @@ class PostWriteService(
      * @param userId 요청 사용자 ID
      * @return 수정된 게시물 응답
      * @throws ApiException 게시물 없음(POST_NOT_FOUND), 권한 없음(CANNOT_MODIFY_OTHERS_POST), 조직을 떠난 작성자(ORGANIZATION_MEMBER_REQUIRED),
+     * 발행할 조직 없음(ORGANIZATION_NOT_FOUND), 발행한 글의 조직 변경(CANNOT_CHANGE_ORGANIZATION),
      * 필수 필드 누락(TITLE_REQUIRED/CONTENT_REQUIRED), 발행한 글을 DRAFT로 변경(CANNOT_REVERT_TO_DRAFT), 공동 저자 목록을 바꾸려는 공동 저자(CANNOT_MODIFY_COAUTHORS),
      * 공동 저자 검증 실패(CANNOT_ADD_SELF_AS_COAUTHOR/COAUTHOR_NOT_MUTUAL_FOLLOW/COAUTHOR_NOT_ORGANIZATION_MEMBER),
      * 시리즈 담기 실패(SERIES_NOT_FOUND/CANNOT_MODIFY_OTHERS_SERIES/SERIES_POST_NOT_ALLOWED)
@@ -184,14 +186,21 @@ class PostWriteService(
             throw ApiException(PostStatus.CANNOT_REVERT_TO_DRAFT)
         }
 
+        val isPublishingDraft = previousStatus == PostStatusEnum.DRAFT && newStatus != PostStatusEnum.DRAFT
+        val newOrganizationId = resolveNewOrganizationId(post, request.organizationId, isPublishingDraft, userId)
+        newOrganizationId?.let { post.organizationId = it }
         request.coauthorIds?.let { coauthorIds -> replaceCoauthors(post, coauthorIds.distinct(), userId) }
+        if (newOrganizationId != null) {
+            validateOrganizationCoauthors(newOrganizationId, postCoauthorRepository.findCoauthorIdsByPostId(postId))
+        }
         request.title?.let { post.title = it }
         request.subtitle?.let { post.subtitle = normalizeSubtitle(it) }
         request.content?.let { post.content = it }
         if (newStatus != PostStatusEnum.DRAFT) {
             PostPublishValidator.validateTitleAndContent(post.title, post.content)
         }
-        request.categoryPath?.let { post.category = resolveCategory(it, post.author, post.organizationId) }
+        val categoryPath = request.categoryPath ?: post.category?.path?.takeIf { newOrganizationId != null }
+        categoryPath?.let { post.category = resolveCategory(it, post.author, post.organizationId) }
 
         val publisherId = publisherIdOf(newStatus, userId)
         request.tags?.let { post.replaceTags(tagWriteService.resolveTags(it, publisherId)) }
@@ -204,12 +213,14 @@ class PostWriteService(
 
         // 담기 규칙이 글 상태와 공동 저자를 보므로 둘을 반영한 뒤에 시리즈를 맞춘다.
         // 첨부 확정이 일으킨 S3 복사는 롤백되지 않으므로 담기를 거절할 요청은 첨부를 처리하기 전에 끝낸다.
+        if (newOrganizationId != null) {
+            seriesPostService.removePostFromAllSeries(postId)
+        }
         if (request.seriesIds != null || request.newSeriesTitle != null) {
             seriesPostService.replacePostSeries(userId, post, request.seriesIds, request.newSeriesTitle)
         }
 
         if (newStatus != PostStatusEnum.DRAFT) {
-            val isPublishingDraft = previousStatus == PostStatusEnum.DRAFT
             // 썸네일 교체도 이전 썸네일의 참조를 끊으므로 본문·첨부 목록 변경과 같은 정리 대상으로 본다.
             // 그렇지 않으면 본문에 없던 이전 썸네일이 확정 상태로 남아 상세 조회의 첨부 URL 목록에 계속 노출된다.
             val shouldProcessAttachments =
@@ -266,7 +277,7 @@ class PostWriteService(
             postDraftSettingsRepository.deleteByPostId(postId)
         }
 
-        if (previousStatus == PostStatusEnum.DRAFT && newStatus != PostStatusEnum.DRAFT) {
+        if (isPublishingDraft) {
             post.createdAt = Instant.now()
         }
         val savedPost = postRepository.save(post)
@@ -342,6 +353,29 @@ class PostWriteService(
         userId: UUID,
     ): StatusIfs = if (post.author.id == userId) OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED else PostStatus.CANNOT_MODIFY_OTHERS_POST
 
+    private fun resolveNewOrganizationId(
+        post: Post,
+        requestedId: UUID?,
+        isPublishingDraft: Boolean,
+        publisherId: UUID,
+    ): UUID? {
+        val authorId = post.author.id!!
+        if (isPublishingDraft) {
+            post.organizationId?.let { organizationMemberRepository.validateMember(it, authorId) }
+        }
+        if (requestedId == null || requestedId == post.organizationId) return null
+        if (post.status != PostStatusEnum.DRAFT) {
+            throw ApiException(PostStatus.CANNOT_CHANGE_ORGANIZATION)
+        }
+        if (!isPublishingDraft) return null
+
+        validateOrganizationWriter(requestedId, publisherId)
+        if (authorId != publisherId) {
+            organizationMemberRepository.validateMember(requestedId, authorId)
+        }
+        return requestedId
+    }
+
     // 공동 저자는 작성자가 맞팔로우하는 사람 중에서 고르므로 목록은 작성자만 바꾼다.
     // 이미 지정된 공동 저자는 그 뒤 팔로우를 끊거나 조직을 떠나도 목록을 다시 보낼 때 막지 않도록 새로 더하는 사용자만 검증한다.
     private fun replaceCoauthors(
@@ -381,13 +415,14 @@ class PostWriteService(
             throw ApiException(PostStatus.COAUTHOR_NOT_MUTUAL_FOLLOW)
         }
 
-        val isEveryCoauthorOrganizationMember =
-            organizationId == null ||
-                coauthorIds.all {
-                        coauthorId ->
-                    organizationMemberRepository.findByOrganizationIdAndUserId(organizationId, coauthorId) != null
-                }
-        if (!isEveryCoauthorOrganizationMember) {
+        organizationId?.let { validateOrganizationCoauthors(it, coauthorIds) }
+    }
+
+    private fun validateOrganizationCoauthors(
+        organizationId: UUID,
+        coauthorIds: List<UUID>,
+    ) {
+        if (coauthorIds.any { organizationMemberRepository.findByOrganizationIdAndUserId(organizationId, it) == null }) {
             throw ApiException(PostStatus.COAUTHOR_NOT_ORGANIZATION_MEMBER)
         }
     }
