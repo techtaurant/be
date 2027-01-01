@@ -1070,6 +1070,52 @@ class PostDraftIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("옛 임시 저장 글의 공동 저자에게 사진이 없으면 글에는 기본 이미지가 오고 발행 설정에는 null이 온다")
+    fun getDraftDetail_legacyDraftWithCoauthors_returnsLinkedAndSelectedCoauthors() {
+        // Given
+        val postId = savePost(PostStatusEnum.DRAFT)
+        val withImage = userRepository.saveTestUser()
+        val withoutImage = userRepository.save(userRepository.saveTestUser().apply { profileImageUrl = "" })
+        postCoauthorRepository.saveCoauthors(postId, listOf(withImage.id!!, withoutImage.id!!))
+        assertThat(dsl.fetchCount(POST_DRAFT_SETTINGS, POST_DRAFT_SETTINGS.POST_ID.eq(postId))).isZero()
+
+        // When
+        val response = request(Method.GET, "$DRAFTS_PATH/$postId", null)
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(200)
+        assertThat(response.path<List<Map<String, Any?>>>("data.draftSettings.coauthors")).containsExactlyInAnyOrder(
+            userSummaryBodyOf(withImage),
+            userSummaryBodyOf(withoutImage) + ("profileImageUrl" to null),
+        )
+        assertThat(response.path<List<Map<String, Any?>>>("data.coauthors")).containsExactlyInAnyOrder(
+            mapOf("id" to withImage.id.toString(), "name" to withImage.name, "profileImageUrl" to withImage.profileImageUrl),
+            mapOf(
+                "id" to withoutImage.id.toString(),
+                "name" to withoutImage.name,
+                "profileImageUrl" to "http://localhost:8080/static/images/user-thumbnail.png",
+            ),
+        )
+    }
+
+    @Test
+    @DisplayName("임시 저장 글의 발행 설정에서만 고른 공동 저자는 글의 공동 저자 목록에 나오지 않는다")
+    fun getDraftDetail_coauthorOnlyInDraftSettings_keepsLinkedCoauthorsEmpty() {
+        // Given
+        val coauthor = userRepository.saveTestUser()
+        val postId = createDraft(mapOf("coauthorIds" to listOf(coauthor.id!!)))
+        assertThat(postCoauthorRepository.findCoauthorIdsByPostId(postId)).isEmpty()
+
+        // When
+        val response = request(Method.GET, "$DRAFTS_PATH/$postId", null)
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(200)
+        assertThat(response.path<List<Map<String, Any?>>>("data.draftSettings.coauthors")).containsExactly(userSummaryBodyOf(coauthor))
+        assertThat(response.path<List<Map<String, Any?>>>("data.coauthors")).isEmpty()
+    }
+
+    @Test
     @DisplayName("카테고리와 태그가 없는 옛 임시 저장 글을 다시 열면 카테고리는 빈 글자, 태그는 빈 목록이다")
     fun getDraftDetail_legacyDraftWithoutCategoryAndTags_returnsEmptyValues() {
         // Given
