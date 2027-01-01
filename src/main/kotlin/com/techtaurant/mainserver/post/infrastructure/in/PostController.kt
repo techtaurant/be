@@ -5,12 +5,15 @@ import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.organization.enums.OrganizationStatus
 import com.techtaurant.mainserver.post.application.PostDetailReadService
+import com.techtaurant.mainserver.post.application.PostDraftWriteService
 import com.techtaurant.mainserver.post.application.PostListReadService
 import com.techtaurant.mainserver.post.application.PostWriteService
 import com.techtaurant.mainserver.post.dto.CreatePostRequest
 import com.techtaurant.mainserver.post.dto.DraftListItemResponse
 import com.techtaurant.mainserver.post.dto.PostDetailResponse
 import com.techtaurant.mainserver.post.dto.PostResponse
+import com.techtaurant.mainserver.post.dto.SavePostDraftRequest
+import com.techtaurant.mainserver.post.dto.SavedPostDraftResponse
 import com.techtaurant.mainserver.post.dto.UpdatePostRequest
 import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.post.enums.TagStatus
@@ -39,6 +42,7 @@ import java.util.UUID
 @Validated
 class PostController(
     private val postWriteService: PostWriteService,
+    private val postDraftWriteService: PostDraftWriteService,
     private val postListReadService: PostListReadService,
     private val postDetailReadService: PostDetailReadService,
 ) : PostControllerDocs {
@@ -93,6 +97,14 @@ class PostController(
     ): ApiResponse<PostResponse> {
         return ApiResponse.ok(postWriteService.updatePost(postId, request, userId))
     }
+
+    @ApiErrorResponses(users = [UserStatus.ID_NOT_FOUND], includeAuthenticationErrors = true, includeValidationError = true)
+    @PostMapping("/drafts")
+    @ResponseStatus(HttpStatus.CREATED)
+    override fun createDraft(
+        @AuthenticationPrincipal userId: UUID,
+        @Valid @RequestBody request: SavePostDraftRequest,
+    ): ApiResponse<SavedPostDraftResponse> = ApiResponse.created(postDraftWriteService.createDraft(userId, request))
 
     @ApiErrorResponses(includeAuthenticationErrors = true, includeValidationError = true)
     @GetMapping("/drafts")

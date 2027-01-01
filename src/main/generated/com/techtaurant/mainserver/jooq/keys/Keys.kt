@@ -35,6 +35,7 @@ import com.techtaurant.mainserver.jooq.tables.OrganizationMembers
 import com.techtaurant.mainserver.jooq.tables.Organizations
 import com.techtaurant.mainserver.jooq.tables.PostCoauthors
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
+import com.techtaurant.mainserver.jooq.tables.PostDraftSettings
 import com.techtaurant.mainserver.jooq.tables.PostLikeLog
 import com.techtaurant.mainserver.jooq.tables.PostReadLog
 import com.techtaurant.mainserver.jooq.tables.PostTags
@@ -82,6 +83,7 @@ import com.techtaurant.mainserver.jooq.tables.records.OrganizationMembersRecord
 import com.techtaurant.mainserver.jooq.tables.records.OrganizationsRecord
 import com.techtaurant.mainserver.jooq.tables.records.PostCoauthorsRecord
 import com.techtaurant.mainserver.jooq.tables.records.PostDailyStatsRecord
+import com.techtaurant.mainserver.jooq.tables.records.PostDraftSettingsRecord
 import com.techtaurant.mainserver.jooq.tables.records.PostLikeLogRecord
 import com.techtaurant.mainserver.jooq.tables.records.PostReadLogRecord
 import com.techtaurant.mainserver.jooq.tables.records.PostTagsRecord
@@ -155,6 +157,7 @@ val ORGANIZATIONS_PKEY: UniqueKey<OrganizationsRecord> = Internal.createUniqueKe
 val POST_COAUTHORS_PKEY: UniqueKey<PostCoauthorsRecord> = Internal.createUniqueKey(PostCoauthors.POST_COAUTHORS, DSL.name("post_coauthors_pkey"), arrayOf(PostCoauthors.POST_COAUTHORS.POST_ID, PostCoauthors.POST_COAUTHORS.USER_ID), true)
 val POST_DAILY_STATS_PKEY: UniqueKey<PostDailyStatsRecord> = Internal.createUniqueKey(PostDailyStats.POST_DAILY_STATS, DSL.name("post_daily_stats_pkey"), arrayOf(PostDailyStats.POST_DAILY_STATS.ID), true)
 val POST_DAILY_STATS_POST_ID_STAT_DATE_KEY: UniqueKey<PostDailyStatsRecord> = Internal.createUniqueKey(PostDailyStats.POST_DAILY_STATS, DSL.name("post_daily_stats_post_id_stat_date_key"), arrayOf(PostDailyStats.POST_DAILY_STATS.POST_ID, PostDailyStats.POST_DAILY_STATS.STAT_DATE), true)
+val POST_DRAFT_SETTINGS_PKEY: UniqueKey<PostDraftSettingsRecord> = Internal.createUniqueKey(PostDraftSettings.POST_DRAFT_SETTINGS, DSL.name("post_draft_settings_pkey"), arrayOf(PostDraftSettings.POST_DRAFT_SETTINGS.POST_ID), true)
 val POST_LIKE_LOG_PKEY: UniqueKey<PostLikeLogRecord> = Internal.createUniqueKey(PostLikeLog.POST_LIKE_LOG, DSL.name("post_like_log_pkey"), arrayOf(PostLikeLog.POST_LIKE_LOG.ID), true)
 val POST_LIKE_LOG_POST_ID_USER_ID_KEY: UniqueKey<PostLikeLogRecord> = Internal.createUniqueKey(PostLikeLog.POST_LIKE_LOG, DSL.name("post_like_log_post_id_user_id_key"), arrayOf(PostLikeLog.POST_LIKE_LOG.POST_ID, PostLikeLog.POST_LIKE_LOG.USER_ID), true)
 val POST_READ_LOG_PKEY: UniqueKey<PostReadLogRecord> = Internal.createUniqueKey(PostReadLog.POST_READ_LOG, DSL.name("post_read_log_pkey"), arrayOf(PostReadLog.POST_READ_LOG.ID), true)
@@ -243,6 +246,7 @@ val ORGANIZATIONS__FK_ORGANIZATIONS_LOGO_ATTACHMENT: ForeignKey<OrganizationsRec
 val POST_COAUTHORS__POST_COAUTHORS_POST_ID_FKEY: ForeignKey<PostCoauthorsRecord, PostsRecord> = Internal.createForeignKey(PostCoauthors.POST_COAUTHORS, DSL.name("post_coauthors_post_id_fkey"), arrayOf(PostCoauthors.POST_COAUTHORS.POST_ID), com.techtaurant.mainserver.jooq.keys.POSTS_PKEY, arrayOf(Posts.POSTS.ID), true)
 val POST_COAUTHORS__POST_COAUTHORS_USER_ID_FKEY: ForeignKey<PostCoauthorsRecord, UsersRecord> = Internal.createForeignKey(PostCoauthors.POST_COAUTHORS, DSL.name("post_coauthors_user_id_fkey"), arrayOf(PostCoauthors.POST_COAUTHORS.USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
 val POST_DAILY_STATS__POST_DAILY_STATS_POST_ID_FKEY: ForeignKey<PostDailyStatsRecord, PostsRecord> = Internal.createForeignKey(PostDailyStats.POST_DAILY_STATS, DSL.name("post_daily_stats_post_id_fkey"), arrayOf(PostDailyStats.POST_DAILY_STATS.POST_ID), com.techtaurant.mainserver.jooq.keys.POSTS_PKEY, arrayOf(Posts.POSTS.ID), true)
+val POST_DRAFT_SETTINGS__POST_DRAFT_SETTINGS_POST_ID_FKEY: ForeignKey<PostDraftSettingsRecord, PostsRecord> = Internal.createForeignKey(PostDraftSettings.POST_DRAFT_SETTINGS, DSL.name("post_draft_settings_post_id_fkey"), arrayOf(PostDraftSettings.POST_DRAFT_SETTINGS.POST_ID), com.techtaurant.mainserver.jooq.keys.POSTS_PKEY, arrayOf(Posts.POSTS.ID), true)
 val POST_LIKE_LOG__POST_LIKE_LOG_POST_ID_FKEY: ForeignKey<PostLikeLogRecord, PostsRecord> = Internal.createForeignKey(PostLikeLog.POST_LIKE_LOG, DSL.name("post_like_log_post_id_fkey"), arrayOf(PostLikeLog.POST_LIKE_LOG.POST_ID), com.techtaurant.mainserver.jooq.keys.POSTS_PKEY, arrayOf(Posts.POSTS.ID), true)
 val POST_LIKE_LOG__POST_LIKE_LOG_USER_ID_FKEY: ForeignKey<PostLikeLogRecord, UsersRecord> = Internal.createForeignKey(PostLikeLog.POST_LIKE_LOG, DSL.name("post_like_log_user_id_fkey"), arrayOf(PostLikeLog.POST_LIKE_LOG.USER_ID), com.techtaurant.mainserver.jooq.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
 val POST_READ_LOG__POST_READ_LOG_POST_ID_FKEY: ForeignKey<PostReadLogRecord, PostsRecord> = Internal.createForeignKey(PostReadLog.POST_READ_LOG, DSL.name("post_read_log_post_id_fkey"), arrayOf(PostReadLog.POST_READ_LOG.POST_ID), com.techtaurant.mainserver.jooq.keys.POSTS_PKEY, arrayOf(Posts.POSTS.ID), true)

@@ -185,6 +185,7 @@ val jooqCodegenTables =
         "organizations",
         "post_coauthors",
         "post_daily_stats",
+        "post_draft_settings",
         "post_like_log",
         "post_read_log",
         "post_tags",
