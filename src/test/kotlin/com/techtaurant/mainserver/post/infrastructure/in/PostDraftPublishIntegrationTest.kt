@@ -131,9 +131,10 @@ class PostDraftPublishIntegrationTest : IntegrationTest() {
     }
 
     @Test
-    @DisplayName("비공개 글을 공개로 바꿔도 작성 시각은 그대로다")
-    fun updatePost_privateToPublished_keepsCreatedAt() {
+    @DisplayName("비공개 글을 공개로 바꿔도 작성 시각은 그대로이고 팔로워에게 알리지 않는다")
+    fun updatePost_privateToPublished_keepsCreatedAtWithoutNotification() {
         // Given
+        val follower = saveFollower()
         val postId = savePost(PostStatusEnum.PRIVATE, createdAt = daysAgo(3))
         val createdAtBefore = createdAtOf(postId)
 
@@ -142,7 +143,9 @@ class PostDraftPublishIntegrationTest : IntegrationTest() {
 
         // Then
         assertThat(response.statusCode).isEqualTo(200)
+        assertThat(dsl.fetchValue(POSTS.STATUS, POSTS.ID.eq(postId))).isEqualTo(PostStatusEnum.PUBLISHED)
         assertThat(createdAtOf(postId)).isEqualTo(createdAtBefore)
+        assertThat(countNotificationsOf(follower)).isZero()
     }
 
     @Test
