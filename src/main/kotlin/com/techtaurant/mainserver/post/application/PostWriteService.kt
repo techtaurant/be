@@ -23,6 +23,7 @@ import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.post.infrastructure.out.CategoryRepository
 import com.techtaurant.mainserver.post.infrastructure.out.DeletedPostRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostCoauthorRepository
+import com.techtaurant.mainserver.post.infrastructure.out.PostDraftSettingsRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.series.application.SeriesPostService
 import com.techtaurant.mainserver.user.entity.User
@@ -50,6 +51,7 @@ class PostWriteService(
     private val postPermissionPolicy: PostPermissionPolicy,
     private val postCoauthorRepository: PostCoauthorRepository,
     private val deletedPostRepository: DeletedPostRepository,
+    private val postDraftSettingsRepository: PostDraftSettingsRepository,
     private val seriesPostService: SeriesPostService,
 ) {
     companion object {
@@ -276,6 +278,8 @@ class PostWriteService(
             )
 
             request.thumbnailAttachmentId?.let { post.thumbnailImage = it }
+            // 남겨 두면 새 글쓰기 화면에서 다시 열 때 옛 설정이 되살아난다.
+            postDraftSettingsRepository.deleteByPostId(postId)
         }
 
         val savedPost = postRepository.save(post)
@@ -314,11 +318,12 @@ class PostWriteService(
         notificationWriteService.deleteNotificationsByTargets(NotificationTargetType.POST, listOf(postId))
 
         val authorId = post.author.id!!
-        if (post.organizationId != null && authorId != userId) {
+        val organizationId = post.organizationId
+        if (organizationId != null && authorId != userId) {
             notificationWriteService.createPostDeletedByAdminNotification(
                 actorUserId = userId,
                 recipientUserId = authorId,
-                organizationId = post.organizationId,
+                organizationId = organizationId,
                 postId = postId,
             )
         }
@@ -401,11 +406,12 @@ class PostWriteService(
     private fun createFollowerPostNotification(post: Post) {
         val authorId = post.author.id ?: return
         val authorFollowerIds = userFollowRepository.findFollowerIdsByFollowingId(authorId)
+        val organizationId = post.organizationId
         val followerIds =
-            if (post.organizationId == null) {
+            if (organizationId == null) {
                 authorFollowerIds
             } else {
-                val organizationFollowerIds = organizationFollowRepository.findFollowerIdsByOrganizationId(post.organizationId)
+                val organizationFollowerIds = organizationFollowRepository.findFollowerIdsByOrganizationId(organizationId)
                 (authorFollowerIds + organizationFollowerIds).distinct() - authorId
             }
         if (followerIds.isEmpty()) {

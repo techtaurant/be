@@ -110,6 +110,19 @@ interface PostControllerDocs {
     ): ApiResponse<SavedPostDraftResponse>
 
     @Operation(
+        summary = "임시 저장 글 바꾸기",
+        description =
+            "임시 저장 글 전체를 보낸 값으로 바꾸고 보내지 않은 칸은 비웁니다. 작성자만 바꿀 수 있고, 발행했거나 비공개로 저장한 글은 없는 글로 응답합니다. " +
+                "글 자체가 이미 조직에 속해 있으면 그 조직의 멤버인 작성자만 바꿀 수 있으며, organizationId로 발행할 조직을 고르기만 한 글은 멤버가 아니어도 바꿀 수 있습니다.",
+    )
+    @SwaggerApiResponse(responseCode = "200", description = "저장 성공")
+    fun replaceDraft(
+        postId: UUID,
+        @Valid request: SavePostDraftRequest,
+        userId: UUID,
+    ): ApiResponse<SavedPostDraftResponse>
+
+    @Operation(
         summary = "내 임시 저장 게시물 목록 조회 (커서 기반)",
         description = "현재 사용자가 작성한 DRAFT 상태의 게시물 목록을 커서 기반 페이지네이션으로 조회합니다.",
     )

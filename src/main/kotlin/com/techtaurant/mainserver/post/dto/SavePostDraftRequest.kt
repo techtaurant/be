@@ -39,8 +39,7 @@ data class SavePostDraftRequest(
     val coauthorIds: List<UUID> = emptyList(),
     @field:Schema(description = "글을 담을 시리즈 ID (newSeriesTitle과 함께 보낼 수 없음)")
     val seriesId: UUID? = null,
-    @field:Size(max = Series.MAX_TITLE_LENGTH, message = "시리즈 이름은 최대 40자까지 가능합니다")
-    @field:Schema(description = "발행할 때 새로 만들 시리즈 이름 (seriesId와 함께 보낼 수 없음)", example = "인덱스 깊이 읽기")
+    @field:Schema(description = "발행할 때 새로 만들 시리즈 이름 (최대 40자, seriesId와 함께 보낼 수 없음)", example = "인덱스 깊이 읽기")
     val newSeriesTitle: String? = null,
     @field:Schema(description = "발행할 때의 공개 범위 (PUBLISHED, PRIVATE)", example = "PUBLISHED")
     val publishStatus: PostStatusEnum = PostStatusEnum.PUBLISHED,
@@ -55,6 +54,13 @@ data class SavePostDraftRequest(
     @get:Schema(hidden = true)
     val isTagNameLengthValid: Boolean
         get() = tags.none { isTagNameTooLong(normalizeTagName(it)) }
+
+    // `@Size`는 이모지를 두 자로 센다.
+    @get:JsonIgnore
+    @get:AssertTrue(message = "시리즈 이름은 최대 40자까지 가능합니다")
+    @get:Schema(hidden = true)
+    val isNewSeriesTitleLengthValid: Boolean
+        get() = newSeriesTitle == null || newSeriesTitle.codePointCount(0, newSeriesTitle.length) <= Series.MAX_TITLE_LENGTH
 
     @get:JsonIgnore
     @get:AssertTrue(message = "seriesId와 newSeriesTitle은 함께 보낼 수 없습니다")
