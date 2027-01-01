@@ -17,6 +17,7 @@ import java.util.UUID
 
 @Service
 class MessageWriteService(
+    private val messageContentValidator: MessageContentValidator,
     private val messageMentionWriteService: MessageMentionWriteService,
     private val messageRepository: MessageRepository,
     private val messageResponseAssembler: MessageResponseAssembler,
@@ -24,6 +25,19 @@ class MessageWriteService(
     private val userRepository: UserRepository,
     private val eventPublisher: ApplicationEventPublisher,
 ) {
+    @Transactional
+    fun createLinkMessage(
+        authorId: UUID,
+        linkId: UUID,
+        roomIds: List<UUID>,
+        content: String,
+    ): UUID {
+        val message = Message(MessageKind.LINK, authorId, content.trim(), linkId = linkId)
+        val id = saveRootMessage(message, validateRooms(roomIds)).id!!
+        eventPublisher.publishEvent(MessageCreatedEvent(id))
+        return id
+    }
+
     @Transactional
     fun createMessage(
         authorId: UUID,
@@ -33,25 +47,33 @@ class MessageWriteService(
         if (!userRepository.existsById(authorId)) {
             throw ApiException(UserStatus.USER_NOT_FOUND)
         }
+        if (request.linkId != null && request.continuedContents.any { it.isNotBlank() }) {
+            throw ApiException(MessageStatus.MESSAGE_LINK_WITH_CONTINUED_CONTENTS)
+        }
         val contents = (listOf(request.content) + request.continuedContents).map { it.trim() }.filter { it.isNotEmpty() }
-        if (contents.isEmpty()) {
-            throw ApiException(MessageStatus.MESSAGE_CONTENT_REQUIRED)
-        }
-        val roomIds = request.roomIds.distinct()
-        if (roomRepository.countByIds(roomIds) != roomIds.size) {
-            throw ApiException(MessageStatus.MESSAGE_ROOM_NOT_FOUND)
-        }
+        val content = contents.firstOrNull().orEmpty()
+        messageContentValidator.validate(content, request.linkId)
+        val roomIds = validateRooms(request.roomIds)
 
         val message =
             Message(
-                kind = MessageKind.MESSAGE,
+                kind = if (request.linkId == null) MessageKind.MESSAGE else MessageKind.LINK,
                 authorId = authorId,
-                content = contents.first(),
+                content = content,
                 continuedContents = contents.drop(1),
+                linkId = request.linkId,
             )
         val savedMessage = saveRootMessage(message, roomIds)
         eventPublisher.publishEvent(MessageCreatedEvent(savedMessage.id!!))
         return messageResponseAssembler.assemble(listOf(savedMessage), viewerId = authorId).single()
+    }
+
+    private fun validateRooms(roomIds: List<UUID>): List<UUID> {
+        val distinctIds = roomIds.distinct()
+        if (roomRepository.countByIds(distinctIds) != distinctIds.size) {
+            throw ApiException(MessageStatus.MESSAGE_ROOM_NOT_FOUND)
+        }
+        return distinctIds
     }
 
     /** 맨 위 메시지를 새로 쓰는 하나뿐인 길이다. 메시지의 종류와 관계없이 함께 저장할 것은 여기에 둔다. MessageCreatedEvent는 부르는 쪽이 발행한다. */

@@ -51,6 +51,8 @@ interface MessageRepository {
 
     fun findByIds(ids: Collection<UUID>): List<Message>
 
+    fun countConversationsByLinkIds(linkIds: Collection<UUID>): Map<UUID, Long>
+
     /** 한 사람이 올린 메시지, 줄 댓글, 링크 공유 가운데 볼 수 있는 것을 최신순으로 [cursor]보다 오래된 것부터 고른다. */
     fun findUserMessageIds(
         userId: UUID,

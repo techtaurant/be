@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.message.dto
 
 import com.techtaurant.mainserver.common.enums.LikeStatus
+import com.techtaurant.mainserver.link.dto.LinkSummaryResponse
 import com.techtaurant.mainserver.message.enums.MessageKind
 import com.techtaurant.mainserver.user.dto.UserSummaryResponse
 import io.swagger.v3.oas.annotations.media.Schema
@@ -77,6 +78,8 @@ data class MessageResponse(
         nullable = true,
     )
     val post: MessagePostSummaryResponse? = null,
+    @field:Schema(description = "첨부한 링크의 요약. 링크가 없거나 차단한 사람의 답글이면 null입니다", nullable = true)
+    val link: LinkSummaryResponse? = null,
     @field:Schema(description = "작성 시각", example = "2026-12-25T00:00:00Z", requiredMode = Schema.RequiredMode.REQUIRED)
     val createdAt: Instant,
 )

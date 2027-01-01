@@ -147,6 +147,24 @@ class MessageJooqRepository(
         dsl.deleteFrom(MESSAGES).where(MESSAGES.AUTHOR_ID.eq(authorId)).execute()
     }
 
+    override fun countConversationsByLinkIds(linkIds: Collection<UUID>): Map<UUID, Long> {
+        val rootId = DSL.coalesce(MESSAGES.ROOT_MESSAGE_ID, MESSAGES.ID).`as`("root_id")
+        val mentioned =
+            dsl.selectDistinct(MESSAGES.LINK_ID, rootId)
+                .from(MESSAGES)
+                .where(MESSAGES.LINK_ID.`in`(linkIds))
+                .and(MESSAGES.DELETED_AT_UTC.isNull)
+                .asTable("mentioned")
+        val linkId = requireNotNull(mentioned.field(MESSAGES.LINK_ID))
+        val root = MESSAGES.`as`("root")
+        return dsl.select(linkId, DSL.sum(root.REPLY_COUNT.plus(1L)))
+            .from(mentioned)
+            .join(root).on(root.ID.eq(mentioned.field(rootId)))
+            .where(MessageConditions.visibleRootMessage(null, root))
+            .groupBy(linkId)
+            .fetch().associate { it.value1()!! to it.value2()!!.longValueExact() }
+    }
+
     override fun findByIds(ids: Collection<UUID>): List<Message> {
         if (ids.isEmpty()) {
             return emptyList()

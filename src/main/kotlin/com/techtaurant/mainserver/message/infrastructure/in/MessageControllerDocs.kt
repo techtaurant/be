@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.message.infrastructure.`in`
 
 import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
+import com.techtaurant.mainserver.link.enums.LinkStatus
 import com.techtaurant.mainserver.message.dto.CreateMessageReplyRequest
 import com.techtaurant.mainserver.message.dto.CreateMessageRequest
 import com.techtaurant.mainserver.message.dto.MessageResponse
@@ -24,9 +25,11 @@ interface MessageControllerDocs {
     @ApiErrorResponses(
         messages = [
             MessageStatus.MESSAGE_CONTENT_REQUIRED,
+            MessageStatus.MESSAGE_LINK_WITH_CONTINUED_CONTENTS,
             MessageStatus.MESSAGE_ROOM_NOT_FOUND,
             MessageStatus.MESSAGE_MENTION_NOT_ALLOWED,
         ],
+        links = [LinkStatus.LINK_NOT_FOUND],
         users = [UserStatus.USER_NOT_FOUND],
         includeAuthenticationErrors = true,
         includeValidationError = true,
@@ -46,8 +49,10 @@ interface MessageControllerDocs {
             MessageStatus.MESSAGE_NOT_FOUND,
             MessageStatus.MESSAGE_ALREADY_DELETED,
             MessageStatus.MESSAGE_CONTENT_REQUIRED,
+            MessageStatus.MESSAGE_LINK_WITH_CONTINUED_CONTENTS,
             MessageStatus.MESSAGE_MENTION_NOT_ALLOWED,
         ],
+        links = [LinkStatus.LINK_NOT_FOUND],
         users = [UserStatus.USER_NOT_FOUND],
         includeAuthenticationErrors = true,
         includeValidationError = true,

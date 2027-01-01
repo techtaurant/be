@@ -14,6 +14,7 @@ import com.techtaurant.mainserver.link.enums.LinkSortType
 import com.techtaurant.mainserver.link.enums.LinkStatus
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
+import com.techtaurant.mainserver.message.application.MessageLinkConversationReadService
 import com.techtaurant.mainserver.user.application.UserSummaryReadService
 import com.techtaurant.mainserver.user.enums.UserRole
 import com.techtaurant.mainserver.user.enums.UserStatus
@@ -30,6 +31,7 @@ class LinkReadService(
     private val userRepository: UserRepository,
     private val userSummaryReadService: UserSummaryReadService,
     private val linkStatsReadService: LinkStatsReadService,
+    private val messageLinkConversationReadService: MessageLinkConversationReadService,
 ) {
     /**
      * 공개 링크 정적 콘텐츠 목록을 명시적 정렬/기간과 함께 커서 기반으로 조회합니다.
@@ -110,7 +112,9 @@ class LinkReadService(
         val canonicalUrl = RegistrableLinkUrlValidator.validate(url).canonicalUrl
         val link =
             linkRepository.findByCanonicalUrl(canonicalUrl)?.let {
-                LinkSummaryResponse(checkNotNull(it.id), it.title, canonicalUrl)
+                val id = checkNotNull(it.id)
+                val count = messageLinkConversationReadService.countConversations(listOf(id)).getValue(id)
+                LinkSummaryResponse(id, it.title, canonicalUrl, count)
             }
 
         return LinkLookupResponse(canonicalUrl = canonicalUrl, link = link)

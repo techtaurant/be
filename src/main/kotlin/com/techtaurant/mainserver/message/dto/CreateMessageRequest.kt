@@ -43,6 +43,8 @@ data class CreateMessageRequest(
             ),
     )
     val continuedContents: List<String> = emptyList(),
+    @field:Schema(description = "등록된 링크 ID. 링크를 붙이면 본문은 비워도 되며 문단을 이어 쓸 수 없습니다", nullable = true)
+    val linkId: UUID? = null,
 ) {
     // 목록의 원소에 단 @Size는 지금 컴파일 옵션에서 검사되지 않아 문단의 길이를 직접 확인한다.
     @get:JsonIgnore
