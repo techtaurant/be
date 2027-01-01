@@ -2,7 +2,9 @@ package com.techtaurant.mainserver.message.infrastructure.`in`
 
 import com.techtaurant.mainserver.base.IntegrationTest
 import com.techtaurant.mainserver.base.SqlStatementCounter
+import com.techtaurant.mainserver.base.awaitRequestWaitingForThisTransaction
 import com.techtaurant.mainserver.common.exception.ApiException
+import com.techtaurant.mainserver.link.application.LinkCanonicalUrlBackfillService
 import com.techtaurant.mainserver.link.dto.LinkSummaryResponse
 import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
@@ -41,8 +43,11 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.event.ApplicationEvents
 import org.springframework.test.context.event.RecordApplicationEvents
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 @RecordApplicationEvents
 @DisplayName("메시지와 답글의 링크 공유")
@@ -54,6 +59,10 @@ class MessageLinkIntegrationTest : IntegrationTest() {
     @Autowired private lateinit var links: LinkRepository
 
     @Autowired private lateinit var userLinks: UserLinkRepository
+
+    @Autowired private lateinit var backfill: LinkCanonicalUrlBackfillService
+
+    @Autowired private lateinit var transactionTemplate: TransactionTemplate
 
     @Autowired private lateinit var posts: PostRepository
 
@@ -317,6 +326,60 @@ class MessageLinkIntegrationTest : IntegrationTest() {
         rejected.statusCode(404).body("status", equalTo(6001))
     }
 
+    @ParameterizedTest(name = "답글 작성 여부 {0}")
+    @ValueSource(booleans = [false, true])
+    @DisplayName("링크 병합이 먼저 끝나면 사라진 링크로는 메시지나 답글을 저장하지 않는다")
+    fun createMessage_linkMergedFirst_returnsLinkNotFoundWithoutSaving(isReply: Boolean) {
+        // Given
+        val duplicate = saveDuplicateLink()
+        val parent = if (isReply) replyToRoot() else null
+        val before = messageIds()
+
+        // When
+        val request =
+            transactionTemplate.execute {
+                backfill.backfill()
+                assertThat(links.existsById(duplicate.id!!)).isFalse()
+                val pending = CompletableFuture.supplyAsync { sendLink(parent, duplicate) }
+                jdbc.awaitRequestWaitingForThisTransaction(pending)
+                assertThat(pending.isDone).isFalse()
+                pending
+            }!!
+        val rejected = request.get(30, TimeUnit.SECONDS)
+
+        // Then
+        assertThat(links.existsById(link.id!!)).isTrue()
+        assertThat(links.existsById(duplicate.id!!)).isFalse()
+        assertThat(messageIds()).containsExactlyInAnyOrderElementsOf(before)
+        if (parent != null) {
+            assertThat(messages.findById(parent.rootMessageId!!)?.replyCount).isEqualTo(1L)
+            assertThat(messages.findById(parent.id!!)?.replyCount).isZero()
+        }
+        rejected.statusCode(404).body("status", equalTo(6001))
+    }
+
+    @Test
+    @DisplayName("병합 전에 저장한 메시지와 답글은 병합 뒤 남은 링크를 가리킨다")
+    fun backfill_messageAndReplySavedFirst_movesBothToKeptLink() {
+        // Given
+        val duplicate = saveDuplicateLink()
+        val rootId = UUID.fromString(sendLink(null, duplicate).statusCode(201).extract().path("data.id"))
+        val replyId = UUID.fromString(sendLink(messages.findById(rootId)!!, duplicate).statusCode(201).extract().path("data.id"))
+        val ids = listOf(rootId, replyId)
+        assertThat(messages.findByIds(ids).map { it.linkId }).containsExactly(duplicate.id, duplicate.id)
+
+        // When
+        backfill.backfill()
+
+        // Then
+        assertThat(links.existsById(duplicate.id!!)).isFalse()
+        assertThat(messages.findByIds(ids).map { it.linkId }).containsExactly(link.id, link.id)
+        assertThat(messages.findById(rootId)?.replyCount).isEqualTo(1L)
+        assertThat(messages.findById(replyId)?.parentMessageId).isEqualTo(rootId)
+    }
+
+    private fun saveDuplicateLink() = links.save(Link("중복 문서", link.canonicalUrl!!, "요약"))
+
     private fun collectLink(): UUID {
         val company = users.save(users.saveTestUser().apply { role = UserRole.COMPANY })
         userLinks.insertIfAbsent(UUID.randomUUID(), company.id!!, link.id!!)
@@ -325,12 +388,14 @@ class MessageLinkIntegrationTest : IntegrationTest() {
 
     private fun replyToRoot() = reply(messages.saveRootMessage(Message(MessageKind.MESSAGE, author.id!!, "질문"), roomIds))
 
-    private fun sendLink(parent: Message?) =
-        if (parent == null) {
-            send(mapOf("content" to "", "linkId" to link.id, "roomIds" to roomIds))
-        } else {
-            send(mapOf("content" to "", "linkId" to link.id), parent.id)
-        }
+    private fun sendLink(
+        parent: Message?,
+        target: Link = link,
+    ) = if (parent == null) {
+        send(mapOf("content" to "", "linkId" to target.id, "roomIds" to roomIds))
+    } else {
+        send(mapOf("content" to "", "linkId" to target.id), parent.id)
+    }
 
     private fun saveLink(): Link {
         val path = UUID.randomUUID()
