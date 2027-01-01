@@ -1,10 +1,12 @@
 package com.techtaurant.mainserver.post.infrastructure.`in`
 
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.techtaurant.mainserver.attachment.entity.Attachment
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
 import com.techtaurant.mainserver.attachment.infrastructure.out.AttachmentRepository
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.jooq.tables.Attachments.Companion.ATTACHMENTS
 import com.techtaurant.mainserver.jooq.tables.Categories.Companion.CATEGORIES
 import com.techtaurant.mainserver.jooq.tables.PostCoauthors.Companion.POST_COAUTHORS
 import com.techtaurant.mainserver.jooq.tables.PostDraftSettings.Companion.POST_DRAFT_SETTINGS
@@ -42,6 +44,9 @@ import org.jooq.impl.DSL
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.EnumSource
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -81,6 +86,62 @@ class PostDraftIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("임시 저장 요청의 기본값이 있는 여덟 필드는 API 문서에서 생략할 수 있다")
+    fun getApiDocs_draftFieldsWithDefaults_areOptional() {
+        // Given
+        val fields = listOf("title", "subtitle", "content", "categoryPath", "tags", "coauthorIds", "publishStatus", "attachmentIds")
+
+        // When
+        val schema = apiSchemas().path("SavePostDraftRequest")
+
+        // Then
+        assertThat(schema.path("properties").fieldNames().asSequence().toList()).containsAll(fields)
+        assertThat(schema.path("required").map { it.asText() }).doesNotContainAnyElementsOf(fields)
+    }
+
+    @Test
+    @DisplayName("임시 저장 API 문서는 새 시리즈 이름의 공백 처리와 길이 기준을 설명하고 입력 원문 길이는 제한하지 않는다")
+    fun getApiDocs_draftNewSeriesTitle_describesTrimmingWithoutMaxLength() {
+        // When
+        val title = apiSchemas().at("/SavePostDraftRequest/properties/newSeriesTitle")
+
+        // Then
+        assertThat(title.has("maxLength")).isFalse()
+        assertThat(title.path("description").asText()).contains("앞뒤 공백을 뺀 최대 40자", "빈 이름은 null")
+    }
+
+    @Test
+    @DisplayName("API 문서에서 임시 저장 글의 발행 범위는 공개와 비공개만 선택할 수 있다")
+    fun getApiDocs_draftPublishStatus_excludesDraft() {
+        // When
+        val statuses = apiSchemas().at("/SavePostDraftRequest/properties/publishStatus/enum")
+
+        // Then
+        assertThat(statuses.map { it.asText() }).containsExactlyInAnyOrder("PUBLISHED", "PRIVATE")
+    }
+
+    @Test
+    @DisplayName("공용 글 상태와 글 생성·수정·상세 API 문서에는 임시 저장 상태도 남아 있다")
+    fun getApiDocs_otherPostStatuses_keepDraft() {
+        // Given
+        val statuses = listOf("DRAFT", "PUBLISHED", "PRIVATE")
+
+        // When
+        val schemas = apiSchemas()
+
+        // Then
+        assertThat(PostStatusEnum.entries.map { it.name }).containsExactlyInAnyOrderElementsOf(statuses)
+        listOf("CreatePostRequest", "UpdatePostRequest", "PostDetailResponse").forEach { name ->
+            val documented = schemas.at("/$name/properties/status/enum").map { it.asText() }
+            assertThat(documented).`as`(name).containsExactlyInAnyOrderElementsOf(statuses)
+        }
+    }
+
+    private fun apiSchemas() =
+        jacksonObjectMapper().readTree(request(Method.GET, "/v3/api-docs", null).then().statusCode(200).extract().asString())
+            .at("/components/schemas")
+
+    @Test
     @DisplayName("처음 보는 태그와 새 카테고리 경로로 임시 저장하면 쓴 글자만 남고 태그와 카테고리는 생기지 않는다")
     fun createDraft_newTagsAndCategoryPath_createsNoTagOrCategory() {
         // When
@@ -112,6 +173,7 @@ class PostDraftIntegrationTest : IntegrationTest() {
     @DisplayName("설정이 든 임시 저장 글에 본문만 보내 바꾸면 나머지 칸이 모두 빈 값이 된다")
     fun replaceDraft_contentOnly_clearsOtherFields() {
         // Given
+        val thumbnailId = saveTmpAttachment()
         val postId =
             createDraft(
                 mapOf(
@@ -123,9 +185,11 @@ class PostDraftIntegrationTest : IntegrationTest() {
                     "coauthorIds" to listOf(UUID.randomUUID()),
                     "newSeriesTitle" to "인덱스 깊이 읽기",
                     "publishStatus" to PostStatusEnum.PRIVATE,
-                    "thumbnailAttachmentId" to saveTmpAttachment(),
+                    "thumbnailAttachmentId" to thumbnailId,
                 ),
             )
+        assertThat(settingsOf(postId)).containsEntry("publish_status", "PRIVATE").containsEntry("new_series_title", "인덱스 깊이 읽기")
+        assertThat(dsl.fetchValue(POSTS.THUMBNAIL_IMAGE, POSTS.ID.eq(postId))).isEqualTo(thumbnailId)
 
         // When
         val response = replaceDraft(postId, mapOf("content" to "본문"))
@@ -165,6 +229,7 @@ class PostDraftIntegrationTest : IntegrationTest() {
                 ),
             )
         val (organizationId, coauthorId, seriesId) = List(3) { UUID.randomUUID() }
+        val thumbnailId = saveTmpAttachment()
 
         // When
         val response =
@@ -177,11 +242,13 @@ class PostDraftIntegrationTest : IntegrationTest() {
                     "coauthorIds" to listOf(coauthorId),
                     "seriesId" to seriesId,
                     "publishStatus" to PostStatusEnum.PRIVATE,
+                    "thumbnailAttachmentId" to thumbnailId,
                 ),
             )
 
         // Then
         assertThat(response.statusCode).isEqualTo(200)
+        assertThat(dsl.fetchValue(POSTS.THUMBNAIL_IMAGE, POSTS.ID.eq(postId))).isEqualTo(thumbnailId)
         assertThat(settingsOf(postId)).containsAllEntriesOf(
             mapOf(
                 "organization_id" to organizationId.toString(),
@@ -247,6 +314,7 @@ class PostDraftIntegrationTest : IntegrationTest() {
                 mapOf("tags" to listOf("가".repeat(51))),
                 mapOf("coauthorIds" to List(11) { UUID.randomUUID() }),
                 mapOf("newSeriesTitle" to "가".repeat(41)),
+                mapOf("newSeriesTitle" to " ${"😀".repeat(41)} "),
                 mapOf("seriesId" to UUID.randomUUID(), "newSeriesTitle" to "인덱스 깊이 읽기"),
                 mapOf("publishStatus" to PostStatusEnum.DRAFT),
             )
@@ -263,19 +331,123 @@ class PostDraftIntegrationTest : IntegrationTest() {
     }
 
     @Test
-    @DisplayName("새 시리즈 이름은 이모지도 한 자로 세어 40자까지 저장하고, 넘으면 400을 받는다")
+    @DisplayName("새로 저장하거나 바꿀 때 새 시리즈 이름은 이모지도 한 자로 세어 40자까지 저장하고, 넘으면 400을 받는다")
     fun createDraft_newSeriesTitleLength_allowsUpTo40Characters() {
         // Given
         val longestTitle = "😀".repeat(40)
+        val draftId = createDraft(mapOf("newSeriesTitle" to "이전 시리즈"))
 
         // When
         val postId = createDraft(mapOf("newSeriesTitle" to longestTitle))
+        val replacement = replaceDraft(draftId, mapOf("newSeriesTitle" to longestTitle))
         val tooLongTitleResponse = request(Method.POST, DRAFTS_PATH, mapOf("newSeriesTitle" to "😀".repeat(41)))
 
         // Then
+        assertThat(replacement.statusCode).isEqualTo(200)
+        assertThat(settingsOf(draftId)).containsEntry("new_series_title", longestTitle)
         assertThat(settingsOf(postId)).containsEntry("new_series_title", longestTitle)
         assertThat(errorOf(tooLongTitleResponse)).isEqualTo(400 to 400)
     }
+
+    @ParameterizedTest
+    @EnumSource(Method::class, names = ["POST", "PUT"])
+    @DisplayName("새 시리즈 이름은 앞뒤 공백을 뺀 뒤 이모지를 포함해 40자까지 저장한다")
+    fun saveDraft_paddedMaxLengthSeriesTitle_savesTrimmedTitle(method: Method) {
+        // Given
+        val title = "😀".repeat(37) + "가 나"
+        val body = mapOf("newSeriesTitle" to "  $title\t")
+        val path = if (method == Method.POST) DRAFTS_PATH else "$DRAFTS_PATH/${createDraft(emptyMap())}"
+
+        // When
+        val response = request(method, path, body)
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(if (method == Method.POST) 201 else 200)
+        assertThat(settingsOf(UUID.fromString(response.path("data.id")))).containsEntry("new_series_title", title)
+    }
+
+    @ParameterizedTest
+    @CsvSource("'',", "'   ',", "'  인덱스 깊이 읽기  ', 인덱스 깊이 읽기")
+    @DisplayName("새로 저장하거나 바꿀 때 시리즈 이름의 앞뒤 공백을 빼고 빈 이름은 남기지 않는다")
+    fun createDraftAndReplaceDraft_seriesTitleWithWhitespace_savesTrimmedTitleOrNull(
+        input: String,
+        expected: String?,
+    ) {
+        // Given
+        val previousId = createDraft(mapOf("newSeriesTitle" to "이전 시리즈"))
+        val body = mapOf("newSeriesTitle" to input)
+
+        // When
+        val createdId = createDraft(body)
+        val response = replaceDraft(previousId, body)
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(200)
+        listOf(createdId, previousId).forEach { id ->
+            assertThat(settingsOf(id)).containsEntry("new_series_title", expected)
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource("POST, ''", "POST, '   '", "PUT, ''", "PUT, '   '")
+    @DisplayName("기존 시리즈를 고르고 새 이름을 비워 임시 저장하면 고른 시리즈 ID만 남는다")
+    fun saveDraft_seriesIdWithBlankNewSeriesTitle_keepsOnlySeriesId(
+        method: Method,
+        input: String,
+    ) {
+        // Given
+        val seriesId = saveSeries(author)
+        val draftId = if (method == Method.PUT) createDraft(mapOf("newSeriesTitle" to "이전 시리즈")) else null
+        val path = if (draftId == null) DRAFTS_PATH else "$DRAFTS_PATH/$draftId"
+        val body = mapOf("seriesId" to seriesId, "newSeriesTitle" to input)
+
+        // When
+        val response = request(method, path, body)
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(if (method == Method.POST) 201 else 200)
+        assertThat(settingsOf(draftId ?: UUID.fromString(response.path("data.id"))))
+            .containsEntry("series_id", seriesId.toString())
+            .containsEntry("new_series_title", null)
+    }
+
+    @ParameterizedTest
+    @EnumSource(Method::class, names = ["POST", "PUT"])
+    @DisplayName("대표 이미지를 찾지 못하면 글과 발행 설정과 본문 첨부는 저장 전과 같다")
+    fun saveDraft_missingThumbnail_rollsBackPostSettingsAndAttachments(method: Method) {
+        // Given
+        val path =
+            if (method == Method.POST) {
+                DRAFTS_PATH
+            } else {
+                val original = mapOf("title" to "원래 글", "newSeriesTitle" to "원래 시리즈", "thumbnailAttachmentId" to saveTmpAttachment())
+                "$DRAFTS_PATH/${createDraft(original)}"
+            }
+        val imageId = saveTmpAttachment()
+        val body =
+            mapOf(
+                "title" to "새 제목",
+                "content" to "![그림]($imageId)",
+                "attachmentIds" to listOf(imageId),
+                "thumbnailAttachmentId" to UUID.randomUUID(),
+                "publishStatus" to PostStatusEnum.PRIVATE,
+            )
+        val before = draftRows()
+
+        // When
+        val response = request(method, path, body)
+
+        // Then
+        assertThat(errorOf(response)).isEqualTo(404 to 404)
+        assertThat(draftRows()).isEqualTo(before)
+    }
+
+    private fun draftRows(): List<String> =
+        listOf(
+            dsl.selectFrom(POSTS).orderBy(POSTS.ID).fetch().formatJSON(),
+            dsl.selectFrom(POST_DRAFT_SETTINGS).orderBy(POST_DRAFT_SETTINGS.POST_ID).fetch().formatJSON(),
+            dsl.selectFrom(ATTACHMENTS).orderBy(ATTACHMENTS.ID).fetch().formatJSON(),
+        )
 
     @Test
     @DisplayName("본문에 임시 이미지가 든 글을 임시 저장하면 이미지가 이 글에 묶이고 임시 상태로 남는다")
