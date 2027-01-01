@@ -109,7 +109,7 @@ class PostDraftWriteService(
             tagNames = request.tags,
             coauthorIds = request.coauthorIds,
             seriesId = request.seriesId,
-            newSeriesTitle = request.newSeriesTitle?.ifBlank { null },
+            newSeriesTitle = request.normalizedNewSeriesTitle,
             publishStatus = request.publishStatus,
         )
 }
