@@ -21,4 +21,6 @@ data class CreateMessageReplyRequest(
         nullable = true,
     )
     val roomId: UUID? = null,
+    @field:Schema(description = "등록된 링크 ID. 링크를 붙이면 본문은 비워도 됩니다", nullable = true)
+    val linkId: UUID? = null,
 )

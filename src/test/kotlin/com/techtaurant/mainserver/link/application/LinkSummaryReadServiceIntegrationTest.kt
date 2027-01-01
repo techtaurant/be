@@ -23,7 +23,7 @@ class LinkSummaryReadServiceIntegrationTest : IntegrationTest() {
     private lateinit var sqlStatementCounter: SqlStatementCounter
 
     @Test
-    @DisplayName("있는 링크 2개와 없는 링크 1개를 함께 조회하면 DB 조회 한 번으로 있는 2개의 요약만 받는다")
+    @DisplayName("있는 링크 2개와 없는 링크 1개를 함께 조회하면 요약과 대화 수를 한 번씩 읽어 있는 2개만 받는다")
     fun getLinkSummaries_missingLinkIncluded_returnsExistingLinks() {
         // Given
         val firstLinkId = saveLink(title = "첫 링크", url = "https://www.example.com/a/", canonicalUrl = "https://example.com/a")
@@ -38,11 +38,11 @@ class LinkSummaryReadServiceIntegrationTest : IntegrationTest() {
         // Then
         assertThat(linkSummaries).isEqualTo(
             mapOf(
-                firstLinkId to LinkSummaryResponse(firstLinkId, "첫 링크", "https://example.com/a"),
-                secondLinkId to LinkSummaryResponse(secondLinkId, "둘째 링크", "https://example.com/b"),
+                firstLinkId to LinkSummaryResponse(firstLinkId, "첫 링크", "https://example.com/a", conversationCount = 0),
+                secondLinkId to LinkSummaryResponse(secondLinkId, "둘째 링크", "https://example.com/b", conversationCount = 0),
             ),
         )
-        assertThat(statementCount).isEqualTo(1)
+        assertThat(statementCount).isEqualTo(2)
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.techtaurant.mainserver.message.application
 
 import com.techtaurant.mainserver.common.enums.LikeStatus
+import com.techtaurant.mainserver.link.application.LinkSummaryReadService
 import com.techtaurant.mainserver.message.dto.MessagePostSummaryResponse
 import com.techtaurant.mainserver.message.dto.MessageResponse
 import com.techtaurant.mainserver.message.entity.Message
@@ -26,6 +27,7 @@ class MessageResponseAssembler(
     private val userBanService: UserBanService,
     private val bannedUserMaskingService: BannedUserMaskingService,
     private val messagePostSummaryReadService: MessagePostSummaryReadService,
+    private val linkSummaryReadService: LinkSummaryReadService,
 ) {
     /** 볼 수 있는 메시지와 글인지는 확인하지 않는다. 그 확인은 메시지를 고르는 쪽이 한다. */
     fun assemble(
@@ -43,6 +45,7 @@ class MessageResponseAssembler(
         val likeStatusByMessageId = findLikeStatuses(messages, viewerId)
         val repostedMessageIds = viewerId?.let { messageRepostRepository.findRepostedMessageIdsIn(messages.map { it.id!! }, it) }.orEmpty()
         val mentionsByMessageId = messageMentionRepository.findByMessageIds(messages.map { it.id!! })
+        val linkById = linkSummaryReadService.getLinkSummaries(messages.mapNotNull { it.linkId })
         val postSummaryById =
             messagePostSummaryReadService.getPostSummaries(messages.mapNotNull { it.postId }.distinct())
                 .mapValues { (_, postSummary) -> selectVisibleCoauthors(postSummary, bannedUserIds) }
@@ -65,6 +68,7 @@ class MessageResponseAssembler(
                 rootMessageId = message.rootMessageId,
                 parentAuthor = parentAuthorIdByReplyId[message.parentMessageId]?.let { userById.getValue(it) },
                 post = message.postId?.let { postSummaryById[it] },
+                link = message.linkId?.let { linkById[it] },
                 createdAt = message.createdAt,
             )
         }.map { if (it.author.id in bannedUserIds) maskBannedReply(it) else maskBannedMentions(it, bannedUserIds) }
@@ -109,6 +113,7 @@ class MessageResponseAssembler(
             content = "",
             continuedContents = emptyList(),
             mentions = emptyList(),
+            link = null,
             isBanned = true,
         )
     }

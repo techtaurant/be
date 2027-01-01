@@ -11,4 +11,6 @@ data class LinkSummaryResponse(
     val title: String,
     @field:Schema(description = "정규화한 링크 주소", example = "https://postgresql.org/docs/18/release-18.html")
     val canonicalUrl: String,
+    @field:Schema(description = "링크가 언급된 공개 대화의 맨 위 메시지와 답글 수 합계", example = "5")
+    val conversationCount: Long,
 )

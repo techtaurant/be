@@ -61,7 +61,13 @@ class LinkLookupIntegrationTest : IntegrationTest() {
                 equalTo(
                     mapOf(
                         "canonicalUrl" to CANONICAL_URL,
-                        "link" to mapOf("id" to link.id.toString(), "title" to link.title, "canonicalUrl" to CANONICAL_URL),
+                        "link" to
+                            mapOf(
+                                "id" to link.id.toString(),
+                                "title" to link.title,
+                                "canonicalUrl" to CANONICAL_URL,
+                                "conversationCount" to 0,
+                            ),
                     ),
                 ),
             )

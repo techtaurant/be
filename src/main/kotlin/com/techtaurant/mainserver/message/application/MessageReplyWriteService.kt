@@ -19,6 +19,7 @@ import java.util.UUID
 class MessageReplyWriteService(
     private val mentionedHandleParser: MentionedHandleParser,
     private val messageAccessService: MessageAccessService,
+    private val messageContentValidator: MessageContentValidator,
     private val messageMentionWriteService: MessageMentionWriteService,
     private val messageRepository: MessageRepository,
     private val messageResponseAssembler: MessageResponseAssembler,
@@ -41,9 +42,7 @@ class MessageReplyWriteService(
             throw ApiException(UserStatus.USER_NOT_FOUND)
         }
         val mentionedUsers = lockedUsers.filter { it.handle in mentionedHandles }
-        if (content.isEmpty()) {
-            throw ApiException(MessageStatus.MESSAGE_CONTENT_REQUIRED)
-        }
+        messageContentValidator.validate(content, request.linkId)
         val rootMessageId = messageAccessService.getAccessibleMessage(parentMessageId, authorId).rootMessageId ?: parentMessageId
 
         // 대화를 바꾸는 요청은 모두 맨 위 메시지부터 잠근다. 기다리는 사이에 지워졌을 수 있어 부모와 그 위의 답글은 잠근 뒤에 다시 확인한다.
@@ -61,6 +60,7 @@ class MessageReplyWriteService(
                     content = content,
                     parentMessageId = parentMessage.id,
                     rootMessageId = rootMessage.id,
+                    linkId = request.linkId,
                 ),
             )
         messageMentionWriteService.saveMentions(reply, mentionedUsers)
