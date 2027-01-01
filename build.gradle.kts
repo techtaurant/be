@@ -74,7 +74,7 @@ dependencies {
     implementation("org.jetbrains.kotlin:kotlin-reflect")
 
     // Database
-    runtimeOnly("org.postgresql:postgresql")
+    implementation("org.postgresql:postgresql")
     jooqCodegen("org.postgresql:postgresql")
     implementation("com.github.gavlyukovskiy:p6spy-spring-boot-starter:1.9.0")
 
