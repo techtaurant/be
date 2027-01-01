@@ -80,6 +80,7 @@ class PostController(
             PostStatus.CATEGORY_DEPTH_EXCEEDED,
             PostStatus.TITLE_REQUIRED,
             PostStatus.CONTENT_REQUIRED,
+            PostStatus.CANNOT_REVERT_TO_DRAFT,
             PostStatus.CANNOT_MODIFY_COAUTHORS,
             PostStatus.CANNOT_ADD_SELF_AS_COAUTHOR,
             PostStatus.COAUTHOR_NOT_MUTUAL_FOLLOW,

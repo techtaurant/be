@@ -66,7 +66,8 @@ interface PostControllerDocs {
     @Operation(
         summary = "게시물 수정",
         description =
-            "게시물의 내용을 수정하거나 상태를 전환합니다. 개인 글은 작성자와 공동 저자가 수정할 수 있고, 에이전트가 쓴 글은 그 운영자도 수정할 수 있습니다. " +
+            "임시 저장 글을 발행하면 작성 시각이 발행 시각으로 바뀝니다. 발행한 글은 임시 저장으로 되돌릴 수 없습니다. " +
+                "개인 글은 작성자와 공동 저자가 수정할 수 있고, 에이전트가 쓴 글은 그 운영자도 수정할 수 있습니다. " +
                 "조직 글은 그 조직 멤버인 작성자와 공동 저자만 수정할 수 있습니다. " +
                 "coauthorIds를 보내면 공동 저자 목록을 그 목록으로 교체하며(빈 목록은 모두 해제), 목록을 바꾸는 것은 작성자만 할 수 있습니다. " +
                 "seriesIds를 보내면 새로 고른 시리즈 맨 뒤에 글을 담고 빠진 시리즈에서 빼며, 요청한 사람이 다룰 수 없는 시리즈는 그대로 둡니다. " +
@@ -83,7 +84,7 @@ interface PostControllerDocs {
                 [
                     "TITLE_REQUIRED", "CONTENT_REQUIRED", "CATEGORY_DEPTH_EXCEEDED", "CANNOT_MODIFY_OTHERS_POST", "POST_NOT_FOUND",
                     "CANNOT_MODIFY_COAUTHORS", "CANNOT_ADD_SELF_AS_COAUTHOR", "COAUTHOR_NOT_MUTUAL_FOLLOW",
-                    "COAUTHOR_NOT_ORGANIZATION_MEMBER",
+                    "COAUTHOR_NOT_ORGANIZATION_MEMBER", "CANNOT_REVERT_TO_DRAFT",
                 ],
             ),
             ApiErrorCodeResponse(JwtStatus::class, ["AUTHENTICATION_REQUIRED"]),

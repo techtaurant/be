@@ -7,6 +7,7 @@ import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
 import com.techtaurant.mainserver.attachment.infrastructure.out.AttachmentRepository
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.base.awaitRequestWaitingForThisTransaction
 import com.techtaurant.mainserver.jooq.tables.Attachments.Companion.ATTACHMENTS
 import com.techtaurant.mainserver.jooq.tables.Categories.Companion.CATEGORIES
 import com.techtaurant.mainserver.jooq.tables.PostCoauthors.Companion.POST_COAUTHORS
@@ -23,6 +24,10 @@ import com.techtaurant.mainserver.organization.saveTestMember
 import com.techtaurant.mainserver.organization.saveTestOrganization
 import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.post.application.ExpiredDraftCleanupService
+import com.techtaurant.mainserver.post.application.PostDraftWriteService
+import com.techtaurant.mainserver.post.application.PostWriteService
+import com.techtaurant.mainserver.post.dto.SavePostDraftRequest
+import com.techtaurant.mainserver.post.dto.UpdatePostRequest
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.post.infrastructure.out.PostCoauthorRepository
@@ -55,10 +60,14 @@ import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.doReturn
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 @DisplayName("방을 만들지 않는 임시 저장 통합 테스트")
 class PostDraftIntegrationTest : IntegrationTest() {
@@ -85,6 +94,14 @@ class PostDraftIntegrationTest : IntegrationTest() {
     @Autowired private lateinit var jwtTokenProvider: JwtTokenProvider
 
     @Autowired private lateinit var dsl: DSLContext
+
+    @Autowired private lateinit var jdbcTemplate: JdbcTemplate
+
+    @Autowired private lateinit var transactionTemplate: TransactionTemplate
+
+    @Autowired private lateinit var postWriteService: PostWriteService
+
+    @Autowired private lateinit var postDraftWriteService: PostDraftWriteService
 
     @MockitoBean private lateinit var s3StorageService: S3StorageService
 
@@ -463,6 +480,81 @@ class PostDraftIntegrationTest : IntegrationTest() {
         assertThat(errorOf(response)).isEqualTo(404 to 404)
         assertThat(draftRows()).isEqualTo(before)
     }
+
+    @ParameterizedTest
+    @CsvSource("PUT, PUBLISHED", "PUT, PRIVATE", "PATCH, PUBLISHED", "PATCH, PRIVATE")
+    @DisplayName("발행이 끝나기를 기다린 임시 저장 요청은 거절되고 글과 공개 범위, 첨부, 설정은 그대로다")
+    fun saveDraft_whilePublishing_rejectsLateSaveWithoutChange(
+        method: Method,
+        status: PostStatusEnum,
+    ) {
+        // Given
+        val imageId = saveTmpAttachment()
+        val postId =
+            createDraft(
+                mapOf(
+                    "title" to "발행할 글",
+                    "content" to "![그림]($imageId)",
+                    "attachmentIds" to listOf(imageId),
+                    "thumbnailAttachmentId" to saveTmpAttachment(),
+                ),
+            )
+        val lateImageId = saveTmpAttachment()
+        val body =
+            mapOf(
+                "title" to "이전 제목",
+                "content" to "이전 본문 ![그림]($lateImageId)",
+                "attachmentIds" to listOf(lateImageId),
+                "thumbnailAttachmentId" to saveTmpAttachment(),
+            )
+
+        // When
+        val (publishedRows, pending) =
+            transactionTemplate.execute {
+                postWriteService.updatePost(postId, UpdatePostRequest(status = status), author.id!!)
+                assertThat(dsl.fetchValue(POSTS.STATUS, POSTS.ID.eq(postId))).isEqualTo(status)
+                draftRows() to
+                    waitingRequest {
+                        if (method == Method.PUT) {
+                            replaceDraft(postId, body)
+                        } else {
+                            request(method, "/api/posts/$postId", body + ("status" to PostStatusEnum.DRAFT))
+                        }
+                    }
+            }!!
+
+        // Then
+        assertThat(errorOf(pending.get(10, TimeUnit.SECONDS))).isEqualTo(if (method == Method.PUT) 404 to 2001 else 409 to 2016)
+        assertThat(draftRows()).isEqualTo(publishedRows)
+    }
+
+    @Test
+    @DisplayName("임시 저장이 먼저 글을 잠그면 발행 요청은 저장이 끝난 뒤 바뀐 글을 발행한다")
+    fun updatePost_whileReplacingDraft_publishesSavedContent() {
+        // Given
+        val postId = createDraft(mapOf("title" to "첫 제목", "content" to "첫 본문"))
+        val replacement = SavePostDraftRequest(title = "새 제목", content = "새 본문")
+
+        // When
+        val pending =
+            transactionTemplate.execute {
+                postDraftWriteService.replaceDraft(postId, replacement, author.id!!)
+                waitingRequest { publishWithStatusOnly(postId, PostStatusEnum.PUBLISHED) }
+            }!!
+
+        // Then
+        assertThat(pending.get(10, TimeUnit.SECONDS).statusCode).isEqualTo(200)
+        val post = dsl.selectFrom(POSTS).where(POSTS.ID.eq(postId)).fetchSingle()
+        assertThat(
+            listOf(post.status, post.title, post.content),
+        ).containsExactly(PostStatusEnum.PUBLISHED, replacement.title, replacement.content)
+    }
+
+    private fun waitingRequest(send: () -> Response): CompletableFuture<Response> =
+        CompletableFuture.supplyAsync { send() }.also {
+            jdbcTemplate.awaitRequestWaitingForThisTransaction(it)
+            assertThat(it.isDone).isFalse()
+        }
 
     private fun draftRows(): List<String> =
         listOf(
