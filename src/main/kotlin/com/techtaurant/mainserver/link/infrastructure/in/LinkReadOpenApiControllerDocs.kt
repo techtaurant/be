@@ -5,11 +5,14 @@ import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.common.swagger.ApiCommonBadRequestAndUnknown
 import com.techtaurant.mainserver.common.swagger.ApiErrorCodeResponse
 import com.techtaurant.mainserver.common.swagger.ApiErrorCodeResponses
+import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.link.dto.LinkContentDetailResponse
 import com.techtaurant.mainserver.link.dto.LinkContentListItemResponse
+import com.techtaurant.mainserver.link.dto.LinkLookupResponse
 import com.techtaurant.mainserver.link.enums.LinkPeriod
 import com.techtaurant.mainserver.link.enums.LinkSortType
 import com.techtaurant.mainserver.link.enums.LinkStatus
+import com.techtaurant.mainserver.security.jwt.JwtStatus
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -49,6 +52,24 @@ interface LinkReadOpenApiControllerDocs {
         @Parameter(description = "출처 회사 사용자 ID 필터 (생략 시 전체 조회)") sourceCompanyUserId: UUID?,
         @Parameter(description = "링크 태그명 필터 (생략 시 전체 조회)") tag: String?,
     ): ApiResponse<CursorPageResponse<LinkContentListItemResponse>>
+
+    @Operation(
+        summary = "주소로 링크 찾기",
+        description =
+            "주소를 정규화하고 그 주소로 이미 등록된 링크를 찾습니다. 비로그인 사용자도 조회할 수 있습니다. " +
+                "등록된 링크가 없으면 link는 null이며, canonicalUrl은 늘 정규화한 주소입니다. " +
+                "주소로 읽을 수 없거나 IP 주소, 내부 이름(.local, .internal, .localhost, .home.arpa)을 가리키는 주소는 " +
+                "INVALID_LINK_URL을 반환합니다. 조회수와 열람 기록은 늘지 않습니다.",
+    )
+    @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
+    @ApiErrorResponses(
+        jwts = [JwtStatus.ACCESS_TOKEN_EXPIRED],
+        links = [LinkStatus.INVALID_LINK_URL],
+        includeValidationError = true,
+    )
+    fun lookupLink(
+        @Parameter(description = "찾을 링크 주소", example = "https://www.postgresql.org/docs/18/release-18.html?utm_source=x") url: String,
+    ): ApiResponse<LinkLookupResponse>
 
     @Operation(
         summary = "링크 정적 콘텐츠 상세 조회",

@@ -95,6 +95,7 @@ class SwaggerErrorResponseConfig {
         statuses += apiErrorResponses.comments
         statuses += apiErrorResponses.defaults
         statuses += apiErrorResponses.jwts
+        statuses += apiErrorResponses.links
         statuses += apiErrorResponses.messages
         statuses += apiErrorResponses.oauths
         statuses += apiErrorResponses.organizations

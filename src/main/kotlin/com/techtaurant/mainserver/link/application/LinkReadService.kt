@@ -5,7 +5,9 @@ import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.link.dto.LinkContentDetailResponse
 import com.techtaurant.mainserver.link.dto.LinkContentListItemResponse
 import com.techtaurant.mainserver.link.dto.LinkCursor
+import com.techtaurant.mainserver.link.dto.LinkLookupResponse
 import com.techtaurant.mainserver.link.dto.LinkStatsResponse
+import com.techtaurant.mainserver.link.dto.LinkSummaryResponse
 import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.enums.LinkPeriod
 import com.techtaurant.mainserver.link.enums.LinkSortType
@@ -102,6 +104,16 @@ class LinkReadService(
             registrant = registrantId?.let { userSummaryReadService.getUserSummaries(listOf(it))[it] },
             stats = findStatsByLinkId(listOf(link))[link.id],
         )
+    }
+
+    fun lookupLink(url: String): LinkLookupResponse {
+        val canonicalUrl = RegistrableLinkUrlValidator.validate(url).canonicalUrl
+        val link =
+            linkRepository.findByCanonicalUrl(canonicalUrl)?.let {
+                LinkSummaryResponse(checkNotNull(it.id), it.title, canonicalUrl)
+            }
+
+        return LinkLookupResponse(canonicalUrl = canonicalUrl, link = link)
     }
 
     private fun getLinkPage(
