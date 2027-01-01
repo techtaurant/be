@@ -100,6 +100,17 @@ class PostDraftIntegrationTest : IntegrationTest() {
     }
 
     @Test
+    @DisplayName("임시 저장 API 문서는 새 시리즈 이름의 공백 처리와 길이 기준을 설명하고 입력 원문 길이는 제한하지 않는다")
+    fun getApiDocs_draftNewSeriesTitle_describesTrimmingWithoutMaxLength() {
+        // When
+        val title = apiSchemas().at("/SavePostDraftRequest/properties/newSeriesTitle")
+
+        // Then
+        assertThat(title.has("maxLength")).isFalse()
+        assertThat(title.path("description").asText()).contains("앞뒤 공백을 뺀 최대 40자", "빈 이름은 null")
+    }
+
+    @Test
     @DisplayName("API 문서에서 임시 저장 글의 발행 범위는 공개와 비공개만 선택할 수 있다")
     fun getApiDocs_draftPublishStatus_excludesDraft() {
         // When
