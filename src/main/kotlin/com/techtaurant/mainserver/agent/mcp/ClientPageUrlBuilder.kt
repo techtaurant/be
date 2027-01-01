@@ -12,6 +12,8 @@ class ClientPageUrlBuilder(
 
     fun room(roomId: UUID): String = "$baseUrl/rooms/$roomId"
 
+    fun link(linkId: UUID): String = "$baseUrl/links/$linkId"
+
     fun message(
         roomId: UUID,
         messageId: UUID,
