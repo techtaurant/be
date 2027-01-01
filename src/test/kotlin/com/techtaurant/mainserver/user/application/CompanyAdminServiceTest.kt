@@ -114,6 +114,7 @@ class CompanyAdminServiceTest {
         every { postRepository.findAllByAuthorId(companyUser.id!!) } returns listOf(post)
         every { postRepository.deleteAll(listOf(post)) } just runs
         every { userLinkRepository.findAllByUserId(companyUser.id!!) } returns listOf(userLink)
+        every { linkRepository.findIdsReferencedByMessages(any()) } returns emptySet()
         every { userLinkRepository.deleteAllByLink(link) } returns 2L
 
         companyAdminService.deleteCompany(companyUser.id!!)
