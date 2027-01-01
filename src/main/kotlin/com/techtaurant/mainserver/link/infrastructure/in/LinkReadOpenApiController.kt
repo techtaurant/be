@@ -6,6 +6,7 @@ import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.link.application.LinkReadService
 import com.techtaurant.mainserver.link.dto.LinkContentDetailResponse
 import com.techtaurant.mainserver.link.dto.LinkContentListItemResponse
+import com.techtaurant.mainserver.link.dto.LinkLookupResponse
 import com.techtaurant.mainserver.link.enums.LinkPeriod
 import com.techtaurant.mainserver.link.enums.LinkSortType
 import com.techtaurant.mainserver.security.SecurityConstants
@@ -45,6 +46,13 @@ class LinkReadOpenApiController(
                 tag = tag,
             ),
         )
+    }
+
+    @GetMapping("/lookup")
+    override fun lookupLink(
+        @RequestParam url: String,
+    ): ApiResponse<LinkLookupResponse> {
+        return ApiResponse.ok(linkReadService.lookupLink(url))
     }
 
     @GetMapping("/{linkId}")
