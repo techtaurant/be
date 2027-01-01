@@ -673,6 +673,32 @@ class PostDraftIntegrationTest : IntegrationTest() {
         assertThat(unlockedPosts).isEmpty()
     }
 
+    @Test
+    @DisplayName("회사 계정을 삭제할 때 큰 ID의 글을 먼저 저장해도 작은 ID의 글부터 잠근다")
+    fun deleteCompany_blockedOnHigherId_locksLowerIdFirst() {
+        // Given
+        author = userRepository.save(author.apply { role = UserRole.COMPANY })
+        val admin = userRepository.save(userRepository.saveTestUser().apply { role = UserRole.ADMIN })
+        val lower = UUID(0, 1)
+        val higher = UUID(0, 2)
+        listOf(higher, lower).forEach { postId ->
+            val draft = Post(title = "글", content = "본문", author = author, status = PostStatusEnum.DRAFT)
+            postRepository.save(draft.apply { id = postId })
+        }
+
+        // When
+        val (deletion, unlockedPosts) =
+            transactionTemplate.execute {
+                jdbcTemplate.queryForList("SELECT id FROM posts WHERE id = ? FOR UPDATE", higher)
+                val delete = waitingRequest { request(Method.DELETE, "/admin/companies/${author.id}", null, admin) }
+                delete to jdbcTemplate.queryForList("SELECT id FROM posts WHERE id = ? FOR KEY SHARE SKIP LOCKED", lower)
+            }!!
+
+        // Then
+        assertThat(deletion.get(10, TimeUnit.SECONDS).statusCode).isEqualTo(204)
+        assertThat(unlockedPosts).isEmpty()
+    }
+
     @ParameterizedTest
     @ValueSource(strings = ["BATCH", "LIST"])
     @ExtendWith(OutputCaptureExtension::class)
