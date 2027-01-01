@@ -31,6 +31,7 @@ import java.util.UUID
  * @property canDelete 현재 사용자가 삭제할 수 있는 게시물인지 여부 (비회원은 항상 false)
  * @property thumbnailAttachmentId 대표 썸네일로 지정된 첨부 ID
  * @property attachmentPresignedUrls attachmentId와 presigned URL 매핑 목록
+ * @property draftSettings 작성자가 연 임시 저장 글의 발행 설정 (그 밖에는 null)
  * @property createdAt 작성일
  * @property updatedAt 수정일
  */
@@ -82,6 +83,8 @@ data class PostDetailResponse(
     val thumbnailAttachmentId: UUID?,
     @field:Schema(description = "attachmentId와 presigned URL 매핑 목록")
     val attachmentPresignedUrls: List<PostDetailAttachmentPresignedUrlResponse>,
+    @field:Schema(description = "임시 저장 글의 발행 설정 (임시 저장 글이 아니거나 조회한 사람이 작성자가 아니면 null)", nullable = true)
+    val draftSettings: PostDraftSettingsResponse?,
     @field:Schema(description = "작성일")
     val createdAt: Instant,
     @field:Schema(description = "수정일")
@@ -98,6 +101,7 @@ data class PostDetailResponse(
          * @param canDelete 현재 사용자가 삭제할 수 있는 게시물인지 여부
          * @param organization 게시물이 발행된 조직 정보 (개인 글이면 null)
          * @param coauthors 공동 저자 목록 (지정된 순서)
+         * @param draftSettings 작성자가 연 임시 저장 글의 발행 설정 (그 밖에는 null)
          * @param attachmentPresignedUrls attachmentId와 presigned URL 매핑 목록
          * @return 게시물 상세 응답 DTO
          */
@@ -110,6 +114,7 @@ data class PostDetailResponse(
             authorProfileImageUrl: String,
             organization: PostOrganizationResponse?,
             coauthors: List<PostCoauthorResponse>,
+            draftSettings: PostDraftSettingsResponse?,
             content: String = post.content,
             attachmentPresignedUrls: List<PostDetailAttachmentPresignedUrlResponse> = emptyList(),
         ): PostDetailResponse =
@@ -134,6 +139,7 @@ data class PostDetailResponse(
                 canDelete = canDelete,
                 thumbnailAttachmentId = post.thumbnailImage,
                 attachmentPresignedUrls = attachmentPresignedUrls,
+                draftSettings = draftSettings,
                 createdAt = post.createdAt,
                 updatedAt = post.updatedAt,
             )

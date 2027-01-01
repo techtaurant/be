@@ -36,6 +36,7 @@ class PostDetailReadService(
     private val postCoauthorResolver: PostCoauthorResolver,
     private val postCoauthorRepository: PostCoauthorRepository,
     private val deletedPostRepository: DeletedPostRepository,
+    private val postDraftSettingsResolver: PostDraftSettingsResolver,
 ) {
     /**
      * 게시물 상세 정보를 조회합니다.
@@ -117,7 +118,9 @@ class PostDetailReadService(
         val authorProfileImageUrl = userProfileImageResolver.resolve(post.author)
         val permission = postPermissionPolicy.getPostPermission(post, userId)
         val organization = post.organizationId?.let { postOrganizationResolver.resolve(listOf(post))[it] }
-        val coauthors = postCoauthorResolver.resolve(listOf(post))[postId].orEmpty()
+        val isDraftOpenedByAuthor = post.status == PostStatusEnum.DRAFT && post.author.id == userId
+        val draft = if (isDraftOpenedByAuthor) postDraftSettingsResolver.resolve(post) else null
+        val coauthors = draft?.linkedCoauthors ?: postCoauthorResolver.resolve(listOf(post))[postId].orEmpty()
 
         return PostDetailResponse.from(
             post = post,
@@ -128,6 +131,7 @@ class PostDetailReadService(
             authorProfileImageUrl = authorProfileImageUrl,
             organization = organization,
             coauthors = coauthors,
+            draftSettings = draft?.settings,
             attachmentPresignedUrls = attachmentPresignedUrls,
         )
     }

@@ -1,12 +1,14 @@
 package com.techtaurant.mainserver.post.infrastructure.`in`
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.techtaurant.mainserver.agent.saveTestAgent
 import com.techtaurant.mainserver.attachment.application.S3StorageService
 import com.techtaurant.mainserver.attachment.entity.Attachment
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
 import com.techtaurant.mainserver.attachment.infrastructure.out.AttachmentRepository
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.base.SqlStatementCounter
 import com.techtaurant.mainserver.base.awaitRequestWaitingForThisTransaction
 import com.techtaurant.mainserver.jooq.tables.Attachments.Companion.ATTACHMENTS
 import com.techtaurant.mainserver.jooq.tables.Categories.Companion.CATEGORIES
@@ -23,6 +25,7 @@ import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestMember
 import com.techtaurant.mainserver.organization.saveTestOrganization
 import com.techtaurant.mainserver.organization.saveTestUser
+import com.techtaurant.mainserver.organization.userSummaryBodyOf
 import com.techtaurant.mainserver.post.application.ExpiredDraftCleanupService
 import com.techtaurant.mainserver.post.application.PostDraftWriteService
 import com.techtaurant.mainserver.post.application.PostWriteService
@@ -45,6 +48,7 @@ import io.restassured.http.Method
 import io.restassured.path.json.JsonPath
 import io.restassured.response.Response
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.InstanceOfAssertFactories.LIST
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.junit.jupiter.api.BeforeEach
@@ -106,6 +110,8 @@ class PostDraftIntegrationTest : IntegrationTest() {
     @MockitoBean private lateinit var s3StorageService: S3StorageService
 
     private val deletedObjectKeys = mutableListOf<String>()
+
+    @Autowired private lateinit var sqlStatementCounter: SqlStatementCounter
 
     private lateinit var author: User
 
@@ -942,6 +948,235 @@ class PostDraftIntegrationTest : IntegrationTest() {
         assertThat(errors).hasSize(2).containsOnly(401 to 3008)
     }
 
+    @Test
+    @DisplayName("임시 저장 글을 다시 열면 카테고리 끝의 /와 새 태그는 그대로 남고 새 시리즈 이름은 앞뒤 공백이 빠져 있다")
+    fun getDraftDetail_newCategoryTagsAndSeriesTitle_returnsSettingsAsWritten() {
+        // Given
+        val settings =
+            mapOf(
+                "organizationId" to null,
+                "categoryPath" to "PostgreSQL/성능/",
+                "tags" to listOf("PostgreSQL", " #새 방 이름 "),
+                "seriesId" to null,
+                "newSeriesTitle" to "인덱스 깊이 읽기",
+                "publishStatus" to "PRIVATE",
+            )
+        val postId = createDraft(settings + ("newSeriesTitle" to " 인덱스 깊이 읽기 "))
+
+        // When
+        val draftSettings = getDraftSettings(postId)
+
+        // Then
+        assertThat(draftSettings).containsAllEntriesOf(settings + ("coauthors" to emptyList<Any>()))
+    }
+
+    @Test
+    @DisplayName("고른 조직에서 나가고 고른 시리즈를 지운 뒤 임시 저장 글을 다시 열어도 저장한 조직과 시리즈가 그대로 온다")
+    fun getDraftDetail_leftOrganizationAndDeletedSeries_returnsSavedIds() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        organizationMemberRepository.saveTestMember(organization, author, OrganizationRole.MEMBER)
+        val seriesId = saveSeries(author, organization.id)
+        val postId = createDraft(mapOf("organizationId" to organization.id, "seriesId" to seriesId))
+        val removalStatusCodes =
+            listOf("/api/series/$seriesId", "/api/organizations/${organization.id}/members/${author.id}")
+                .map { path -> request(Method.DELETE, path, null).statusCode }
+        assertThat(removalStatusCodes).containsOnly(204)
+
+        // When
+        val draftSettings = getDraftSettings(postId)
+
+        // Then
+        assertThat(draftSettings)
+            .containsEntry("organizationId", organization.id.toString())
+            .containsEntry("seriesId", seriesId.toString())
+    }
+
+    @Test
+    @DisplayName("고른 공동 저자 셋 가운데 하나가 탈퇴한 뒤 임시 저장 글을 다시 열면 남은 둘만 고른 순서대로 온다")
+    fun getDraftDetail_withdrawnCoauthor_returnsRemainingCoauthorsInSelectedOrder() {
+        // Given
+        val (secondCoauthor, withdrawnCoauthor) = List(2) { userRepository.saveTestUser() }
+        val firstCoauthorWithoutImage = userRepository.save(userRepository.saveTestUser().apply { profileImageUrl = "" })
+        val coauthorIds = listOf(firstCoauthorWithoutImage, withdrawnCoauthor, secondCoauthor).map { it.id }
+        val postId = createDraft(mapOf("coauthorIds" to coauthorIds))
+        userRepository.delete(withdrawnCoauthor)
+
+        // When
+        val draftSettings = getDraftSettings(postId)
+
+        // Then
+        val remainingCoauthors =
+            listOf(userSummaryBodyOf(firstCoauthorWithoutImage) + ("profileImageUrl" to null), userSummaryBodyOf(secondCoauthor))
+        assertThat(draftSettings).containsEntry("coauthors", remainingCoauthors)
+    }
+
+    @Test
+    @DisplayName("공동 저자를 1명 고른 글과 10명 고른 글을 다시 열면 모두 돌아오고 SQL 수는 같다")
+    fun getDraftDetail_moreCoauthors_executesSameStatementCount() {
+        // Given
+        val coauthorIds = List(10) { userRepository.saveTestUser().id.toString() }
+        val coauthorIdsByPostId = listOf(coauthorIds.take(1), coauthorIds).associateBy { createDraft(mapOf("coauthorIds" to it)) }
+
+        // When
+        val draftSettingsByPostId = mutableMapOf<UUID, Map<String, Any?>?>()
+        val statementCounts =
+            coauthorIdsByPostId.keys.map { postId ->
+                sqlStatementCounter.countStatements { draftSettingsByPostId[postId] = getDraftSettings(postId) }
+            }
+
+        // Then
+        assertThat(coauthorIdsByPostId).allSatisfy { postId, selectedIds ->
+            assertThat(
+                draftSettingsByPostId[postId],
+            ).extractingByKey("coauthors").asInstanceOf(LIST).extracting("id").isEqualTo(selectedIds)
+        }
+        assertThat(statementCounts.first()).isPositive()
+        assertThat(statementCounts.distinct()).hasSize(1)
+    }
+
+    @Test
+    @DisplayName("발행 설정이 없는 옛 임시 저장 글을 다시 열면 글에 연결된 조직, 카테고리, 태그, 공동 저자가 발행 설정으로 온다")
+    fun getDraftDetail_legacyDraftWithoutSettings_returnsLinkedValues() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        organizationMemberRepository.saveTestMember(organization, author, OrganizationRole.MEMBER)
+        val legacyBody =
+            mapOf(
+                "organizationId" to organization.id,
+                "categoryPath" to "PostgreSQL/성능",
+                "tags" to listOf("PostgreSQL"),
+                "status" to PostStatusEnum.DRAFT,
+            )
+        val postId = createdIdOf(request(Method.POST, "/api/posts", legacyBody))
+        val coauthor = userRepository.saveTestUser()
+        postCoauthorRepository.saveCoauthors(postId, listOf(coauthor.id!!))
+
+        // When
+        val draftSettings = getDraftSettings(postId)
+
+        // Then
+        assertThat(draftSettings).containsAllEntriesOf(
+            mapOf(
+                "organizationId" to organization.id.toString(),
+                "categoryPath" to "PostgreSQL/성능",
+                "tags" to listOf("PostgreSQL"),
+                "coauthors" to listOf(userSummaryBodyOf(coauthor)),
+                "seriesId" to null,
+                "newSeriesTitle" to null,
+                "publishStatus" to "PUBLISHED",
+            ),
+        )
+    }
+
+    @Test
+    @DisplayName("옛 임시 저장 글의 공동 저자에게 사진이 없으면 글에는 기본 이미지가 오고 발행 설정에는 null이 온다")
+    fun getDraftDetail_legacyDraftWithCoauthors_returnsLinkedAndSelectedCoauthors() {
+        // Given
+        val postId = savePost(PostStatusEnum.DRAFT)
+        val withImage = userRepository.saveTestUser()
+        val withoutImage = userRepository.save(userRepository.saveTestUser().apply { profileImageUrl = "" })
+        postCoauthorRepository.saveCoauthors(postId, listOf(withImage.id!!, withoutImage.id!!))
+        assertThat(dsl.fetchCount(POST_DRAFT_SETTINGS, POST_DRAFT_SETTINGS.POST_ID.eq(postId))).isZero()
+
+        // When
+        val response = request(Method.GET, "$DRAFTS_PATH/$postId", null)
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(200)
+        assertThat(response.path<List<Map<String, Any?>>>("data.draftSettings.coauthors")).containsExactlyInAnyOrder(
+            userSummaryBodyOf(withImage),
+            userSummaryBodyOf(withoutImage) + ("profileImageUrl" to null),
+        )
+        assertThat(response.path<List<Map<String, Any?>>>("data.coauthors")).containsExactlyInAnyOrder(
+            mapOf("id" to withImage.id.toString(), "name" to withImage.name, "profileImageUrl" to withImage.profileImageUrl),
+            mapOf(
+                "id" to withoutImage.id.toString(),
+                "name" to withoutImage.name,
+                "profileImageUrl" to "http://localhost:8080/static/images/user-thumbnail.png",
+            ),
+        )
+    }
+
+    @Test
+    @DisplayName("임시 저장 글의 발행 설정에서만 고른 공동 저자는 글의 공동 저자 목록에 나오지 않는다")
+    fun getDraftDetail_coauthorOnlyInDraftSettings_keepsLinkedCoauthorsEmpty() {
+        // Given
+        val coauthor = userRepository.saveTestUser()
+        val postId = createDraft(mapOf("coauthorIds" to listOf(coauthor.id!!)))
+        assertThat(postCoauthorRepository.findCoauthorIdsByPostId(postId)).isEmpty()
+
+        // When
+        val response = request(Method.GET, "$DRAFTS_PATH/$postId", null)
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(200)
+        assertThat(response.path<List<Map<String, Any?>>>("data.draftSettings.coauthors")).containsExactly(userSummaryBodyOf(coauthor))
+        assertThat(response.path<List<Map<String, Any?>>>("data.coauthors")).isEmpty()
+    }
+
+    @Test
+    @DisplayName("카테고리와 태그가 없는 옛 임시 저장 글을 다시 열면 카테고리는 빈 글자, 태그는 빈 목록이다")
+    fun getDraftDetail_legacyDraftWithoutCategoryAndTags_returnsEmptyValues() {
+        // Given
+        val postId = savePost(PostStatusEnum.DRAFT)
+
+        // When
+        val draftSettings = getDraftSettings(postId)
+
+        // Then
+        assertThat(draftSettings).containsEntry("categoryPath", "").containsEntry("tags", emptyList<String>())
+    }
+
+    @Test
+    @DisplayName("발행한 글과 비공개 글을 작성자가 열거나 임시 저장 글을 공동 저자가 열면, 발행 설정을 저장한 글이든 옛 글이든 발행 설정은 null이다")
+    fun getPostDetailAndGetDraftDetail_nonDraftPostOrCoauthor_returnNullSettings() {
+        // Given
+        val coauthor = userRepository.saveTestUser()
+        val publishedPostId = savePost(PostStatusEnum.PUBLISHED)
+        val privatePostId = savePost(PostStatusEnum.PRIVATE)
+        val legacyDraftId = savePost(PostStatusEnum.DRAFT)
+        val draftWithSettingsId = createDraft(mapOf("newSeriesTitle" to "인덱스 깊이 읽기"))
+        val draftIds = listOf(legacyDraftId, draftWithSettingsId)
+        draftIds.forEach { draftId -> postCoauthorRepository.saveCoauthors(draftId, listOf(coauthor.id!!)) }
+        assertThat(dsl.fetchValues(POST_DRAFT_SETTINGS.POST_ID)).containsExactly(draftWithSettingsId)
+
+        // When
+        val responses =
+            listOf(
+                request(Method.GET, "/open-api/posts/$publishedPostId", null),
+                request(Method.GET, "/open-api/posts/$privatePostId", null),
+            ) + draftIds.map { draftId -> request(Method.GET, "$DRAFTS_PATH/$draftId", null, requester = coauthor) }
+
+        // Then
+        assertThat(responses).allSatisfy { response ->
+            assertThat(response.statusCode).isEqualTo(200)
+            assertThat(response.path<Map<String, Any?>>("data")).containsEntry("draftSettings", null)
+        }
+    }
+
+    @Test
+    @DisplayName("에이전트 운영자는 에이전트의 임시 저장 글을 읽고 고칠 수 있지만 발행 설정은 볼 수 없다")
+    fun getDraftDetail_agentOperator_canEditWithoutDraftSettings() {
+        // Given
+        val agent = userRepository.saveTestAgent(jdbcTemplate, author)
+        val draft = SavePostDraftRequest(title = "초안", content = "본문", newSeriesTitle = "새 시리즈")
+        val postId = postDraftWriteService.createDraft(agent.id!!, draft).id
+        val paths = listOf("$DRAFTS_PATH/$postId", "/api/users/me/posts/$postId", "/open-api/posts/$postId")
+
+        // When
+        val responses = paths.map { request(Method.GET, it, null) }
+        val edit = request(Method.PATCH, "/api/posts/$postId", mapOf("title" to "고친 제목"))
+
+        // Then
+        assertThat(edit.statusCode).isEqualTo(200)
+        assertThat(dsl.fetchValue(POSTS.TITLE, POSTS.ID.eq(postId))).isEqualTo("고친 제목")
+        assertThat(responses).allSatisfy { response ->
+            assertThat(response.statusCode).isEqualTo(200)
+            assertThat(response.path<Map<String, Any?>>("data")).containsEntry("canEdit", true).containsEntry("draftSettings", null)
+        }
+    }
+
     private fun createDraft(body: Map<String, Any?>): UUID = createdIdOf(request(Method.POST, DRAFTS_PATH, body))
 
     private fun createdIdOf(response: Response): UUID {
@@ -1016,6 +1251,13 @@ class PostDraftIntegrationTest : IntegrationTest() {
 
     private fun statusesOfAttachmentsOwnedBy(postId: UUID): Map<UUID, AttachmentStatus> =
         attachmentRepository.findAllByReferenceIdAndReferenceType(postId, AttachmentReferenceType.POST).associate { it.id!! to it.status }
+
+    private fun getDraftSettings(postId: UUID): Map<String, Any?>? {
+        val response = request(Method.GET, "$DRAFTS_PATH/$postId", null)
+        assertThat(response.statusCode).isEqualTo(200)
+        assertThat(response.path<Map<String, Any?>>("data")).containsKey("draftSettings")
+        return response.path("data.draftSettings")
+    }
 
     private fun request(
         method: Method,

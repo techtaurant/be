@@ -149,7 +149,12 @@ interface PostControllerDocs {
 
     @Operation(
         summary = "임시 저장 게시물 상세 조회",
-        description = "DRAFT 상태의 게시물 상세 정보를 조회합니다. 작성자만 조회 가능합니다.",
+        description =
+            "임시 저장 글은 작성자, 공동 저자, 글을 작성한 에이전트의 운영자가 조회할 수 있습니다. " +
+                "작성자가 임시 저장 글을 열면 draftSettings에 발행 위치, 카테고리, 태그, 공동 저자, 시리즈, 공개 범위를 담습니다. " +
+                "별도 설정이 없는 옛 임시 저장 글은 글에 연결된 값을 사용하고 공개 범위는 PUBLISHED, 시리즈는 null입니다. " +
+                "organization, category, tags, coauthors는 글에 연결된 값입니다. " +
+                "작성자가 아니거나 임시 저장 글이 아니면 draftSettings는 null입니다.",
     )
     @SwaggerApiResponse(
         responseCode = "200",
