@@ -65,7 +65,7 @@ data class UpdatePostRequest(
         example = "01234567-89ab-cdef-0123-456789abcdef",
     )
     val thumbnailAttachmentId: UUID? = null,
-    @field:Schema(description = "게시물 상태 (DRAFT/PUBLISHED/PRIVATE)", example = "PUBLISHED")
+    @field:Schema(description = "게시물 상태 (DRAFT/PUBLISHED/PRIVATE). DRAFT는 임시 저장 글에만 보낼 수 있음", example = "PUBLISHED")
     val status: PostStatusEnum? = null,
     @field:Size(max = Post.MAX_COAUTHOR_COUNT, message = "공동 저자는 최대 10명까지 지정할 수 있습니다")
     @field:ArraySchema(

@@ -54,10 +54,6 @@ class PostWriteService(
     private val postDraftSettingsRepository: PostDraftSettingsRepository,
     private val seriesPostService: SeriesPostService,
 ) {
-    companion object {
-        private const val MAX_CATEGORY_DEPTH = 5
-    }
-
     /**
      * 게시물을 생성합니다.
      * 카테고리 생성 시 락과 트랜잭션이 함께 관리되며, 게시물 저장은 별도 트랜잭션에서 수행됩니다.
@@ -87,27 +83,11 @@ class PostWriteService(
         validateNewCoauthors(userId, request.organizationId, coauthorIds)
         val status = request.status ?: PostStatusEnum.PUBLISHED
 
-        val title =
-            when {
-                request.title.isNullOrBlank() ->
-                    if (status == PostStatusEnum.DRAFT) {
-                        "새 게시물"
-                    } else {
-                        throw ApiException(PostStatus.TITLE_REQUIRED)
-                    }
-                else -> request.title
-            }
-
-        val content =
-            when {
-                request.content.isNullOrBlank() ->
-                    if (status == PostStatusEnum.DRAFT) {
-                        "Empty"
-                    } else {
-                        throw ApiException(PostStatus.CONTENT_REQUIRED)
-                    }
-                else -> request.content
-            }
+        if (status != PostStatusEnum.DRAFT) {
+            PostPublishValidator.validateTitleAndContent(request.title, request.content)
+        }
+        val title = request.title.orEmpty().ifBlank { "새 게시물" }
+        val content = request.content.orEmpty().ifBlank { "Empty" }
 
         val category = resolveCategory(request.categoryPath, author, request.organizationId)
         val tags = tagWriteService.resolveTags(request.tags.orEmpty(), publisherIdOf(status, userId))
@@ -159,9 +139,7 @@ class PostWriteService(
         savedPost.thumbnailImage = request.thumbnailAttachmentId
         savedPost.updatedAt = postRepository.updateThumbnailImage(savedPost.id!!, savedPost.thumbnailImage)
 
-        if (status == PostStatusEnum.PUBLISHED) {
-            createFollowerPostNotification(savedPost)
-        }
+        completePublication(savedPost, previousStatus = null)
 
         return PostResponse.from(savedPost)
     }
@@ -172,7 +150,8 @@ class PostWriteService(
      * 공동 저자 목록은 작성자만 바꿀 수 있고, 새로 더하는 사용자만 맞팔로우와 조직 멤버 여부를 확인합니다.
      * 시리즈 목록을 보내면 새로 고른 시리즈 맨 뒤에 담고 빠진 시리즈에서 빼며, 요청한 사람이 다룰 수 없는 시리즈는 그대로 둡니다.
      * 새 시리즈 이름을 보내면 시리즈를 만들어 첫 회차로 담습니다.
-     * 상태 전환 시 DRAFT를 제외한 상태는 제목과 본문이 필수입니다.
+     * 발행한 글(PUBLISHED/PRIVATE)은 제목과 본문이 필수이고 DRAFT로 되돌릴 수 없습니다.
+     * DRAFT를 발행하면 작성 시각을 지금으로 바꾸고 발행 설정을 지우며, PUBLISHED면 팔로워에게 알립니다.
      * DRAFT 상태에서는 생성 경로와 동일하게 첨부 확정과 orphan 정리 없이 첨부 소유와 썸네일만 기록합니다.
      * 임시 저장 글을 발행하거나 본문, 첨부 목록, 썸네일 중 하나라도 전달하면 본문 참조와 현재 썸네일을 기준으로 첨부를 정리합니다.
      *
@@ -181,7 +160,7 @@ class PostWriteService(
      * @param userId 요청 사용자 ID
      * @return 수정된 게시물 응답
      * @throws ApiException 게시물 없음(POST_NOT_FOUND), 권한 없음(CANNOT_MODIFY_OTHERS_POST), 조직을 떠난 작성자(ORGANIZATION_MEMBER_REQUIRED),
-     * 필수 필드 누락(TITLE_REQUIRED/CONTENT_REQUIRED), 공동 저자 목록을 바꾸려는 공동 저자(CANNOT_MODIFY_COAUTHORS),
+     * 필수 필드 누락(TITLE_REQUIRED/CONTENT_REQUIRED), 발행한 글을 DRAFT로 변경(CANNOT_REVERT_TO_DRAFT), 공동 저자 목록을 바꾸려는 공동 저자(CANNOT_MODIFY_COAUTHORS),
      * 공동 저자 검증 실패(CANNOT_ADD_SELF_AS_COAUTHOR/COAUTHOR_NOT_MUTUAL_FOLLOW/COAUTHOR_NOT_ORGANIZATION_MEMBER),
      * 시리즈 담기 실패(SERIES_NOT_FOUND/CANNOT_MODIFY_OTHERS_SERIES/SERIES_POST_NOT_ALLOWED)
      */
@@ -199,28 +178,29 @@ class PostWriteService(
             throw ApiException(resolvePermissionDeniedStatus(post, userId))
         }
 
+        val previousStatus = post.status
+        val newStatus = request.status ?: previousStatus
+        if (previousStatus != PostStatusEnum.DRAFT && newStatus == PostStatusEnum.DRAFT) {
+            throw ApiException(PostStatus.CANNOT_REVERT_TO_DRAFT)
+        }
+
         request.coauthorIds?.let { coauthorIds -> replaceCoauthors(post, coauthorIds.distinct(), userId) }
         request.title?.let { post.title = it }
         request.subtitle?.let { post.subtitle = normalizeSubtitle(it) }
         request.content?.let { post.content = it }
+        if (newStatus != PostStatusEnum.DRAFT) {
+            PostPublishValidator.validateTitleAndContent(post.title, post.content)
+        }
         request.categoryPath?.let { post.category = resolveCategory(it, post.author, post.organizationId) }
 
-        val previousStatus = post.status
-        val newStatus = request.status ?: previousStatus
         val publisherId = publisherIdOf(newStatus, userId)
         request.tags?.let { post.replaceTags(tagWriteService.resolveTags(it, publisherId)) }
 
-        if (request.status != null) {
-            if (newStatus != PostStatusEnum.DRAFT) {
-                if (post.title.isBlank()) throw ApiException(PostStatus.TITLE_REQUIRED)
-                if (post.content.isBlank()) throw ApiException(PostStatus.CONTENT_REQUIRED)
-            }
-            // 발행 전에 저장할 때는 아무도 참여시키지 않았으므로 발행하는 이때 참여를 정한다.
-            if (request.tags == null && newStatus == PostStatusEnum.PUBLISHED && post.status != PostStatusEnum.PUBLISHED) {
-                post.replaceTags(tagWriteService.resolveTags(post.tags.map { it.name }, publisherId))
-            }
-            post.status = newStatus
+        // 발행 전에 저장할 때는 아무도 참여시키지 않았으므로 발행하는 이때 참여를 정한다.
+        if (request.tags == null && newStatus == PostStatusEnum.PUBLISHED && previousStatus != PostStatusEnum.PUBLISHED) {
+            post.replaceTags(tagWriteService.resolveTags(post.tags.map { it.name }, publisherId))
         }
+        post.status = newStatus
 
         // 담기 규칙이 글 상태와 공동 저자를 보므로 둘을 반영한 뒤에 시리즈를 맞춘다.
         // 첨부 확정이 일으킨 S3 복사는 롤백되지 않으므로 담기를 거절할 요청은 첨부를 처리하기 전에 끝낸다.
@@ -286,7 +266,11 @@ class PostWriteService(
             postDraftSettingsRepository.deleteByPostId(postId)
         }
 
+        if (previousStatus == PostStatusEnum.DRAFT && newStatus != PostStatusEnum.DRAFT) {
+            post.createdAt = Instant.now()
+        }
         val savedPost = postRepository.save(post)
+        completePublication(savedPost, previousStatus)
         return PostResponse.from(savedPost)
     }
 
@@ -330,6 +314,23 @@ class PostWriteService(
                 organizationId = organizationId,
                 postId = postId,
             )
+        }
+    }
+
+    private fun completePublication(
+        post: Post,
+        previousStatus: PostStatusEnum?,
+    ) {
+        val wasPublishedBefore = previousStatus != null && previousStatus != PostStatusEnum.DRAFT
+        if (post.status == PostStatusEnum.DRAFT || wasPublishedBefore) {
+            return
+        }
+
+        if (previousStatus == PostStatusEnum.DRAFT) {
+            postDraftSettingsRepository.deleteByPostId(post.id!!)
+        }
+        if (post.status == PostStatusEnum.PUBLISHED) {
+            createFollowerPostNotification(post)
         }
     }
 
@@ -471,14 +472,10 @@ class PostWriteService(
             return null
         }
 
-        val pathSegments = categoryPath.split("/").filter { it.isNotBlank() }
+        val pathSegments = PostPublishValidator.validateCategoryDepth(categoryPath)
 
         if (pathSegments.isEmpty()) {
             return null
-        }
-
-        if (pathSegments.size > MAX_CATEGORY_DEPTH) {
-            throw ApiException(PostStatus.CATEGORY_DEPTH_EXCEEDED)
         }
 
         var totalPath = ""
