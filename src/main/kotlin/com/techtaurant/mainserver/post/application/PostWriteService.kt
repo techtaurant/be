@@ -173,7 +173,7 @@ class PostWriteService(
         userId: UUID,
     ): PostResponse {
         val post =
-            postRepository.findPostByIdWithAuthorForUpdate(postId)
+            postRepository.findPostByIdWithAuthorForNoKeyUpdate(postId)
                 ?: throw ApiException(PostStatus.POST_NOT_FOUND)
 
         if (!postPermissionPolicy.getPostPermission(post, userId).canEdit) {

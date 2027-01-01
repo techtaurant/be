@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.jooq.tables.MessageLikeLog.Companion.MESSAGE_L
 import com.techtaurant.mainserver.jooq.tables.MessageReposts.Companion.MESSAGE_REPOSTS
 import com.techtaurant.mainserver.jooq.tables.MessageRooms.Companion.MESSAGE_ROOMS
 import com.techtaurant.mainserver.jooq.tables.Messages.Companion.MESSAGES
+import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
 import com.techtaurant.mainserver.jooq.tables.Tags.Companion.TAGS
 import com.techtaurant.mainserver.jooq.tables.records.MessagesRecord
 import com.techtaurant.mainserver.message.application.MessageLocation
@@ -121,13 +122,22 @@ class MessageJooqRepository(
         val likedRootMessageIds = DSL.select(rootMessageId).from(MESSAGES).where(MESSAGES.ID.`in`(likedMessageIds))
         val repostedMessageIds = DSL.select(MESSAGE_REPOSTS.MESSAGE_ID).from(MESSAGE_REPOSTS).where(MESSAGE_REPOSTS.USER_ID.eq(userId))
         val writtenRootMessageIds = DSL.select(rootMessageId).from(MESSAGES).where(MESSAGES.AUTHOR_ID.eq(userId))
+        val isMessageToLock =
+            MESSAGES.ID.`in`(likedMessageIds)
+                .or(MESSAGES.ID.`in`(likedRootMessageIds))
+                .or(MESSAGES.ID.`in`(repostedMessageIds))
+                .or(MESSAGES.AUTHOR_ID.eq(userId))
+                .or(MESSAGES.ID.`in`(writtenRootMessageIds))
+        // 글 삭제가 글, 메시지 순서로 잠그므로 메시지가 가리키는 글을 먼저 잠근다.
+        dsl.select(POSTS.ID)
+            .from(POSTS)
+            .where(POSTS.ID.`in`(DSL.select(MESSAGES.POST_ID).from(MESSAGES).where(isMessageToLock)))
+            .orderBy(POSTS.ID)
+            .forKeyShare()
+            .execute()
         dsl.select(MESSAGES.ID)
             .from(MESSAGES)
-            .where(MESSAGES.ID.`in`(likedMessageIds))
-            .or(MESSAGES.ID.`in`(likedRootMessageIds))
-            .or(MESSAGES.ID.`in`(repostedMessageIds))
-            .or(MESSAGES.AUTHOR_ID.eq(userId))
-            .or(MESSAGES.ID.`in`(writtenRootMessageIds))
+            .where(isMessageToLock)
             .orderBy(MESSAGES.ROOT_MESSAGE_ID.isNotNull, MESSAGES.ID)
             .forUpdate()
             .execute()
