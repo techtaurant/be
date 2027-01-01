@@ -161,10 +161,15 @@ class CompanyAdminService(
     }
 
     private fun deleteCompanyLinks(companyUserId: UUID) {
-        val links = userLinkRepository.findAllByUserId(companyUserId).map { it.link }.distinctBy { it.id }
+        val candidates =
+            userLinkRepository.findAllByUserId(companyUserId)
+                .map { it.link }
+                .filter { it.registrantUserId == null }
+                .distinctBy { it.id }
+        val referencedIds = linkRepository.findIdsReferencedByMessages(candidates.map { requireNotNull(it.id) })
 
-        // 사용자 등록 링크는 회사 계정을 삭제할 때 외래 키의 ON DELETE CASCADE로 회사 연결만 끊긴다.
-        links.filter { it.registrantUserId == null }.forEach { link ->
+        // 보존하는 링크는 회사 계정을 삭제할 때 외래 키의 ON DELETE CASCADE로 회사 연결만 끊긴다.
+        candidates.filterNot { it.id in referencedIds }.forEach { link ->
             userLinkRepository.deleteAllByLink(link)
             linkRepository.delete(link)
         }
