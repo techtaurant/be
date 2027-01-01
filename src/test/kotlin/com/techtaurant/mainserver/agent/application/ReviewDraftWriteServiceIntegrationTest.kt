@@ -70,6 +70,45 @@ class ReviewDraftWriteServiceIntegrationTest : IntegrationTest() {
         assertThat(jdbc.queryForList("SELECT id FROM tags")).isEmpty()
     }
 
+    @Test
+    @DisplayName("제목·부제·본문·카테고리 경로가 각각 코드 포인트 상한과 같으면 원문 그대로 저장한다")
+    fun createDraft_atCodePointLimits_savesAllFields() {
+        // Given
+        val token = tokenFor(operator)
+        val title = "📝".repeat(200)
+        val subtitle = "🌿".repeat(200)
+        val content = "📖".repeat(100_000)
+        val category = categoryPathOfLength(500)
+
+        // When
+        val id = writer.createDraft(token, title, content, listOf("Kotlin"), subtitle, category)
+
+        // Then
+        val row = jdbc.queryForMap("SELECT title, subtitle, content, category_path FROM review_drafts WHERE id = ?", id)
+        assertThat(row)
+            .containsEntry("title", title).containsEntry("subtitle", subtitle)
+            .containsEntry("content", content).containsEntry("category_path", category)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["title", "subtitle", "content", "categoryPath"])
+    @DisplayName("한 필드라도 코드 포인트 상한을 한 글자 넘으면 초안과 태그를 저장하지 않는다")
+    fun createDraft_overCodePointLimit_rejectsWithoutSaving(field: String) {
+        // Given
+        val token = tokenFor(operator)
+        val title = if (field == "title") "📝".repeat(201) else "제목"
+        val subtitle = if (field == "subtitle") "🌿".repeat(201) else "부제"
+        val content = if (field == "content") "📖".repeat(100_001) else "본문"
+        val category = if (field == "categoryPath") categoryPathOfLength(501) else "개발"
+
+        // When
+        val error = assertThrows<ApiException> { writer.createDraft(token, title, content, listOf("Kotlin"), subtitle, category) }
+
+        // Then
+        assertThat(error.status.getCustomStatusCode()).isEqualTo(400)
+        assertCounts(0)
+    }
+
     @ParameterizedTest
     @CsvSource(
         "' ',본문,개발,태그,2008",
@@ -179,6 +218,8 @@ class ReviewDraftWriteServiceIntegrationTest : IntegrationTest() {
             jdbc.execute("ALTER TABLE review_draft_tags DROP CONSTRAINT reject_second_tag")
         }
     }
+
+    private fun categoryPathOfLength(length: Int) = "💡" + "/".repeat(length - 2) + "글"
 
     private fun tokenFor(
         account: User,
