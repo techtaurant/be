@@ -11,6 +11,8 @@ class PostLineReadService(
     private val postDetailReadService: PostDetailReadService,
     private val postLineExtractor: PostLineExtractor,
 ) {
+    fun getLineIdsByNumber(lines: List<String>): Map<Int, String> = postLineExtractor.extract(lines).associate { it.lineNumber to it.id }
+
     @Transactional(readOnly = true)
     fun getPostLines(
         postId: UUID,

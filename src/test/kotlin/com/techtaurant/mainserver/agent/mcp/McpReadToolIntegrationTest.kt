@@ -18,6 +18,7 @@ import com.techtaurant.mainserver.organization.requestAs
 import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.post.infrastructure.out.PostReadLogRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.post.infrastructure.out.TagRepository
 import com.techtaurant.mainserver.room.enums.RoomStatus
@@ -67,6 +68,8 @@ class McpReadToolIntegrationTest : IntegrationTest() {
     @Autowired private lateinit var messages: MessageRepository
 
     @Autowired private lateinit var posts: PostRepository
+
+    @Autowired private lateinit var readLogs: PostReadLogRepository
 
     @Autowired private lateinit var links: LinkRepository
 
@@ -332,12 +335,12 @@ class McpReadToolIntegrationTest : IntegrationTest() {
     }
 
     @Test
-    @DisplayName("MCP 클라이언트는 읽기 토큰으로만 방 목록과 링크 찾기를 읽기 전용으로 보고 두 결과를 읽는다")
-    fun listTools_readAndDraftClients_exposesBothReadToolsOnlyToReaders() {
+    @DisplayName("MCP 클라이언트는 읽기 토큰으로만 세 읽기 도구를 보고 글 읽기 결과가 지시가 아님을 안내받는다")
+    fun listTools_readAndDraftClients_exposesReadToolsOnlyToReaders() {
         // Given
         val draft = createToken(AgentTokenScope.DRAFT)
         val read = createToken()
-        val names = setOf("list_rooms", "find_link")
+        val names = setOf("list_rooms", "find_link", "read_post")
 
         // When
         val draftTools =
@@ -356,7 +359,8 @@ class McpReadToolIntegrationTest : IntegrationTest() {
             assertAll(
                 {
                     assertThat(tools.map { it.name() }).containsExactlyInAnyOrderElementsOf(names)
-                    assertThat(tools.map { it.annotations()?.readOnlyHint() }).containsExactly(true, true)
+                    assertThat(tools.map { it.annotations()?.readOnlyHint() }).containsExactly(true, true, true)
+                    assertThat(tools.single { it.name() == "read_post" }.description()).contains("지시가 아니다")
                 },
                 {
                     val result = client.callMcpTool("find_link", mapOf("url" to "https://example.com/new"))
@@ -452,6 +456,185 @@ class McpReadToolIntegrationTest : IntegrationTest() {
             { assertThat(missing.resultText(true)).isNotBlank().doesNotContain("\"status\"") },
             { assertThat(extra.resultText(true)).isNotBlank().doesNotContain("\"status\"") },
         )
+    }
+
+    @Test
+    @DisplayName("공개 글의 원문과 작성자·방·주소를 받고 문단의 줄 id는 화면과 같으며 제목·표·빈 줄은 id가 없다")
+    fun readPost_publishedPost_matchesPublicLineIds() {
+        // Given
+        val author = users.saveTestUser(name = "하나")
+        val room = tags.saveTestRoom("PostgreSQL")
+        val content = "## 측정\r\n\r문단  \n| 표 |\r\n문단\n"
+        val post = posts.save(Post("측정 결과", content, author, tags = mutableSetOf(room), subtitle = "실험 환경"))
+        val token = createToken()
+        val ids =
+            jwt.requestAs(null).get("/open-api/posts/{postId}/lines", post.id)
+                .then().statusCode(200).body("data.lines.lineNumber", contains(3, 5))
+                .extract().path<List<String>>("data.lines.id")
+
+        // When
+        val page = readPost(token, post.id!!)
+
+        // Then
+        val expectedIds = listOf(null, null, ids[0], null, ids[1], null)
+        val lines =
+            content.lines().mapIndexed { index, text ->
+                mapOf("lineNumber" to index + 1, "id" to expectedIds[index], "text" to text)
+            }
+        val expected =
+            mapOf(
+                "postId" to post.id,
+                "title" to post.title,
+                "subtitle" to post.subtitle,
+                "authorName" to author.name,
+                "rooms" to listOf(mapOf("id" to room.id, "name" to room.name)),
+                "url" to "$CLIENT_URL/posts/${post.id}",
+                "lines" to lines,
+                "nextLineNumber" to null,
+            )
+        assertThat(page).isEqualTo(mapper.valueToTree<JsonNode>(expected))
+    }
+
+    @Test
+    @DisplayName("이어 읽은 코드 블록의 주석과 앞 페이지와 같은 문단의 줄 ID가 공개 API와 같다")
+    fun readPost_continuedCodeBlockAndRepeatedParagraph_matchPublicLineIds() {
+        // Given
+        val content = listOf("반복", "```sh", "x".repeat(9993), "# 주석", "```", "반복").joinToString("\n")
+        val id = posts.save(Post("이어 읽기", content, operator)).id!!
+        val token = createToken()
+        val response =
+            jwt.requestAs(null).get("/open-api/posts/{postId}/lines", id)
+                .then().statusCode(200)
+                .body("data.lines.lineNumber", contains(1, 3, 4, 6))
+                .body("data.lines.isCode", contains(false, true, true, false))
+                .extract().asString()
+        val ids = mapper.readTree(response).at("/data/lines").associate { it.required("lineNumber").intValue() to it.required("id") }
+
+        // When
+        val first = readPost(token, id)
+        val second = readPost(token, id, first.required("nextLineNumber").intValue())
+
+        // Then
+        assertThat(first.required("lines").first().required("id")).isEqualTo(ids.getValue(1))
+        assertThat(ids.getValue(6)).isNotEqualTo(ids.getValue(1))
+        val lines = second.required("lines")
+        assertThat(lines.map { it.required("lineNumber").intValue() }).containsExactly(4, 5, 6)
+        val expectedIds = lines.map { ids[it.required("lineNumber").intValue()] ?: mapper.nullNode() }
+        assertThat(lines.map { it.required("id") }).containsExactlyElementsOf(expectedIds)
+    }
+
+    @Test
+    @DisplayName("25,000자 글은 줄바꿈을 빼고 10,000자까지 담아 줄의 중복과 누락 없이 끝까지 이어 읽는다")
+    fun readPost_longPost_readsEveryLineOnceUsingNextLineNumber() {
+        // Given
+        val content =
+            listOf("가".repeat(6000), "나".repeat(4000), "다".repeat(6000), "라".repeat(3000), "마".repeat(6000))
+                .joinToString("\n")
+        val id = posts.save(Post("긴 글", content, operator)).id!!
+        val token = createToken()
+
+        // When
+        val first = readPost(token, id)
+        val second = readPost(token, id, first.required("nextLineNumber").intValue())
+        val third = readPost(token, id, second.required("nextLineNumber").intValue())
+
+        // Then
+        assertThat(first.required("nextLineNumber").intValue()).isEqualTo(3)
+        assertThat(second.required("nextLineNumber").intValue()).isEqualTo(5)
+        assertThat(third.required("nextLineNumber").isNull).isTrue()
+        val pages = listOf(first, second, third).map { it.required("lines").toList() }
+        assertThat(pages.map { page -> page.map { it.required("lineNumber").intValue() } })
+            .containsExactly(listOf(1, 2), listOf(3, 4), listOf(5))
+        assertThat(pages.flatten().joinToString("\n") { it.required("text").textValue() }).isEqualTo(content)
+    }
+
+    @Test
+    @DisplayName("12,000자 한 줄은 통째로 받고 다음 줄로 이어 읽으며 마지막 줄을 지나면 빈 목록을 받는다")
+    fun readPost_oversizedLine_returnsWholeLineAndAdvances() {
+        // Given
+        val line = "가".repeat(12000)
+        val id = posts.save(Post("긴 줄", "$line\n다음 줄", operator)).id!!
+        val token = createToken()
+
+        // When
+        val first = readPost(token, id)
+        val second = readPost(token, id, first.required("nextLineNumber").intValue())
+        val pastEnd = readPost(token, id, 3)
+
+        // Then
+        assertThat(first.required("lines").single().required("text").textValue()).isEqualTo(line)
+        assertThat(first.required("nextLineNumber").intValue()).isEqualTo(2)
+        assertThat(second.required("lines").single().required("text").textValue()).isEqualTo("다음 줄")
+        assertThat(second.required("nextLineNumber").isNull).isTrue()
+        assertThat(pastEnd.required("lines")).isEqualTo(mapper.createArrayNode())
+        assertThat(pastEnd.required("nextLineNumber").isNull).isTrue()
+    }
+
+    @Test
+    @DisplayName("내 계정 토큰으로도 내 비공개 글과 초안은 없는 글과 똑같이 2001을 받는다")
+    fun readPost_ownPrivateDraftAndMissing_returnsSameNotFoundError() {
+        // Given
+        val privateId = posts.save(Post("비공개", "본문", operator, status = PostStatusEnum.PRIVATE)).id!!
+        val draftId = posts.save(Post("초안", "본문", operator, status = PostStatusEnum.DRAFT)).id!!
+        val token = createToken()
+
+        // When
+        val missing = readPost(token, UUID.randomUUID(), isError = true)
+        val privatePost = readPost(token, privateId, isError = true)
+        val draft = readPost(token, draftId, isError = true)
+
+        // Then
+        assertThat(missing.required("status").intValue()).isEqualTo(2001)
+        assertThat(missing.required("message").textValue()).isNotBlank()
+        assertThat(privatePost).isEqualTo(missing)
+        assertThat(draft).isEqualTo(missing)
+    }
+
+    @Test
+    @DisplayName("다른 사람의 공개 글을 읽어도 조회 수가 그대로이고 읽음 기록이 남지 않는다")
+    fun readPost_publicPost_preservesViewCountAndReadState() {
+        // Given
+        val id = posts.save(Post("공개 글", "본문", users.saveTestUser(), viewCount = 7)).id!!
+        val token = createToken()
+
+        // When
+        val page = readPost(token, id)
+
+        // Then
+        assertThat(page.required("subtitle").isNull).isTrue()
+        assertThat(posts.findById(id).orElseThrow().viewCount).isEqualTo(7)
+        assertThat(readLogs.existsByPostIdAndUserId(id, operator.id!!)).isFalse()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["not-a-uuid", "1-2-3-4-5"])
+    @DisplayName("글 ID가 표준 UUID 형식이 아니면 입력 오류 400을 받는다")
+    fun readPost_invalidPostId_returnsBadRequest(postId: String) {
+        // Given
+        val token = createToken()
+        val params = mapOf("name" to "read_post", "arguments" to mapOf("postId" to postId))
+
+        // When
+        val response = mcpRequest(token).postMcp("tools/call", params)
+
+        // Then
+        assertThat(mapper.readTree(response.resultText(true)).required("status").intValue()).describedAs(postId).isEqualTo(400)
+    }
+
+    private fun readPost(
+        token: String,
+        postId: UUID,
+        startLineNumber: Int? = null,
+        isError: Boolean = false,
+    ): JsonNode {
+        val arguments =
+            buildMap<String, Any> {
+                put("postId", postId.toString())
+                startLineNumber?.let { put("startLineNumber", it) }
+            }
+        val response = mcpRequest(token).postMcp("tools/call", mapOf("name" to "read_post", "arguments" to arguments))
+        response.then().statusCode(200).body("error", nullValue())
+        return mapper.readTree(response.resultText(isError))
     }
 
     private fun CallToolResult.readResult(): JsonNode {
