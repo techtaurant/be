@@ -25,6 +25,7 @@ import java.util.UUID
  * @property coauthorIds 공동 저자 사용자 ID 목록 (선택, 생략 시 유지, 보내면 이 목록으로 교체하고 빈 목록이면 모두 해제, 작성자만 바꿀 수 있음)
  * @property seriesIds 글을 담을 시리즈 ID 목록 (선택, 생략 시 유지, 보내면 새 시리즈 맨 뒤에 담고 빠진 시리즈에서 뺌, 요청한 사람이 다룰 수 없는 시리즈는 유지)
  * @property newSeriesTitle 새로 만들어 글을 담을 시리즈 이름 (선택, 앞뒤 공백을 뺀 1~40자, 발행한 글만 담을 수 있음)
+ * @property organizationId 임시 저장 글을 발행할 조직 ID (선택, 그 조직 멤버만 지정 가능, 생략 시 유지, 발행한 글의 조직은 바꿀 수 없음)
  */
 @Schema(description = "게시물 수정 요청")
 data class UpdatePostRequest(
@@ -101,4 +102,13 @@ data class UpdatePostRequest(
         nullable = true,
     )
     val newSeriesTitle: String? = null,
+    @field:Schema(
+        description =
+            "발행할 조직 ID (임시 저장 글을 발행할 때만 쓰며, 임시 저장 상태로 두는 요청에서는 무시함. 그 조직 멤버만 지정할 수 있음. 생략하면 글의 조직을 유지함. " +
+                "발행한 글에 지금과 다른 값을 보내면 거절함)",
+        example = "01234567-89ab-cdef-0123-456789abcdef",
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+        nullable = true,
+    )
+    val organizationId: UUID? = null,
 )

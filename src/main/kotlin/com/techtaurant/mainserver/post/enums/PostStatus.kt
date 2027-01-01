@@ -19,6 +19,7 @@ enum class PostStatus(
     COAUTHOR_NOT_ORGANIZATION_MEMBER(HttpStatus.BAD_REQUEST.value(), 2013, "조직 글의 공동 저자는 그 조직 멤버여야 합니다"),
     CANNOT_MODIFY_COAUTHORS(HttpStatus.FORBIDDEN.value(), 2014, "공동 저자 목록은 작성자만 바꿀 수 있습니다"),
     CANNOT_REVERT_TO_DRAFT(HttpStatus.CONFLICT.value(), 2016, "발행한 글은 임시 저장으로 되돌릴 수 없습니다"),
+    CANNOT_CHANGE_ORGANIZATION(HttpStatus.BAD_REQUEST.value(), 2017, "발행한 글의 발행 위치는 바꿀 수 없습니다"),
     POST_DELETED(HttpStatus.GONE.value(), 2020, "삭제된 게시물입니다"),
     ;
 

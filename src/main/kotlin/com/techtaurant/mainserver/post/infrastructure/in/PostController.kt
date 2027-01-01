@@ -73,7 +73,7 @@ class PostController(
     }
 
     @ApiErrorResponses(
-        organizations = [OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED],
+        organizations = [OrganizationStatus.ORGANIZATION_NOT_FOUND, OrganizationStatus.ORGANIZATION_MEMBER_REQUIRED],
         posts = [
             PostStatus.POST_NOT_FOUND,
             PostStatus.CANNOT_MODIFY_OTHERS_POST,
@@ -81,6 +81,7 @@ class PostController(
             PostStatus.TITLE_REQUIRED,
             PostStatus.CONTENT_REQUIRED,
             PostStatus.CANNOT_REVERT_TO_DRAFT,
+            PostStatus.CANNOT_CHANGE_ORGANIZATION,
             PostStatus.CANNOT_MODIFY_COAUTHORS,
             PostStatus.CANNOT_ADD_SELF_AS_COAUTHOR,
             PostStatus.COAUTHOR_NOT_MUTUAL_FOLLOW,
