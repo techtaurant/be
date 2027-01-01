@@ -389,6 +389,29 @@ class PostDraftIntegrationTest : IntegrationTest() {
     }
 
     @ParameterizedTest
+    @CsvSource("POST, ''", "POST, '   '", "PUT, ''", "PUT, '   '")
+    @DisplayName("기존 시리즈를 고르고 새 이름을 비워 임시 저장하면 고른 시리즈 ID만 남는다")
+    fun saveDraft_seriesIdWithBlankNewSeriesTitle_keepsOnlySeriesId(
+        method: Method,
+        input: String,
+    ) {
+        // Given
+        val seriesId = saveSeries(author)
+        val draftId = if (method == Method.PUT) createDraft(mapOf("newSeriesTitle" to "이전 시리즈")) else null
+        val path = if (draftId == null) DRAFTS_PATH else "$DRAFTS_PATH/$draftId"
+        val body = mapOf("seriesId" to seriesId, "newSeriesTitle" to input)
+
+        // When
+        val response = request(method, path, body)
+
+        // Then
+        assertThat(response.statusCode).isEqualTo(if (method == Method.POST) 201 else 200)
+        assertThat(settingsOf(draftId ?: UUID.fromString(response.path("data.id"))))
+            .containsEntry("series_id", seriesId.toString())
+            .containsEntry("new_series_title", null)
+    }
+
+    @ParameterizedTest
     @EnumSource(Method::class, names = ["POST", "PUT"])
     @DisplayName("대표 이미지를 찾지 못하면 글과 발행 설정과 본문 첨부는 저장 전과 같다")
     fun saveDraft_missingThumbnail_rollsBackPostSettingsAndAttachments(method: Method) {
