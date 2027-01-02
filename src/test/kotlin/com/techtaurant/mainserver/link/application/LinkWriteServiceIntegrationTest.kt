@@ -236,6 +236,45 @@ class LinkWriteServiceIntegrationTest : IntegrationTest() {
         assertThat(submitted).isEqualTo(before)
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["https://192.0.2.1/post", "https://example.internal/post"])
+    @DisplayName("등록할 수 없는 호스트는 링크를 저장하지 않고 거절한다")
+    fun findOrCreateLink_invalidHost_rejectsWithoutSaving(address: String) {
+        // Given
+        val before = submitted
+
+        // When
+        val failure = assertThrows<ApiException> { writer.findOrCreateLink(address, authorId, rooms) }
+
+        // Then
+        assertError(failure, 400, 6011)
+        assertNoRegistration(before)
+    }
+
+    @Test
+    @DisplayName("탈퇴한 사용자의 요청은 링크를 저장하지 않고 거절한다")
+    fun findOrCreateLink_withdrawnUser_rejectsWithoutSaving() {
+        // Given
+        val user = users.saveTestUser()
+        val id = user.id!!
+        users.delete(user)
+        val before = submitted
+
+        // When
+        val failure = assertThrows<ApiException> { writer.findOrCreateLink(url, id, rooms) }
+
+        // Then
+        assertError(failure, 404, 1002)
+        assertNoRegistration(before)
+    }
+
+    private fun assertNoRegistration(before: Long) {
+        assertThat(links.findAll()).isEmpty()
+        assertThat(jdbc.queryForList("SELECT link_id FROM link_tags")).isEmpty()
+        assertThat(submitted).isEqualTo(before)
+        verifyNoInteractions(pageFetcher)
+    }
+
     private fun preparePreview(address: String): Long {
         `when`(pageFetcher.fetch(address)).thenReturn(Success("<meta name='description' content='설명'>".toByteArray(), "UTF-8", address))
         return submitted
