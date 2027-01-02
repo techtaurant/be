@@ -10,6 +10,8 @@ import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
 import com.techtaurant.mainserver.attachment.infrastructure.out.AttachmentRepository
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.status.DefaultStatus
+import com.techtaurant.mainserver.post.infrastructure.out.PostCoauthorRepository
+import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
@@ -29,6 +31,8 @@ import java.util.UUID
 class AttachmentService(
     private val attachmentRepository: AttachmentRepository,
     private val s3StorageService: S3StorageService,
+    private val postRepository: PostRepository,
+    private val postCoauthorRepository: PostCoauthorRepository,
     @param:Value("\${aws.s3.presigned-url-expire-minutes}")
     private val presignedUrlExpireMinutes: Long,
 ) {
@@ -37,11 +41,15 @@ class AttachmentService(
     /**
      * S3 PUT Presigned URL을 발급하고 TMP 상태의 Attachment 레코드를 생성합니다.
      *
+     * @param userId 파일을 올리는 사용자 ID
      * @param request Presigned URL 발급 요청 (파일명, MIME 타입, 파일 크기, 도메인 타입)
      * @return Presigned URL, objectKey, attachmentId 응답
      */
     @Transactional
-    fun issuePresignedUploadUrl(request: PresignedUrlRequest): PresignedUrlResponse {
+    fun issuePresignedUploadUrl(
+        userId: UUID,
+        request: PresignedUrlRequest,
+    ): PresignedUrlResponse {
         val contentType = normalizeAllowedContentType(request.contentType)
 
         val uniqueId = UUID.randomUUID()
@@ -57,6 +65,7 @@ class AttachmentService(
                     originalFileName = request.fileName,
                     contentType = contentType,
                     fileSize = request.fileSize,
+                    uploaderId = userId,
                 ),
             )
 
@@ -75,31 +84,40 @@ class AttachmentService(
      * TMP 상태 첨부파일의 미리보기용 GET Presigned URL을 발급합니다.
      * 게시물 발행 전 미리보기에서 임시 이미지를 표시할 때 사용합니다.
      *
+     * @param userId 미리보기를 요청한 사용자 ID
      * @param attachmentId 미리보기할 TMP Attachment ID
      * @return attachmentId, objectKey, presignedUrl 응답
      */
     @Transactional(readOnly = true)
-    fun issueTmpPreviewUrl(attachmentId: UUID): AttachmentPreviewUrlResponse {
-        return issueTmpPreviewUrls(AttachmentPreviewUrlsRequest(listOf(attachmentId))).first()
+    fun issueTmpPreviewUrl(
+        userId: UUID,
+        attachmentId: UUID,
+    ): AttachmentPreviewUrlResponse {
+        return issueTmpPreviewUrls(userId, AttachmentPreviewUrlsRequest(listOf(attachmentId))).first()
     }
 
     /**
      * TMP 상태 첨부파일 여러 건의 미리보기용 GET Presigned URL을 발급합니다.
      * 요청 순서를 유지하며, 모든 첨부파일이 TMP 상태여야 합니다.
      *
+     * @param userId 미리보기를 요청한 사용자 ID
      * @param request 미리보기할 TMP Attachment ID 목록
      * @return attachmentId, objectKey, presignedUrl 응답 목록
      */
     @Transactional(readOnly = true)
-    fun issueTmpPreviewUrls(request: AttachmentPreviewUrlsRequest): List<AttachmentPreviewUrlResponse> {
+    fun issueTmpPreviewUrls(
+        userId: UUID,
+        request: AttachmentPreviewUrlsRequest,
+    ): List<AttachmentPreviewUrlResponse> {
         val attachmentIds = request.attachmentIds.distinct()
         val attachmentsById = attachmentRepository.findAllById(attachmentIds).associateBy { it.id!! }
+        val requestedAttachments = attachmentIds.mapNotNull(attachmentsById::get)
 
-        return attachmentIds.map { attachmentId ->
-            val attachment =
-                attachmentsById[attachmentId]
-                    ?: throw ApiException(DefaultStatus.NOT_FOUND, "임시 첨부파일을 찾을 수 없습니다")
+        if (requestedAttachments.size != attachmentIds.size || !canViewTmpAttachments(userId, requestedAttachments)) {
+            throw ApiException(DefaultStatus.NOT_FOUND, "임시 첨부파일을 찾을 수 없습니다")
+        }
 
+        return requestedAttachments.map { attachment ->
             validateTmpPreviewAttachment(attachment)
 
             val presignedUrl =
@@ -120,6 +138,7 @@ class AttachmentService(
      * 두 정리 경로 모두 referenceId로 조회하기 때문에, 기록하지 않으면 확정에 도달하지 못한 첨부가
      * 어떤 삭제 경로에도 잡히지 않고 영구히 남는다.
      *
+     * @param requesterUserId 요청한 사용자 ID
      * @param referenceId 연관 도메인 PK (게시물 ID 등)
      * @param referenceType 연관 도메인 타입
      * @param attachmentIds 소유를 기록할 Attachment ID 목록
@@ -127,13 +146,14 @@ class AttachmentService(
      */
     @Transactional
     fun claimTmpAttachments(
+        requesterUserId: UUID,
         referenceId: UUID,
         referenceType: AttachmentReferenceType,
         attachmentIds: List<UUID>,
     ) {
         if (attachmentIds.isEmpty()) return
 
-        val requestedAttachments = findAttachmentsOwnableBy(referenceId, referenceType, attachmentIds)
+        val requestedAttachments = findAttachmentsOwnableBy(requesterUserId, referenceId, referenceType, attachmentIds)
         val unclaimedTmpAttachmentIds =
             requestedAttachments
                 .filter { it.status == AttachmentStatus.TMP && it.referenceId != referenceId }
@@ -223,6 +243,7 @@ class AttachmentService(
      * 자기 대상의 첨부만 조회하므로 썸네일이 조용히 기본 이미지로 대체된다.
      */
     private fun findAttachmentsOwnableBy(
+        requesterUserId: UUID,
         referenceId: UUID,
         referenceType: AttachmentReferenceType,
         attachmentIds: List<UUID>,
@@ -230,11 +251,12 @@ class AttachmentService(
         val distinctAttachmentIds = attachmentIds.distinct()
         val attachmentsById = attachmentRepository.findAllByIdForUpdate(distinctAttachmentIds).associateBy { it.id!! }
 
-        if (attachmentsById.size != distinctAttachmentIds.size) {
+        val requestedAttachments = distinctAttachmentIds.mapNotNull(attachmentsById::get)
+        if (requestedAttachments.size != distinctAttachmentIds.size ||
+            requestedAttachments.any { it.referenceId == null && it.uploaderId != requesterUserId }
+        ) {
             throw ApiException(DefaultStatus.NOT_FOUND, "첨부파일을 찾을 수 없습니다")
         }
-
-        val requestedAttachments = distinctAttachmentIds.mapNotNull(attachmentsById::get)
 
         if (requestedAttachments.any { it.referenceType != referenceType }) {
             throw ApiException(DefaultStatus.BAD_REQUEST, "요청한 대상 타입과 다른 첨부파일은 사용할 수 없습니다")
@@ -253,6 +275,7 @@ class AttachmentService(
      * 원본을 커밋 전에 지우면 이후 단계나 커밋이 실패했을 때 DB는 tmp/ 키로 롤백되는데 그 객체가 없어
      * 재시도가 불가능해지므로, 원본 정리는 tmp/ 경로의 S3 lifecycle 만료 정책에 맡긴다.
      *
+     * @param requesterUserId 요청한 사용자 ID
      * @param referenceId 연관 도메인 PK (게시물 ID 등)
      * @param referenceType 연관 도메인 타입
      * @param attachmentIds 확정할 Attachment ID 목록
@@ -260,13 +283,14 @@ class AttachmentService(
      */
     @Transactional
     fun confirmAttachmentsByIds(
+        requesterUserId: UUID,
         referenceId: UUID,
         referenceType: AttachmentReferenceType,
         attachmentIds: List<UUID>,
     ) {
         if (attachmentIds.isEmpty()) return
 
-        val requestedAttachments = findAttachmentsOwnableBy(referenceId, referenceType, attachmentIds)
+        val requestedAttachments = findAttachmentsOwnableBy(requesterUserId, referenceId, referenceType, attachmentIds)
         val tmpAttachments = requestedAttachments.filter { it.status == AttachmentStatus.TMP }
 
         if (tmpAttachments.isEmpty()) return
@@ -379,6 +403,12 @@ class AttachmentService(
         )
     }
 
+    @Transactional(readOnly = true)
+    fun getAttachmentIdsByReference(
+        referenceId: UUID,
+        referenceType: AttachmentReferenceType,
+    ): List<UUID> = attachmentRepository.findAllByReferenceIdAndReferenceType(referenceId, referenceType).mapNotNull { it.id }
+
     /**
      * 특정 referenceId에 연결된 CONFIRMED 첨부파일 목록을 조회합니다.
      *
@@ -459,6 +489,33 @@ class AttachmentService(
                         expireMinutes = presignedUrlExpireMinutes,
                     )
             }
+    }
+
+    private fun canViewTmpAttachments(
+        userId: UUID,
+        attachments: List<Attachment>,
+    ): Boolean {
+        val tmpAttachments = attachments.filter { it.status == AttachmentStatus.TMP }
+        val (unlinked, linked) = tmpAttachments.partition { it.referenceId == null }
+
+        return unlinked.all { it.uploaderId == userId } &&
+            linked.all { it.referenceType == AttachmentReferenceType.POST } &&
+            isWriterOfAllPosts(userId, linked.mapNotNull { it.referenceId }.toSet())
+    }
+
+    private fun isWriterOfAllPosts(
+        userId: UUID,
+        postIds: Set<UUID>,
+    ): Boolean {
+        if (postIds.isEmpty()) return true
+
+        val authoredPostIds =
+            postRepository.findAllById(postIds)
+                .filter { it.author.id == userId || it.author.operatorUserId == userId }
+                .mapNotNull { it.id }
+                .toSet()
+        val coauthoredPostIds = postCoauthorRepository.findPostIdsByCoauthorIdAndPostIdIn(userId, postIds)
+        return (authoredPostIds + coauthoredPostIds).containsAll(postIds)
     }
 
     private fun validateTmpPreviewAttachment(attachment: Attachment) {

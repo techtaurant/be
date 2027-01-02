@@ -18,4 +18,9 @@ interface UserBanRepository {
     fun findAllByUserIdOrderByCreatedAtDesc(userId: UUID): List<UserBan>
 
     fun findBannedUserIdsByUserId(userId: UUID): List<UUID>
+
+    fun existsBanBetween(
+        userId: UUID,
+        otherUserIds: Collection<UUID>,
+    ): Boolean
 }

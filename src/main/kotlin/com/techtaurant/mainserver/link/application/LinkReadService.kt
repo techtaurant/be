@@ -5,17 +5,20 @@ import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.link.dto.LinkContentDetailResponse
 import com.techtaurant.mainserver.link.dto.LinkContentListItemResponse
 import com.techtaurant.mainserver.link.dto.LinkCursor
+import com.techtaurant.mainserver.link.dto.LinkLookupResponse
 import com.techtaurant.mainserver.link.dto.LinkStatsResponse
+import com.techtaurant.mainserver.link.dto.LinkSummaryResponse
 import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.enums.LinkPeriod
 import com.techtaurant.mainserver.link.enums.LinkSortType
 import com.techtaurant.mainserver.link.enums.LinkStatus
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
+import com.techtaurant.mainserver.message.application.MessageLinkConversationReadService
+import com.techtaurant.mainserver.user.application.UserSummaryReadService
 import com.techtaurant.mainserver.user.enums.UserRole
 import com.techtaurant.mainserver.user.enums.UserStatus
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
-import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -26,7 +29,9 @@ class LinkReadService(
     private val linkRepository: LinkRepository,
     private val userLinkRepository: UserLinkRepository,
     private val userRepository: UserRepository,
+    private val userSummaryReadService: UserSummaryReadService,
     private val linkStatsReadService: LinkStatsReadService,
+    private val messageLinkConversationReadService: MessageLinkConversationReadService,
 ) {
     /**
      * 공개 링크 정적 콘텐츠 목록을 명시적 정렬/기간과 함께 커서 기반으로 조회합니다.
@@ -93,11 +98,26 @@ class LinkReadService(
             linkRepository.findByIdWithTags(linkId)
                 ?: throw ApiException(LinkStatus.LINK_NOT_FOUND)
 
+        val sourceCompanyUserId = findSourceCompanyUserIdByLinkId(listOf(link))[linkId]
+        val registrantId = link.registrantUserId ?: sourceCompanyUserId
         return LinkContentDetailResponse.from(
             link = link,
-            sourceCompanyUserId = findSourceCompanyUserIdByLinkId(listOf(link))[link.id],
+            sourceCompanyUserId = sourceCompanyUserId,
+            registrant = registrantId?.let { userSummaryReadService.getUserSummaries(listOf(it))[it] },
             stats = findStatsByLinkId(listOf(link))[link.id],
         )
+    }
+
+    fun lookupLink(url: String): LinkLookupResponse {
+        val canonicalUrl = RegistrableLinkUrlValidator.validate(url).canonicalUrl
+        val link =
+            linkRepository.findByCanonicalUrl(canonicalUrl)?.let {
+                val id = checkNotNull(it.id)
+                val count = messageLinkConversationReadService.countConversations(listOf(id)).getValue(id)
+                LinkSummaryResponse(id, it.title, canonicalUrl, count)
+            }
+
+        return LinkLookupResponse(canonicalUrl = canonicalUrl, link = link)
     }
 
     private fun getLinkPage(
@@ -185,9 +205,6 @@ class LinkReadService(
             return emptyMap()
         }
 
-        return linkIds.associateWith { linkId ->
-            userLinkRepository.findFirstSourceByLinkId(linkId, PageRequest.of(0, 1)).firstOrNull()?.user?.id
-                ?: throw ApiException(LinkStatus.LINK_NOT_FOUND)
-        }
+        return userLinkRepository.findFirstCompanyUserIdsByLinkIds(linkIds)
     }
 }

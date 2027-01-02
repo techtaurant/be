@@ -5,6 +5,7 @@ package com.techtaurant.mainserver.jooq.tables
 
 
 import com.techtaurant.mainserver.jooq.Public
+import com.techtaurant.mainserver.jooq.indexes.IDX_ORGANIZATION_FOLLOWS_USER_ID
 import com.techtaurant.mainserver.jooq.keys.ORGANIZATION_FOLLOWS_PKEY
 import com.techtaurant.mainserver.jooq.keys.ORGANIZATION_FOLLOWS__ORGANIZATION_FOLLOWS_ORGANIZATION_ID_FKEY
 import com.techtaurant.mainserver.jooq.keys.ORGANIZATION_FOLLOWS__ORGANIZATION_FOLLOWS_USER_ID_FKEY
@@ -20,6 +21,7 @@ import kotlin.collections.List
 import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.ForeignKey
+import org.jooq.Index
 import org.jooq.InverseForeignKey
 import org.jooq.Name
 import org.jooq.PlainSQL
@@ -122,6 +124,7 @@ open class OrganizationFollows(
      */
     constructor(): this(DSL.name("organization_follows"), null)
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
+    override fun getIndexes(): List<Index> = listOf(IDX_ORGANIZATION_FOLLOWS_USER_ID)
     override fun getPrimaryKey(): UniqueKey<OrganizationFollowsRecord> = ORGANIZATION_FOLLOWS_PKEY
     override fun getUniqueKeys(): List<UniqueKey<OrganizationFollowsRecord>> = listOf(UK_ORGANIZATION_FOLLOWS_ORGANIZATION_ID_USER_ID)
     override fun getReferences(): List<ForeignKey<OrganizationFollowsRecord, *>> = listOf(ORGANIZATION_FOLLOWS__ORGANIZATION_FOLLOWS_ORGANIZATION_ID_FKEY, ORGANIZATION_FOLLOWS__ORGANIZATION_FOLLOWS_USER_ID_FKEY)

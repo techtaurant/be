@@ -25,6 +25,7 @@ internal class FollowNotificationListItemRenderStrategy : NotificationListItemRe
             messageKey = "notification.payload.follow",
             messageArguments = listOf(actor?.name.orEmpty()),
             thumbnailSource = NotificationThumbnailSource.ActorProfileImage(actor),
+            actionMessageKey = "notification.action.follow",
         )
     }
 }

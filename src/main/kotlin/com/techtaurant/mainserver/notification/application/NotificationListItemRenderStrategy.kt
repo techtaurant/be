@@ -3,7 +3,9 @@ package com.techtaurant.mainserver.notification.application
 import com.techtaurant.mainserver.notification.entity.NotificationArgument
 import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.notification.enums.NotificationType
+import com.techtaurant.mainserver.organization.entity.Organization
 import com.techtaurant.mainserver.post.entity.Post
+import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.user.entity.User
 import java.util.UUID
 
@@ -27,6 +29,7 @@ interface NotificationListItemRenderStrategy {
 // 삭제돼 조회되지 않은 대상은 null을 돌려준다.
 class NotificationListItemRenderCommand(
     val arguments: List<NotificationArgument>,
+    private val recipientUserId: UUID,
     private val requiredTargets: Set<NotificationTargetKey<*>>,
     private val loadedTargets: LoadedNotificationTargets,
 ) {
@@ -37,13 +40,42 @@ class NotificationListItemRenderCommand(
 
         return arguments.findTargetId(key.targetType)?.let { targetId -> loadedTargets.find(key, targetId) }
     }
+
+    fun findOrganizationOf(post: Post): Organization? =
+        post.organizationId?.let { loadedTargets.find(NotificationTargetKeys.ORGANIZATION, it) }
+
+    fun postTitlePreview(): NotificationContentPreview? = findPostVisibleToRecipient()?.let { NotificationContentPreview.Text(it.title) }
+
+    // 삭제 표시된 댓글의 본문 컬럼에는 원래 글 대신 해시가 들어 있으므로 내보내지 않는다.
+    fun commentPreview(): NotificationContentPreview? =
+        findPostVisibleToRecipient()
+            ?.let { target(NotificationTargetKeys.COMMENT) }
+            ?.takeIf { it.deletedAt == null }
+            ?.let { NotificationContentPreview.Text(it.content) }
+
+    private fun findPostVisibleToRecipient(): Post? =
+        target(NotificationTargetKeys.POST)
+            ?.takeIf { it.status == PostStatusEnum.PUBLISHED || it.author.id == recipientUserId }
 }
 
 data class NotificationListItemMessage(
     val messageKey: String,
     val messageArguments: List<String>,
     val thumbnailSource: NotificationThumbnailSource,
+    val actionMessageKey: String,
+    val actionMessageArguments: List<String> = emptyList(),
+    val contentPreview: NotificationContentPreview? = null,
 )
+
+sealed interface NotificationContentPreview {
+    data class Text(
+        val text: String,
+    ) : NotificationContentPreview
+
+    data class LocalizedMessage(
+        val messageKey: String,
+    ) : NotificationContentPreview
+}
 
 sealed interface NotificationThumbnailSource {
     // 행위자 프로필 이미지를 쓰고, 행위자가 없으면 기본 사용자 이미지로 채운다.

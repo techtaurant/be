@@ -12,6 +12,8 @@ import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.entity.UserLink
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
+import com.techtaurant.mainserver.organization.requestAs
+import com.techtaurant.mainserver.organization.saveTestUser
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.security.enums.OAuthProvider
@@ -29,6 +31,7 @@ import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import org.springframework.test.context.bean.override.mockito.MockitoBean
@@ -102,6 +105,20 @@ class AdminCompanyControllerIntegrationTest : IntegrationTest() {
 
         adminAccessToken = jwtTokenProvider.createAccessToken(adminUser.id!!, adminUser.role)
         userAccessToken = jwtTokenProvider.createAccessToken(normalUser.id!!, normalUser.role)
+    }
+
+    @Test
+    @DisplayName("기존 사용자의 이름으로 회사를 등록하면 409와 1009를 받고 회사는 생기지 않는다")
+    fun createCompany_existingUserName_returnsConflict() {
+        // Given
+        val request = mapOf("name" to " ${normalUser.name} ", "email" to "company@example.com")
+
+        // When
+        val response = jwtTokenProvider.requestAs(adminUser).contentType("application/json").body(request).post("/admin/companies")
+
+        // Then
+        response.then().statusCode(409).body("status", equalTo(1009))
+        assertTrue(userRepository.findAllByRoleOrderByNameAsc(UserRole.COMPANY).isEmpty())
     }
 
     @Test
@@ -371,6 +388,33 @@ class AdminCompanyControllerIntegrationTest : IntegrationTest() {
         assertFalse(userLinkRepository.existsById(sharedUserLink.id!!))
         assertTrue(linkRepository.existsById(otherCompanyLink.id!!))
         assertTrue(userLinkRepository.existsById(remainingUserLink.id!!))
+    }
+
+    @Test
+    @DisplayName("회사를 삭제해도 사용자가 등록한 링크와 다른 사용자의 저장은 남고 회사 연결만 사라진다")
+    fun deleteCompany_userRegisteredLink_keepsLinkAndOtherUserSave() {
+        // Given
+        val company = saveCompanyUser(name = "토스", identifier = "company-toss")
+        val link =
+            linkRepository.save(
+                Link("등록 글", "https://example.com/user", "등록한 요약", registrantUserId = normalUser.id),
+            )
+        val companyLink = userLinkRepository.save(UserLink(company, link))
+        val savedLink = userLinkRepository.save(UserLink(userRepository.saveTestUser(), link))
+
+        // When
+        val response =
+            given().cookie(JwtConstants.ACCESS_TOKEN_COOKIE, adminAccessToken)
+                .delete("/admin/companies/${company.id}")
+
+        // Then
+        response.then().statusCode(HttpStatus.NO_CONTENT.value())
+        assertFalse(userRepository.existsById(company.id!!))
+        assertFalse(userLinkRepository.existsById(companyLink.id!!))
+        assertAll(
+            { assertTrue(linkRepository.existsById(link.id!!), "사용자가 등록한 링크가 남아야 한다") },
+            { assertTrue(userLinkRepository.existsById(savedLink.id!!), "다른 사용자의 저장이 남아야 한다") },
+        )
     }
 
     @Test

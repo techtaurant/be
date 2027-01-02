@@ -4,7 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.techtaurant.mainserver.base.IntegrationTest
 import com.techtaurant.mainserver.notification.dto.NotificationListItemResponse
+import com.techtaurant.mainserver.security.jwt.JwtStatus
 import io.restassured.RestAssured
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import kotlin.reflect.full.memberProperties
@@ -65,6 +67,18 @@ class NotificationControllerSwaggerIntegrationTest : IntegrationTest() {
             components.has("MarkNotificationsReadApiResponse"),
             "읽음 처리 성공 응답은 별도 wrapper DTO 스키마를 노출하지 않아야 한다: ${components.fieldNames().asSequence().toList()}",
         )
+    }
+
+    @Test
+    @DisplayName("모두 읽음 처리의 401 응답은 로그인하지 않은 경우와 토큰이 만료된 경우의 오류 예시를 모두 싣는다")
+    fun markAllNotificationsRead_unauthorizedResponse_exposesAuthenticationErrorExamples() {
+        // When
+        val responses = getOpenApiDocs().at("/paths/~1api~1notifications~1read-all/patch/responses")
+
+        // Then
+        val examples = responses.at("/401/content/application~1json/examples")
+        assertThat(examples.map { it.at("/value/status").asInt() })
+            .contains(JwtStatus.AUTHENTICATION_REQUIRED.getCustomStatusCode(), JwtStatus.ACCESS_TOKEN_EXPIRED.getCustomStatusCode())
     }
 
     private fun getOpenApiDocs(): JsonNode =

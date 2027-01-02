@@ -54,9 +54,11 @@ class AttachmentCleanupIntegrationTest : IntegrationTest() {
     @DisplayName("임시저장이 소유를 기록한 첨부는 업로드 시각이 보관 기간을 넘겨도 배치가 지우지 않는다")
     fun deleteExpiredTmpAttachments_claimedByDraft_keepsAttachmentAndThumbnail() {
         // given - 업로드는 보관 기간 이전이지만 임시저장이 소유를 기록해 둔 첨부
-        val draftPostId = createDraftPost()
-        val claimedAttachmentId = saveTmpAttachment(referenceId = null, createdAt = daysAgo(20))
+        val draft = createDraftPost()
+        val draftPostId = draft.id!!
+        val claimedAttachmentId = saveTmpAttachment(referenceId = null, createdAt = daysAgo(20), uploaderId = draft.author.id)
         attachmentService.claimTmpAttachments(
+            requesterUserId = draft.author.id!!,
             referenceId = draftPostId,
             referenceType = AttachmentReferenceType.POST,
             attachmentIds = listOf(claimedAttachmentId),
@@ -143,6 +145,7 @@ class AttachmentCleanupIntegrationTest : IntegrationTest() {
     private fun saveTmpAttachment(
         referenceId: UUID?,
         createdAt: Instant,
+        uploaderId: UUID? = null,
     ): UUID =
         attachmentRepository.save(
             Attachment(
@@ -153,10 +156,11 @@ class AttachmentCleanupIntegrationTest : IntegrationTest() {
                 originalFileName = "image.jpg",
                 contentType = "image/jpeg",
                 fileSize = 1024L,
+                uploaderId = uploaderId,
             ).apply { this.createdAt = createdAt },
         ).id!!
 
-    private fun createDraftPost(): UUID {
+    private fun createDraftPost(): Post {
         val author =
             userRepository.save(
                 User(
@@ -176,6 +180,6 @@ class AttachmentCleanupIntegrationTest : IntegrationTest() {
                 author = author,
                 status = PostStatusEnum.DRAFT,
             ),
-        ).id!!
+        )
     }
 }

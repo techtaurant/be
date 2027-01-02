@@ -71,19 +71,25 @@ class OrganizationWriteService(
         saveOrganization(organization)
 
         if (request.shouldChangeLogo()) {
-            changeLogoAndDeleteOldAttachments(organization = organization, logoAttachmentId = request.parseLogoAttachmentId())
+            changeLogoAndDeleteOldAttachments(
+                userId = userId,
+                organization = organization,
+                logoAttachmentId = request.parseLogoAttachmentId(),
+            )
         }
     }
 
     // 첨부 확정은 S3에 복사하므로 이름 중복 판정(저장) 뒤에 한다.
     // 없는 첨부 ID가 FK 위반(500)이 되지 않도록 로고 ID는 확정 뒤에 저장한다.
     private fun changeLogoAndDeleteOldAttachments(
+        userId: UUID,
         organization: Organization,
         logoAttachmentId: UUID?,
     ) {
         val organizationId = organization.id!!
         if (logoAttachmentId != null) {
             attachmentService.confirmAttachmentsByIds(
+                requesterUserId = userId,
                 referenceId = organizationId,
                 referenceType = AttachmentReferenceType.ORGANIZATION,
                 attachmentIds = listOf(logoAttachmentId),

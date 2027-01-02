@@ -4,10 +4,13 @@
 package com.techtaurant.mainserver.jooq.tables.references
 
 
+import com.techtaurant.mainserver.jooq.tables.AgentTokenRooms
+import com.techtaurant.mainserver.jooq.tables.AgentTokens
 import com.techtaurant.mainserver.jooq.tables.Attachments
 import com.techtaurant.mainserver.jooq.tables.Categories
 import com.techtaurant.mainserver.jooq.tables.CommentLikeLog
 import com.techtaurant.mainserver.jooq.tables.Comments
+import com.techtaurant.mainserver.jooq.tables.DeletedPosts
 import com.techtaurant.mainserver.jooq.tables.LinkCrawlBatches
 import com.techtaurant.mainserver.jooq.tables.LinkCrawlFailedJobs
 import com.techtaurant.mainserver.jooq.tables.LinkCrawlRuns
@@ -17,6 +20,11 @@ import com.techtaurant.mainserver.jooq.tables.LinkReadLog
 import com.techtaurant.mainserver.jooq.tables.LinkTags
 import com.techtaurant.mainserver.jooq.tables.LinkViewLog
 import com.techtaurant.mainserver.jooq.tables.Links
+import com.techtaurant.mainserver.jooq.tables.MessageLikeLog
+import com.techtaurant.mainserver.jooq.tables.MessageMentions
+import com.techtaurant.mainserver.jooq.tables.MessageReposts
+import com.techtaurant.mainserver.jooq.tables.MessageRooms
+import com.techtaurant.mainserver.jooq.tables.Messages
 import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
@@ -27,11 +35,14 @@ import com.techtaurant.mainserver.jooq.tables.OrganizationMembers
 import com.techtaurant.mainserver.jooq.tables.Organizations
 import com.techtaurant.mainserver.jooq.tables.PostCoauthors
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
+import com.techtaurant.mainserver.jooq.tables.PostDraftSettings
 import com.techtaurant.mainserver.jooq.tables.PostLikeLog
 import com.techtaurant.mainserver.jooq.tables.PostReadLog
 import com.techtaurant.mainserver.jooq.tables.PostTags
 import com.techtaurant.mainserver.jooq.tables.PostViewLog
 import com.techtaurant.mainserver.jooq.tables.Posts
+import com.techtaurant.mainserver.jooq.tables.RoomMembers
+import com.techtaurant.mainserver.jooq.tables.RoomReplyNotices
 import com.techtaurant.mainserver.jooq.tables.Series
 import com.techtaurant.mainserver.jooq.tables.SeriesPosts
 import com.techtaurant.mainserver.jooq.tables.Tags
@@ -43,6 +54,16 @@ import com.techtaurant.mainserver.jooq.tables.UserTokens
 import com.techtaurant.mainserver.jooq.tables.Users
 
 
+
+/**
+ * 토큰으로 쓸 수 있는 방(태그)
+ */
+val AGENT_TOKEN_ROOMS: AgentTokenRooms = AgentTokenRooms.AGENT_TOKEN_ROOMS
+
+/**
+ * 에이전트가 서버에 연결할 때 쓰는 토큰. 원문은 저장하지 않는다
+ */
+val AGENT_TOKENS: AgentTokens = AgentTokens.AGENT_TOKENS
 
 /**
  * The table <code>public.attachments</code>.
@@ -63,6 +84,11 @@ val COMMENT_LIKE_LOG: CommentLikeLog = CommentLikeLog.COMMENT_LIKE_LOG
  * The table <code>public.comments</code>.
  */
 val COMMENTS: Comments = Comments.COMMENTS
+
+/**
+ * 공개된 채로 지운 글의 id. 지운 글과 없는 글을 다르게 응답하는 데 쓴다
+ */
+val DELETED_POSTS: DeletedPosts = DeletedPosts.DELETED_POSTS
 
 /**
  * The table <code>public.link_crawl_batches</code>.
@@ -108,6 +134,31 @@ val LINK_VIEW_LOG: LinkViewLog = LinkViewLog.LINK_VIEW_LOG
  * The table <code>public.links</code>.
  */
 val LINKS: Links = Links.LINKS
+
+/**
+ * The table <code>public.message_like_log</code>.
+ */
+val MESSAGE_LIKE_LOG: MessageLikeLog = MessageLikeLog.MESSAGE_LIKE_LOG
+
+/**
+ * The table <code>public.message_mentions</code>.
+ */
+val MESSAGE_MENTIONS: MessageMentions = MessageMentions.MESSAGE_MENTIONS
+
+/**
+ * The table <code>public.message_reposts</code>.
+ */
+val MESSAGE_REPOSTS: MessageReposts = MessageReposts.MESSAGE_REPOSTS
+
+/**
+ * 맨 위 메시지가 보이는 방. 답글은 행을 갖지 않는다
+ */
+val MESSAGE_ROOMS: MessageRooms = MessageRooms.MESSAGE_ROOMS
+
+/**
+ * 방에 올라가는 메시지와 답글
+ */
+val MESSAGES: Messages = Messages.MESSAGES
 
 /**
  * The table <code>public.notification_arguments</code>.
@@ -160,6 +211,11 @@ val POST_COAUTHORS: PostCoauthors = PostCoauthors.POST_COAUTHORS
 val POST_DAILY_STATS: PostDailyStats = PostDailyStats.POST_DAILY_STATS
 
 /**
+ * 임시 저장한 글의 발행 설정. 발행하면 지운다
+ */
+val POST_DRAFT_SETTINGS: PostDraftSettings = PostDraftSettings.POST_DRAFT_SETTINGS
+
+/**
  * 게시글 좋아요 이벤트 로그
  */
 val POST_LIKE_LOG: PostLikeLog = PostLikeLog.POST_LIKE_LOG
@@ -183,6 +239,16 @@ val POST_VIEW_LOG: PostViewLog = PostViewLog.POST_VIEW_LOG
  * The table <code>public.posts</code>.
  */
 val POSTS: Posts = Posts.POSTS
+
+/**
+ * 방 참여와 알림 끔, 읽은 위치
+ */
+val ROOM_MEMBERS: RoomMembers = RoomMembers.ROOM_MEMBERS
+
+/**
+ * 다른 방에서 달린 답글을 이 방의 대화에 알리는 행
+ */
+val ROOM_REPLY_NOTICES: RoomReplyNotices = RoomReplyNotices.ROOM_REPLY_NOTICES
 
 /**
  * 시리즈(글의 순서 있는 묶음)

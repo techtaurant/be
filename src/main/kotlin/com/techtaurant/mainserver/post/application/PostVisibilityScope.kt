@@ -1,5 +1,6 @@
 package com.techtaurant.mainserver.post.application
 
+import com.techtaurant.mainserver.post.entity.PostPublishTarget
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import java.util.UUID
 
@@ -10,6 +11,7 @@ internal sealed class PostVisibilityScope {
     abstract val viewerId: UUID?
     abstract val appliesCategoryFilter: Boolean
     open val organizationId: UUID? = null
+    open val publishTarget: PostPublishTarget? = null
 
     fun categoryIdOrNull(categoryId: UUID?): UUID? = categoryId.takeIf { appliesCategoryFilter }
 
@@ -46,9 +48,11 @@ internal sealed class PostVisibilityScope {
         fun from(
             currentUserId: UUID?,
             authorId: UUID?,
+            publishTarget: PostPublishTarget?,
         ): PostVisibilityScope =
             when {
                 authorId == null -> AllVisible(currentUserId)
+                publishTarget != null -> PublishTargetVisible(authorId, publishTarget, currentUserId)
                 currentUserId == authorId -> OwnVisible(authorId)
                 else -> AuthorPublic(authorId = authorId, viewerId = currentUserId)
             }

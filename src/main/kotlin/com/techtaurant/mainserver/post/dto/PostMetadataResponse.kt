@@ -18,6 +18,8 @@ data class PostMetadataResponse(
     val status: PostStatusEnum,
     @field:Schema(description = "게시물 썸네일 이미지 URL")
     val thumbnailUrl: String,
+    @field:Schema(description = "지정한 대표 이미지나 본문 이미지가 있는지 여부. false면 thumbnailUrl은 기본 이미지다")
+    val hasThumbnail: Boolean,
     @field:Schema(description = "게시물 본문 첨부파일 presigned URL 목록")
     val attachmentPresignedUrls: List<PostDetailAttachmentPresignedUrlResponse>,
 )

@@ -349,6 +349,7 @@ class PostWriteServicePersistenceTest : IntegrationTest() {
                     originalFileName = "thumbnail.png",
                     contentType = "image/png",
                     fileSize = 1024,
+                    uploaderId = author.id,
                 ),
             )
 
@@ -368,6 +369,7 @@ class PostWriteServicePersistenceTest : IntegrationTest() {
                     originalFileName = "thumbnail.png",
                     contentType = "image/png",
                     fileSize = 1024,
+                    uploaderId = author.id,
                 ),
             )
 

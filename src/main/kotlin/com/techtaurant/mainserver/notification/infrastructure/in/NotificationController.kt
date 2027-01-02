@@ -3,10 +3,12 @@ package com.techtaurant.mainserver.notification.infrastructure.`in`
 import com.techtaurant.mainserver.common.dto.ApiResponse
 import com.techtaurant.mainserver.common.dto.CursorPageResponse
 import com.techtaurant.mainserver.notification.application.NotificationReadService
+import com.techtaurant.mainserver.notification.dto.MarkAllNotificationsReadResponse
 import com.techtaurant.mainserver.notification.dto.MarkNotificationsReadRequest
 import com.techtaurant.mainserver.notification.dto.MarkNotificationsReadResponse
 import com.techtaurant.mainserver.notification.dto.NotificationListItemResponse
 import com.techtaurant.mainserver.notification.dto.NotificationUnreadCountResponse
+import com.techtaurant.mainserver.notification.enums.NotificationCategory
 import com.techtaurant.mainserver.security.SecurityConstants
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
@@ -30,10 +32,11 @@ class NotificationController(
     @GetMapping
     override fun getMyNotifications(
         @AuthenticationPrincipal userId: UUID,
+        @RequestParam(required = false) category: NotificationCategory?,
         @RequestParam(required = false) cursor: String?,
         @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
     ): ApiResponse<CursorPageResponse<NotificationListItemResponse>> {
-        return ApiResponse.ok(notificationReadService.getMyNotifications(userId, cursor, size))
+        return ApiResponse.ok(notificationReadService.getMyNotifications(userId, category, cursor, size))
     }
 
     @GetMapping("/unread-count")
@@ -53,5 +56,12 @@ class NotificationController(
                 notifications = notificationReadService.markNotificationsRead(userId, request.notificationIds),
             ),
         )
+    }
+
+    @PatchMapping("/read-all")
+    override fun markAllNotificationsRead(
+        @AuthenticationPrincipal userId: UUID,
+    ): ApiResponse<MarkAllNotificationsReadResponse> {
+        return ApiResponse.ok(notificationReadService.markAllNotificationsRead(userId))
     }
 }

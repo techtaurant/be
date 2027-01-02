@@ -6,6 +6,11 @@ import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.link.infrastructure.out.LinkRepository
 import com.techtaurant.mainserver.link.infrastructure.out.UserLinkRepository
+import com.techtaurant.mainserver.message.application.MessageLikeLogService
+import com.techtaurant.mainserver.message.application.MessageRepostService
+import com.techtaurant.mainserver.message.infrastructure.out.MessageRepository
+import com.techtaurant.mainserver.notification.application.NotificationWriteService
+import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.security.enums.OAuthProvider
@@ -23,6 +28,7 @@ import com.techtaurant.mainserver.user.infrastructure.out.UserTokenRepository
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.Optional
 import java.util.UUID
 
 @Service
@@ -35,13 +41,16 @@ class CompanyAdminService(
     private val postRepository: PostRepository,
     private val userLinkRepository: UserLinkRepository,
     private val linkRepository: LinkRepository,
+    private val messageLikeLogService: MessageLikeLogService,
+    private val messageRepostService: MessageRepostService,
+    private val messageRepository: MessageRepository,
+    private val notificationWriteService: NotificationWriteService,
 ) {
-    companion object {
-        private const val USER_NAME_UNIQUE_CONSTRAINT = "uk_users_name"
-    }
-
     @Transactional
-    fun createCompany(request: CreateCompanyRequest): CompanyResponse {
+    fun createCompany(
+        userId: UUID,
+        request: CreateCompanyRequest,
+    ): CompanyResponse {
         val normalizedName = request.name.trim()
         val normalizedEmail = request.email.trim()
 
@@ -62,7 +71,6 @@ class CompanyAdminService(
                 identifier = "company:${UUID.randomUUID()}",
                 role = UserRole.COMPANY,
                 profileImageUrl = request.profileImageUrl?.trim().orEmpty(),
-                serviceProfileImageAttachmentId = attachmentId,
             )
 
         val savedCompany =
@@ -77,10 +85,13 @@ class CompanyAdminService(
 
         if (attachmentId != null) {
             attachmentService.confirmAttachmentsByIds(
+                requesterUserId = userId,
                 referenceId = savedCompany.id ?: throw ApiException(UserStatus.ID_NOT_FOUND),
                 referenceType = AttachmentReferenceType.USER,
                 attachmentIds = listOf(attachmentId),
             )
+            savedCompany.serviceProfileImageAttachmentId = attachmentId
+            userRepository.save(savedCompany)
         }
 
         return CompanyResponse.from(userResponseAssembler.assemble(savedCompany))
@@ -122,40 +133,28 @@ class CompanyAdminService(
         return UserTokenResponse.from(userToken, token)
     }
 
-    /**
-     * Admin company 삭제 전용 정리 로직.
-     * 일반 사용자 삭제와 달리 회사가 연결한 Link 자체와 해당 Link의 모든 UserLink 관계를 함께 삭제한다.
-     */
     @Transactional
     fun deleteCompany(companyUserId: UUID) {
-        val companyUser = getCompanyUser(companyUserId)
+        val companyUser = requireCompany(userRepository.findByIdForDelete(companyUserId))
         val posts = postRepository.findAllByAuthorId(companyUserId)
 
         deleteCompanyAttachments(companyUserId, posts)
         postRepository.deleteAll(posts)
+        notificationWriteService.deleteNotificationsByTargets(NotificationTargetType.POST, posts.mapNotNull(Post::id))
+        // 글 삭제는 글, 메시지 순서로 잠그므로 글을 지운 뒤에 쓰거나 추천하거나 리포스트한 메시지를 잠근다.
+        messageLikeLogService.deleteLikesByUserId(companyUserId)
+        messageRepostService.deleteRepostsByUserId(companyUserId)
+        // 회사 메시지와 함께 CASCADE로 사라질 답글까지 지운 뒤 남은 링크 참조를 확인한다.
+        messageRepository.deleteAllByAuthorId(companyUserId)
         deleteCompanyLinks(companyUserId)
 
         userRepository.delete(companyUser)
     }
 
-    private fun isUserNameUniqueConstraintViolation(exception: DataIntegrityViolationException): Boolean {
-        return generateSequence<Throwable>(exception) { current -> current.cause }
-            .mapNotNull { throwable -> throwable.message }
-            .any { message -> message.contains(USER_NAME_UNIQUE_CONSTRAINT, ignoreCase = true) }
-    }
+    private fun getCompanyUser(companyUserId: UUID): User = requireCompany(userRepository.findById(companyUserId))
 
-    private fun getCompanyUser(companyUserId: UUID): User {
-        val user =
-            userRepository.findById(companyUserId).orElseThrow {
-                ApiException(UserStatus.COMPANY_NOT_FOUND)
-            }
-
-        if (user.role != UserRole.COMPANY) {
-            throw ApiException(UserStatus.COMPANY_NOT_FOUND)
-        }
-
-        return user
-    }
+    private fun requireCompany(user: Optional<User>): User =
+        user.filter { it.role == UserRole.COMPANY }.orElseThrow { ApiException(UserStatus.COMPANY_NOT_FOUND) }
 
     private fun deleteCompanyAttachments(
         companyUserId: UUID,
@@ -171,9 +170,15 @@ class CompanyAdminService(
     }
 
     private fun deleteCompanyLinks(companyUserId: UUID) {
-        val links = userLinkRepository.findAllByUserId(companyUserId).map { it.link }.distinctBy { it.id }
+        val candidates =
+            userLinkRepository.findAllByUserId(companyUserId)
+                .map { it.link }
+                .filter { it.registrantUserId == null }
+                .distinctBy { it.id }
+        val referencedIds = linkRepository.findIdsReferencedByMessages(candidates.map { requireNotNull(it.id) })
 
-        links.forEach { link ->
+        // 보존하는 링크는 회사 계정을 삭제할 때 외래 키의 ON DELETE CASCADE로 회사 연결만 끊긴다.
+        candidates.filterNot { it.id in referencedIds }.forEach { link ->
             userLinkRepository.deleteAllByLink(link)
             linkRepository.delete(link)
         }

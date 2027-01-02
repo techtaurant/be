@@ -5,6 +5,7 @@ import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.lock.DistributedLock
 import com.techtaurant.mainserver.notification.application.NotificationWriteService
+import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.post.dto.CreatePostRequest
 import com.techtaurant.mainserver.post.dto.UpdatePostRequest
 import com.techtaurant.mainserver.post.entity.Category
@@ -68,6 +69,8 @@ class PostWriteServiceValidationTest {
             organizationFollowRepository = mockk(),
             postPermissionPolicy = PostPermissionPolicy(mockk(), emptyPostCoauthorRepository()),
             postCoauthorRepository = emptyPostCoauthorRepository(),
+            deletedPostRepository = mockk(relaxed = true),
+            postDraftSettingsRepository = mockk(relaxed = true),
             seriesPostService = mockk(),
         )
 
@@ -87,11 +90,11 @@ class PostWriteServiceValidationTest {
 
         every { userRepository.findById(author.id!!) } returns Optional.of(author)
         every { userFollowRepository.findFollowerIdsByFollowingId(author.id!!) } returns emptyList()
-        every { tagWriteService.resolveTags(any()) } returns emptySet()
-        every { attachmentService.claimTmpAttachments(any(), any(), any()) } just runs
-        every { attachmentService.confirmAttachmentsByIds(any(), any(), any()) } just runs
+        every { tagWriteService.resolveTags(any(), any()) } returns emptySet()
+        every { attachmentService.claimTmpAttachments(any(), any(), any(), any()) } just runs
+        every { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) } just runs
         every { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) } just runs
-        every { postRepository.findPostByIdWithAuthorForUpdate(any()) } answers {
+        every { postRepository.findPostByIdWithAuthorForNoKeyUpdate(any()) } answers {
             postRepository.findPostByIdWithAuthor(firstArg())
         }
         every { postRepository.save(any()) } answers {
@@ -140,7 +143,7 @@ class PostWriteServiceValidationTest {
             // then
             assertThat(response.title).isEqualTo("새 게시물")
             assertThat(response.content).isEqualTo("Empty")
-            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any()) }
+            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) }
         }
 
         @Test
@@ -322,25 +325,18 @@ class PostWriteServiceValidationTest {
         }
 
         @Test
-        @DisplayName("DRAFT 상태만 변경하면 생략한 썸네일과 첨부를 유지한다")
-        fun updatePost_toDraft_keepsOmittedThumbnailAndAttachments() {
+        @DisplayName("발행한 게시물을 DRAFT로 바꾸면 CANNOT_REVERT_TO_DRAFT로 실패한다")
+        fun updatePost_publishedToDraft_throwsCannotRevertToDraft() {
             // given
-            val thumbnailAttachmentId = UUID.randomUUID()
-            val post = publishedPost().apply { thumbnailImage = thumbnailAttachmentId }
+            val post = publishedPost()
             every { postRepository.findPostByIdWithAuthor(post.id!!) } returns post
 
-            // when
-            postWriteService.updatePost(
-                post.id!!,
-                UpdatePostRequest(status = PostStatusEnum.DRAFT),
-                author.id!!,
-            )
-
-            // then
-            assertThat(post.status).isEqualTo(PostStatusEnum.DRAFT)
-            assertThat(post.thumbnailImage).isEqualTo(thumbnailAttachmentId)
-            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any()) }
-            verify(exactly = 0) { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) }
+            // when & then
+            assertThatThrownBy {
+                postWriteService.updatePost(post.id!!, UpdatePostRequest(status = PostStatusEnum.DRAFT), author.id!!)
+            }.isInstanceOf(ApiException::class.java)
+                .hasMessage(PostStatus.valueOf("CANNOT_REVERT_TO_DRAFT").getDescription())
+            assertThat(post.status).isEqualTo(PostStatusEnum.PUBLISHED)
         }
 
         @Test
@@ -396,7 +392,7 @@ class PostWriteServiceValidationTest {
             assertThat(response.title).isEqualTo("원본 제목")
             assertThat(response.content).isEqualTo("수정된 본문")
             assertThat(response.categoryPath).isEqualTo("java")
-            verify { tagWriteService.resolveTags(listOf("spring")) }
+            verify { tagWriteService.resolveTags(listOf("Spring"), author.id!!) }
         }
     }
 
@@ -439,6 +435,7 @@ class PostWriteServiceValidationTest {
             every { postRepository.findPostByIdWithAuthorForUpdate(post.id!!) } returns post
             every { attachmentService.deleteAttachmentsByReference(any(), any()) } just runs
             every { postRepository.delete(post) } just runs
+            every { notificationWriteService.deleteNotificationsByTargets(NotificationTargetType.POST, listOf(post.id!!)) } just runs
 
             // when
             postWriteService.deletePost(post.id!!, author.id!!)

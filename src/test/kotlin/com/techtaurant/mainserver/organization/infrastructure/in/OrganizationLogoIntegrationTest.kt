@@ -98,7 +98,7 @@ class OrganizationLogoIntegrationTest : IntegrationTest() {
         // Given
         val (admin, organization) = saveOrganizationWithAdmin()
         val previousLogo = saveConfirmedLogo(organization)
-        val newLogo = saveTmpLogo()
+        val newLogo = saveTmpLogo(admin)
 
         // When
         patchOrganization(admin, organization, logoRequest(newLogo)).statusCode(HttpStatus.OK.value())
@@ -173,9 +173,9 @@ class OrganizationLogoIntegrationTest : IntegrationTest() {
         val currentLogo = saveConfirmedLogo(organization)
         val attachment =
             when (rejectedLogo) {
-                RejectedLogo.OTHER_REFERENCE_TYPE -> saveTmpLogo(AttachmentReferenceType.USER)
+                RejectedLogo.OTHER_REFERENCE_TYPE -> saveTmpLogo(admin, AttachmentReferenceType.USER)
                 RejectedLogo.OWNED_BY_OTHER_ORGANIZATION -> saveConfirmedLogo(saveOrganizationWithAdmin(name = "다른조직").organization)
-                RejectedLogo.NOT_UPLOADED -> saveTmpLogo()
+                RejectedLogo.NOT_UPLOADED -> saveTmpLogo(admin)
             }
         if (rejectedLogo == RejectedLogo.NOT_UPLOADED) {
             doReturn(false).`when`(s3StorageService).exists(anyString())
@@ -221,7 +221,7 @@ class OrganizationLogoIntegrationTest : IntegrationTest() {
                 OrganizationMember(organization = organization, user = requester, role = OrganizationRole.MEMBER),
             )
         }
-        val tmpLogo = saveTmpLogo()
+        val tmpLogo = saveTmpLogo(requester)
 
         // When & Then
         patchOrganization(requester, organization, logoRequest(tmpLogo))
@@ -237,7 +237,7 @@ class OrganizationLogoIntegrationTest : IntegrationTest() {
         // Given
         val (admin, organization) = saveOrganizationWithAdmin(name = "우리조직")
         saveOrganizationWithAdmin(name = "겹치는이름")
-        val tmpLogo = saveTmpLogo()
+        val tmpLogo = saveTmpLogo(admin)
 
         // When & Then
         patchOrganization(admin, organization, mapOf("name" to "겹치는이름", "logoAttachmentId" to tmpLogo.id.toString()))
@@ -298,8 +298,10 @@ class OrganizationLogoIntegrationTest : IntegrationTest() {
 
     private fun findAttachment(attachmentId: UUID): Attachment = attachmentRepository.findAllById(listOf(attachmentId)).single()
 
-    private fun saveTmpLogo(referenceType: AttachmentReferenceType = AttachmentReferenceType.ORGANIZATION): Attachment =
-        attachmentRepository.saveTestAttachment(referenceType = referenceType)
+    private fun saveTmpLogo(
+        uploader: User,
+        referenceType: AttachmentReferenceType = AttachmentReferenceType.ORGANIZATION,
+    ): Attachment = attachmentRepository.saveTestAttachment(referenceType = referenceType, uploaderId = uploader.id)
 
     private fun saveConfirmedLogo(owner: Organization): Attachment {
         val logo =

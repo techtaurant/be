@@ -17,11 +17,16 @@ class UserProfileImageResolver(
     private val baseUrl: String = "http://localhost:8080",
 ) {
     fun resolve(user: User): String {
-        val userId = user.id ?: return fallbackProfileImageUrl(user)
-        return resolve(listOf(user))[userId] ?: fallbackProfileImageUrl(user)
+        val userId = user.id ?: return findFallbackProfileImageUrl(user) ?: defaultUserThumbnailUrl()
+        return findProfileImageUrls(listOf(user))[userId] ?: defaultUserThumbnailUrl()
     }
 
     fun resolve(users: List<User>): Map<UUID, String> {
+        val profileImageUrlByUserId = findProfileImageUrls(users)
+        return users.mapNotNull { it.id }.associateWith { profileImageUrlByUserId[it] ?: defaultUserThumbnailUrl() }
+    }
+
+    fun findProfileImageUrls(users: Collection<User>): Map<UUID, String> {
         val persistedUsers = users.filter { it.id != null }
         if (persistedUsers.isEmpty()) {
             return emptyMap()
@@ -33,33 +38,33 @@ class UserProfileImageResolver(
         val presignedUrlByAttachmentId =
             attachmentService.generatePresignedDownloadUrlMapByAttachments(attachmentsByUserId.values.flatten())
 
-        return persistedUsers.associate { user ->
-            user.id!! to resolve(user, presignedUrlByAttachmentId)
-        }
+        return persistedUsers
+            .mapNotNull { user -> findProfileImageUrl(user, presignedUrlByAttachmentId)?.let { user.id!! to it } }
+            .toMap()
     }
 
-    private fun resolve(
+    private fun findProfileImageUrl(
         user: User,
         presignedUrlByAttachmentId: Map<UUID, String>,
-    ): String =
+    ): String? =
         when (val source = user.getProfileImageSource()) {
             is UserProfileImageSource.ServiceAttachment ->
-                presignedUrlByAttachmentId[source.attachmentId] ?: fallbackProfileImageUrl(user)
+                presignedUrlByAttachmentId[source.attachmentId] ?: findFallbackProfileImageUrl(user)
             is UserProfileImageSource.Url -> normalizeProfileImageUrl(source.url)
         }
 
-    private fun fallbackProfileImageUrl(user: User): String = normalizeProfileImageUrl(user.getFallbackProfileImageUrl())
+    private fun findFallbackProfileImageUrl(user: User): String? = normalizeProfileImageUrl(user.getFallbackProfileImageUrl())
 
-    private fun normalizeProfileImageUrl(url: String): String {
+    private fun normalizeProfileImageUrl(url: String): String? {
         val candidate = url.trim()
         if (candidate.isBlank()) {
-            return defaultUserThumbnailUrl()
+            return null
         }
 
         return absoluteUrl(candidate)
     }
 
-    private fun defaultUserThumbnailUrl(): String = absoluteUrl(defaultUserThumbnailUrl)
+    internal fun defaultUserThumbnailUrl(): String = absoluteUrl(defaultUserThumbnailUrl)
 
     private fun absoluteUrl(url: String): String {
         return when {

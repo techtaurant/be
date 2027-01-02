@@ -4,6 +4,8 @@
 package com.techtaurant.mainserver.jooq.indexes
 
 
+import com.techtaurant.mainserver.jooq.tables.AgentTokenRooms
+import com.techtaurant.mainserver.jooq.tables.AgentTokens
 import com.techtaurant.mainserver.jooq.tables.Attachments
 import com.techtaurant.mainserver.jooq.tables.Categories
 import com.techtaurant.mainserver.jooq.tables.CommentLikeLog
@@ -17,9 +19,15 @@ import com.techtaurant.mainserver.jooq.tables.LinkReadLog
 import com.techtaurant.mainserver.jooq.tables.LinkTags
 import com.techtaurant.mainserver.jooq.tables.LinkViewLog
 import com.techtaurant.mainserver.jooq.tables.Links
+import com.techtaurant.mainserver.jooq.tables.MessageLikeLog
+import com.techtaurant.mainserver.jooq.tables.MessageMentions
+import com.techtaurant.mainserver.jooq.tables.MessageReposts
+import com.techtaurant.mainserver.jooq.tables.MessageRooms
+import com.techtaurant.mainserver.jooq.tables.Messages
 import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
+import com.techtaurant.mainserver.jooq.tables.OrganizationFollows
 import com.techtaurant.mainserver.jooq.tables.OrganizationInvites
 import com.techtaurant.mainserver.jooq.tables.OrganizationJoinRequests
 import com.techtaurant.mainserver.jooq.tables.PostCoauthors
@@ -29,6 +37,8 @@ import com.techtaurant.mainserver.jooq.tables.PostReadLog
 import com.techtaurant.mainserver.jooq.tables.PostTags
 import com.techtaurant.mainserver.jooq.tables.PostViewLog
 import com.techtaurant.mainserver.jooq.tables.Posts
+import com.techtaurant.mainserver.jooq.tables.RoomMembers
+import com.techtaurant.mainserver.jooq.tables.RoomReplyNotices
 import com.techtaurant.mainserver.jooq.tables.Series
 import com.techtaurant.mainserver.jooq.tables.SeriesPosts
 import com.techtaurant.mainserver.jooq.tables.Tags
@@ -48,6 +58,8 @@ import org.jooq.impl.Internal
 // INDEX definitions
 // -------------------------------------------------------------------------
 
+val IDX_AGENT_TOKEN_ROOMS_TAG_ID: Index = Internal.createIndex(DSL.name("idx_agent_token_rooms_tag_id"), AgentTokenRooms.AGENT_TOKEN_ROOMS, arrayOf(AgentTokenRooms.AGENT_TOKEN_ROOMS.TAG_ID), false)
+val IDX_AGENT_TOKENS_ACCOUNT_USER_ID: Index = Internal.createIndex(DSL.name("idx_agent_tokens_account_user_id"), AgentTokens.AGENT_TOKENS, arrayOf(AgentTokens.AGENT_TOKENS.ACCOUNT_USER_ID), false)
 val IDX_ATTACHMENTS_REFERENCE: Index = Internal.createIndex(DSL.name("idx_attachments_reference"), Attachments.ATTACHMENTS, arrayOf(Attachments.ATTACHMENTS.REFERENCE_ID, Attachments.ATTACHMENTS.REFERENCE_TYPE), false)
 val IDX_ATTACHMENTS_STATUS: Index = Internal.createIndex(DSL.name("idx_attachments_status"), Attachments.ATTACHMENTS, arrayOf(Attachments.ATTACHMENTS.STATUS), false)
 val IDX_ATTACHMENTS_UNCLAIMED_STATUS_CREATED_AT: Index = Internal.createIndex(DSL.name("idx_attachments_unclaimed_status_created_at"), Attachments.ATTACHMENTS, arrayOf(Attachments.ATTACHMENTS.STATUS, Attachments.ATTACHMENTS.CREATED_AT_UTC), false)
@@ -86,8 +98,23 @@ val IDX_LINK_VIEW_LOG_CREATED_UTC: Index = Internal.createIndex(DSL.name("idx_li
 val IDX_LINK_VIEW_LOG_LINK_CREATED: Index = Internal.createIndex(DSL.name("idx_link_view_log_link_created"), LinkViewLog.LINK_VIEW_LOG, arrayOf(LinkViewLog.LINK_VIEW_LOG.LINK_ID, LinkViewLog.LINK_VIEW_LOG.CREATED_AT.desc()), false)
 val IDX_LINK_VIEW_LOG_LINK_CREATED_UTC: Index = Internal.createIndex(DSL.name("idx_link_view_log_link_created_utc"), LinkViewLog.LINK_VIEW_LOG, arrayOf(LinkViewLog.LINK_VIEW_LOG.LINK_ID, LinkViewLog.LINK_VIEW_LOG.CREATED_AT_UTC.desc()), false)
 val IDX_LINKS_CREATED_AT_UTC_ID: Index = Internal.createIndex(DSL.name("idx_links_created_at_utc_id"), Links.LINKS, arrayOf(Links.LINKS.CREATED_AT_UTC.desc(), Links.LINKS.ID.desc()), false)
+val IDX_LINKS_PREVIEW_STATUS_PENDING: Index = Internal.createIndex(DSL.name("idx_links_preview_status_pending"), Links.LINKS, arrayOf(Links.LINKS.CREATED_AT_UTC), false)
 val IDX_LINKS_PUBLISHED_AT: Index = Internal.createIndex(DSL.name("idx_links_published_at"), Links.LINKS, arrayOf(Links.LINKS.PUBLISHED_AT.desc()), false)
 val IDX_LINKS_PUBLISHED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_links_published_at_utc"), Links.LINKS, arrayOf(Links.LINKS.PUBLISHED_AT_UTC.desc()), false)
+val IDX_LINKS_REGISTRANT_USER_ID_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_links_registrant_user_id_created_at_utc"), Links.LINKS, arrayOf(Links.LINKS.REGISTRANT_USER_ID, Links.LINKS.CREATED_AT_UTC), false)
+val IDX_MESSAGE_LIKE_LOG_USER_ID: Index = Internal.createIndex(DSL.name("idx_message_like_log_user_id"), MessageLikeLog.MESSAGE_LIKE_LOG, arrayOf(MessageLikeLog.MESSAGE_LIKE_LOG.USER_ID), false)
+val IDX_MESSAGE_MENTIONS_MENTIONED_USER_ID: Index = Internal.createIndex(DSL.name("idx_message_mentions_mentioned_user_id"), MessageMentions.MESSAGE_MENTIONS, arrayOf(MessageMentions.MESSAGE_MENTIONS.MENTIONED_USER_ID), false)
+val IDX_MESSAGE_REPOSTS_USER_ID_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_message_reposts_user_id_created_at_utc"), MessageReposts.MESSAGE_REPOSTS, arrayOf(MessageReposts.MESSAGE_REPOSTS.USER_ID, MessageReposts.MESSAGE_REPOSTS.CREATED_AT_UTC.desc(), MessageReposts.MESSAGE_REPOSTS.MESSAGE_ID.desc()), false)
+val IDX_MESSAGE_ROOMS_TAG_ID_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_message_rooms_tag_id_created_at_utc"), MessageRooms.MESSAGE_ROOMS, arrayOf(MessageRooms.MESSAGE_ROOMS.TAG_ID, MessageRooms.MESSAGE_ROOMS.CREATED_AT_UTC.desc(), MessageRooms.MESSAGE_ROOMS.MESSAGE_ID.desc()), false)
+val IDX_MESSAGES_AUTHOR_ID_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_messages_author_id_created_at_utc"), Messages.MESSAGES, arrayOf(Messages.MESSAGES.AUTHOR_ID, Messages.MESSAGES.CREATED_AT_UTC.desc(), Messages.MESSAGES.ID.desc()), false)
+val IDX_MESSAGES_LINK_ID_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_messages_link_id_created_at_utc"), Messages.MESSAGES, arrayOf(Messages.MESSAGES.LINK_ID, Messages.MESSAGES.CREATED_AT_UTC.desc(), Messages.MESSAGES.ID.desc()), false)
+val IDX_MESSAGES_PARENT_MESSAGE_ID: Index = Internal.createIndex(DSL.name("idx_messages_parent_message_id"), Messages.MESSAGES, arrayOf(Messages.MESSAGES.PARENT_MESSAGE_ID), false)
+val IDX_MESSAGES_POST_ID: Index = Internal.createIndex(DSL.name("idx_messages_post_id"), Messages.MESSAGES, arrayOf(Messages.MESSAGES.POST_ID), false)
+val IDX_MESSAGES_ROOT_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_messages_root_created_at_utc"), Messages.MESSAGES, arrayOf(Messages.MESSAGES.CREATED_AT_UTC.desc(), Messages.MESSAGES.ID.desc()), false)
+val IDX_MESSAGES_ROOT_LIKE_COUNT: Index = Internal.createIndex(DSL.name("idx_messages_root_like_count"), Messages.MESSAGES, arrayOf(Messages.MESSAGES.LIKE_COUNT.desc(), Messages.MESSAGES.CREATED_AT_UTC.desc(), Messages.MESSAGES.ID.desc()), false)
+val IDX_MESSAGES_ROOT_MESSAGE_ID_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_messages_root_message_id_created_at_utc"), Messages.MESSAGES, arrayOf(Messages.MESSAGES.ROOT_MESSAGE_ID, Messages.MESSAGES.CREATED_AT_UTC, Messages.MESSAGES.ID), false)
+val IDX_MESSAGES_ROOT_REPLY_COUNT: Index = Internal.createIndex(DSL.name("idx_messages_root_reply_count"), Messages.MESSAGES, arrayOf(Messages.MESSAGES.REPLY_COUNT.desc(), Messages.MESSAGES.CREATED_AT_UTC.desc(), Messages.MESSAGES.ID.desc()), false)
+val IDX_MESSAGES_ROOT_VIEW_COUNT: Index = Internal.createIndex(DSL.name("idx_messages_root_view_count"), Messages.MESSAGES, arrayOf(Messages.MESSAGES.VIEW_COUNT.desc(), Messages.MESSAGES.CREATED_AT_UTC.desc(), Messages.MESSAGES.ID.desc()), false)
 val IDX_NOTIFICATION_ARGUMENTS_NOTIFICATION_ID: Index = Internal.createIndex(DSL.name("idx_notification_arguments_notification_id"), NotificationArguments.NOTIFICATION_ARGUMENTS, arrayOf(NotificationArguments.NOTIFICATION_ARGUMENTS.NOTIFICATION_ID), false)
 val IDX_NOTIFICATION_ARGUMENTS_TARGET_TYPE_TARGET_ID: Index = Internal.createIndex(DSL.name("idx_notification_arguments_target_type_target_id"), NotificationArguments.NOTIFICATION_ARGUMENTS, arrayOf(NotificationArguments.NOTIFICATION_ARGUMENTS.TARGET_TYPE, NotificationArguments.NOTIFICATION_ARGUMENTS.TARGET_ID), false)
 val IDX_NOTIFICATION_RECIPIENTS_NOTIFICATION_ID: Index = Internal.createIndex(DSL.name("idx_notification_recipients_notification_id"), NotificationRecipients.NOTIFICATION_RECIPIENTS, arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.NOTIFICATION_ID), false)
@@ -97,6 +124,7 @@ val IDX_NOTIFICATION_RECIPIENTS_USER_ID_READ_AT: Index = Internal.createIndex(DS
 val IDX_NOTIFICATION_RECIPIENTS_USER_ID_READ_AT_UTC: Index = Internal.createIndex(DSL.name("idx_notification_recipients_user_id_read_at_utc"), NotificationRecipients.NOTIFICATION_RECIPIENTS, arrayOf(NotificationRecipients.NOTIFICATION_RECIPIENTS.USER_ID, NotificationRecipients.NOTIFICATION_RECIPIENTS.READ_AT_UTC), false)
 val IDX_NOTIFICATIONS_TYPE_CREATED_AT: Index = Internal.createIndex(DSL.name("idx_notifications_type_created_at"), Notifications.NOTIFICATIONS, arrayOf(Notifications.NOTIFICATIONS.TYPE, Notifications.NOTIFICATIONS.CREATED_AT.desc()), false)
 val IDX_NOTIFICATIONS_TYPE_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_notifications_type_created_at_utc"), Notifications.NOTIFICATIONS, arrayOf(Notifications.NOTIFICATIONS.TYPE, Notifications.NOTIFICATIONS.CREATED_AT_UTC.desc()), false)
+val IDX_ORGANIZATION_FOLLOWS_USER_ID: Index = Internal.createIndex(DSL.name("idx_organization_follows_user_id"), OrganizationFollows.ORGANIZATION_FOLLOWS, arrayOf(OrganizationFollows.ORGANIZATION_FOLLOWS.USER_ID), false)
 val IDX_ORGANIZATION_INVITES_INVITEE_USER_ID: Index = Internal.createIndex(DSL.name("idx_organization_invites_invitee_user_id"), OrganizationInvites.ORGANIZATION_INVITES, arrayOf(OrganizationInvites.ORGANIZATION_INVITES.INVITEE_USER_ID), false)
 val IDX_ORGANIZATION_JOIN_REQUESTS_ORGANIZATION_ID: Index = Internal.createIndex(DSL.name("idx_organization_join_requests_organization_id"), OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS, arrayOf(OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS.ORGANIZATION_ID), false)
 val IDX_ORGANIZATION_JOIN_REQUESTS_REQUESTER_USER_ID: Index = Internal.createIndex(DSL.name("idx_organization_join_requests_requester_user_id"), OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS, arrayOf(OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS.REQUESTER_USER_ID), false)
@@ -126,6 +154,8 @@ val IDX_POSTS_STATS_SYNC: Index = Internal.createIndex(DSL.name("idx_posts_stats
 val IDX_POSTS_STATS_SYNC_UTC: Index = Internal.createIndex(DSL.name("idx_posts_stats_sync_utc"), Posts.POSTS, arrayOf(Posts.POSTS.STATS_UPDATED_AT_UTC, Posts.POSTS.UPDATED_AT_UTC), false)
 val IDX_POSTS_STATUS: Index = Internal.createIndex(DSL.name("idx_posts_status"), Posts.POSTS, arrayOf(Posts.POSTS.STATUS), false)
 val IDX_POSTS_UPDATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_posts_updated_at_utc"), Posts.POSTS, arrayOf(Posts.POSTS.UPDATED_AT_UTC.desc(), Posts.POSTS.ID.desc()), false)
+val IDX_ROOM_MEMBERS_USER_ID: Index = Internal.createIndex(DSL.name("idx_room_members_user_id"), RoomMembers.ROOM_MEMBERS, arrayOf(RoomMembers.ROOM_MEMBERS.USER_ID), false)
+val IDX_ROOM_REPLY_NOTICES_TAG_ID_CREATED_AT_UTC: Index = Internal.createIndex(DSL.name("idx_room_reply_notices_tag_id_created_at_utc"), RoomReplyNotices.ROOM_REPLY_NOTICES, arrayOf(RoomReplyNotices.ROOM_REPLY_NOTICES.TAG_ID, RoomReplyNotices.ROOM_REPLY_NOTICES.CREATED_AT_UTC.desc(), RoomReplyNotices.ROOM_REPLY_NOTICES.REPLY_MESSAGE_ID.desc()), false)
 val IDX_SERIES_CREATOR_USER_ID: Index = Internal.createIndex(DSL.name("idx_series_creator_user_id"), Series.SERIES, arrayOf(Series.SERIES.CREATOR_USER_ID), false)
 val IDX_SERIES_ORGANIZATION_ID: Index = Internal.createIndex(DSL.name("idx_series_organization_id"), Series.SERIES, arrayOf(Series.SERIES.ORGANIZATION_ID), false)
 val IDX_SERIES_POSTS_POST_ID: Index = Internal.createIndex(DSL.name("idx_series_posts_post_id"), SeriesPosts.SERIES_POSTS, arrayOf(SeriesPosts.SERIES_POSTS.POST_ID), false)
@@ -137,6 +167,10 @@ val IDX_USER_FOLLOWS_FOLLOWING_ID: Index = Internal.createIndex(DSL.name("idx_us
 val IDX_USER_LINKS_USER_LINK: Index = Internal.createIndex(DSL.name("idx_user_links_user_link"), UserLinks.USER_LINKS, arrayOf(UserLinks.USER_LINKS.USER_ID, UserLinks.USER_LINKS.LINK_ID), false)
 val IDX_USER_REFRESH_TOKENS_USER_ID_TOKEN_HASH: Index = Internal.createIndex(DSL.name("idx_user_refresh_tokens_user_id_token_hash"), UserRefreshTokens.USER_REFRESH_TOKENS, arrayOf(UserRefreshTokens.USER_REFRESH_TOKENS.USER_ID, UserRefreshTokens.USER_REFRESH_TOKENS.TOKEN_HASH), false)
 val IDX_USERS_NAME_TRGM: Index = Internal.createIndex(DSL.name("idx_users_name_trgm"), Users.USERS, arrayOf(Users.USERS.NAME), false)
+val IDX_USERS_OPERATOR_USER_ID: Index = Internal.createIndex(DSL.name("idx_users_operator_user_id"), Users.USERS, arrayOf(Users.USERS.OPERATOR_USER_ID), false)
 val UK_CATEGORIES_ORGANIZATION_ID_PATH: Index = Internal.createIndex(DSL.name("uk_categories_organization_id_path"), Categories.CATEGORIES, arrayOf(Categories.CATEGORIES.ORGANIZATION_ID, Categories.CATEGORIES.PATH), true)
+val UK_LINKS_CANONICAL_URL: Index = Internal.createIndex(DSL.name("uk_links_canonical_url"), Links.LINKS, arrayOf(Links.LINKS.CANONICAL_URL), true)
+val UK_MESSAGES_POST_ID_REPRESENTATIVE: Index = Internal.createIndex(DSL.name("uk_messages_post_id_representative"), Messages.MESSAGES, arrayOf(Messages.MESSAGES.POST_ID), true)
 val UK_ORGANIZATION_INVITES_PENDING_ORGANIZATION_ID_INVITEE_USER_ID: Index = Internal.createIndex(DSL.name("uk_organization_invites_pending_organization_id_invitee_user_id"), OrganizationInvites.ORGANIZATION_INVITES, arrayOf(OrganizationInvites.ORGANIZATION_INVITES.ORGANIZATION_ID, OrganizationInvites.ORGANIZATION_INVITES.INVITEE_USER_ID), true)
 val UK_ORGANIZATION_JOIN_REQUESTS_ORGANIZATION_ID_REQUESTER_USER_ID: Index = Internal.createIndex(DSL.name("uk_organization_join_requests_organization_id_requester_user_id"), OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS, arrayOf(OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS.ORGANIZATION_ID, OrganizationJoinRequests.ORGANIZATION_JOIN_REQUESTS.REQUESTER_USER_ID), true)
+val UK_USERS_HANDLE: Index = Internal.createIndex(DSL.name("uk_users_handle"), Users.USERS, arrayOf(Users.USERS.HANDLE), true)

@@ -6,14 +6,17 @@ import com.techtaurant.mainserver.common.swagger.ApiErrorResponses
 import com.techtaurant.mainserver.post.application.PostListReadService
 import com.techtaurant.mainserver.post.dto.PostListItemResponse
 import com.techtaurant.mainserver.post.entity.PostPeriod
+import com.techtaurant.mainserver.post.entity.PostPublishTarget
 import com.techtaurant.mainserver.post.entity.PostSortType
 import com.techtaurant.mainserver.security.SecurityConstants
 import com.techtaurant.mainserver.user.application.UserFollowService
 import com.techtaurant.mainserver.user.application.UserProfileImageReadService
+import com.techtaurant.mainserver.user.application.UserProfileReadService
 import com.techtaurant.mainserver.user.application.UserReadService
 import com.techtaurant.mainserver.user.dto.UserFollowCountResponse
 import com.techtaurant.mainserver.user.dto.UserFollowListItemResponse
 import com.techtaurant.mainserver.user.dto.UserProfileImageResponse
+import com.techtaurant.mainserver.user.dto.UserProfileResponse
 import com.techtaurant.mainserver.user.dto.UserResponse
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
@@ -36,6 +39,7 @@ class UserOpenApiController(
     private val userFollowService: UserFollowService,
     private val postListReadService: PostListReadService,
     private val userProfileImageReadService: UserProfileImageReadService,
+    private val userProfileReadService: UserProfileReadService,
 ) : UserOpenApiControllerDocs {
     @ApiErrorResponses(includeValidationError = true)
     @GetMapping("/search")
@@ -51,6 +55,14 @@ class UserOpenApiController(
         @RequestParam @Size(max = 100) userIds: List<UUID>,
     ): ApiResponse<List<UserProfileImageResponse>> {
         return ApiResponse.ok(userProfileImageReadService.getUserProfileImages(userIds))
+    }
+
+    @GetMapping("/{userId}")
+    override fun getUserProfile(
+        @PathVariable userId: UUID,
+        @AuthenticationPrincipal viewerId: UUID?,
+    ): ApiResponse<UserProfileResponse> {
+        return ApiResponse.ok(userProfileReadService.getUserProfile(userId, viewerId))
     }
 
     @GetMapping("/{userId}/follow-counts")
@@ -82,6 +94,7 @@ class UserOpenApiController(
         @RequestParam(defaultValue = "ALL") period: PostPeriod,
         @RequestParam(defaultValue = "LATEST") sort: PostSortType,
         @RequestParam(required = false) categoryId: UUID?,
+        @RequestParam(required = false) publishTarget: PostPublishTarget?,
         @AuthenticationPrincipal currentUserId: UUID?,
     ): ApiResponse<CursorPageResponse<PostListItemResponse>> {
         return ApiResponse.ok(
@@ -92,6 +105,7 @@ class UserOpenApiController(
                 sortType = sort,
                 authorId = userId,
                 categoryId = categoryId,
+                publishTarget = publishTarget,
                 currentUserId = currentUserId,
             ),
         )

@@ -9,16 +9,17 @@ import com.techtaurant.mainserver.organization.dto.OrganizationResponse
 import com.techtaurant.mainserver.organization.dto.UserOrganizationResponse
 import com.techtaurant.mainserver.organization.dto.normalizeOrganizationName
 import com.techtaurant.mainserver.organization.entity.Organization
+import com.techtaurant.mainserver.organization.entity.OrganizationJoinRequest
 import com.techtaurant.mainserver.organization.entity.OrganizationMember
-import com.techtaurant.mainserver.organization.enums.OrganizationJoinRequestStatus
 import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationFollowRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationJoinRequestRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
 import com.techtaurant.mainserver.post.application.PostOrganizationResolver
-import com.techtaurant.mainserver.user.application.UserProfileImageReadService
-import com.techtaurant.mainserver.user.dto.UserProfileImageResponse
+import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
+import com.techtaurant.mainserver.user.application.UserSummaryReadService
+import com.techtaurant.mainserver.user.dto.UserSummaryResponse
 import com.techtaurant.mainserver.user.enums.UserStatus
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import org.springframework.stereotype.Service
@@ -33,9 +34,10 @@ class OrganizationReadService(
     private val organizationFollowRepository: OrganizationFollowRepository,
     private val organizationJoinRequestRepository: OrganizationJoinRequestRepository,
     private val attachmentService: AttachmentService,
-    private val userProfileImageReadService: UserProfileImageReadService,
+    private val userSummaryReadService: UserSummaryReadService,
     private val userRepository: UserRepository,
     private val postOrganizationResolver: PostOrganizationResolver,
+    private val postRepository: PostRepository,
 ) {
     @Transactional(readOnly = true)
     fun getOrganization(
@@ -43,21 +45,23 @@ class OrganizationReadService(
         viewerId: UUID?,
     ): OrganizationResponse {
         val organization = organizationRepository.getOrganization(organizationId)
+        val postCount = postRepository.countVisiblePostsByOrganizationIds(listOf(organizationId), viewerId).getValue(organizationId)
         val memberCount = organizationMemberRepository.countByOrganizationId(organizationId)
         val viewerRole = findViewerRole(organizationId, viewerId)
         val logoUrl = findLogoUrl(organization)
         val followerCount = organizationFollowRepository.countByOrganizationId(organizationId)
         val isFollowing = isViewerFollowing(organizationId, viewerId)
-        val viewerJoinRequestStatus = findViewerJoinRequestStatus(organizationId, viewerId)
+        val viewerPendingJoinRequest = findViewerPendingJoinRequest(organizationId, viewerId)
 
         return OrganizationResponse.from(
             organization = organization,
             logoUrl = logoUrl,
+            postCount = postCount,
             memberCount = memberCount,
             viewerRole = viewerRole,
             followerCount = followerCount,
             isFollowing = isFollowing,
-            viewerJoinRequestStatus = viewerJoinRequestStatus,
+            viewerPendingJoinRequest = viewerPendingJoinRequest,
         )
     }
 
@@ -66,10 +70,9 @@ class OrganizationReadService(
         organizationRepository.getOrganization(organizationId)
 
         val members = organizationMemberRepository.findAllByOrganizationId(organizationId)
-        val userIds = members.map { it.user.id!! }
-        val profileByUserId = userProfileImageReadService.getUserProfileImages(userIds).associateBy { it.userId }
+        val userSummaryByUserId = userSummaryReadService.getUserSummaries(members.map { it.user.id!! })
 
-        return toMemberResponses(members = members, profileByUserId = profileByUserId)
+        return toMemberResponses(members = members, userSummaryByUserId = userSummaryByUserId)
     }
 
     // 관리자인 조직을 먼저 두고, 같은 역할 안에서는 가입한 순서를 유지한다.
@@ -98,14 +101,14 @@ class OrganizationReadService(
         return OrganizationNameAvailabilityResponse(isAvailable = !isTaken)
     }
 
-    // 멤버를 읽은 뒤 사용자가 삭제되면 멤버도 함께 지워지므로, 프로필을 찾지 못한 멤버는 목록에서 뺀다.
+    // 멤버를 읽은 뒤 사용자가 삭제되면 멤버도 함께 지워지므로, 사용자 요약을 찾지 못한 멤버는 목록에서 뺀다.
     private fun toMemberResponses(
         members: List<OrganizationMember>,
-        profileByUserId: Map<UUID, UserProfileImageResponse>,
+        userSummaryByUserId: Map<UUID, UserSummaryResponse>,
     ): List<OrganizationMemberResponse> =
         members.mapNotNull { member ->
-            val profile = profileByUserId[member.user.id!!] ?: return@mapNotNull null
-            OrganizationMemberResponse.from(member = member, profile = profile)
+            val user = userSummaryByUserId[member.user.id!!] ?: return@mapNotNull null
+            OrganizationMemberResponse.from(member = member, user = user)
         }
 
     private fun findViewerRole(
@@ -132,16 +135,16 @@ class OrganizationReadService(
     }
 
     // 처리 기한이 지난 PENDING 요청은 다시 요청할 수 있으므로 대기 중으로 알리지 않는다.
-    private fun findViewerJoinRequestStatus(
+    private fun findViewerPendingJoinRequest(
         organizationId: UUID,
         viewerId: UUID?,
-    ): OrganizationJoinRequestStatus? {
+    ): OrganizationJoinRequest? {
         if (viewerId == null) {
             return null
         }
 
         val joinRequest = organizationJoinRequestRepository.findPendingByOrganizationIdAndRequesterUserId(organizationId, viewerId)
-        return joinRequest?.takeIf { it.isPendingAt(Instant.now()) }?.status
+        return joinRequest?.takeIf { it.isPendingAt(Instant.now()) }
     }
 
     private fun findLogoUrl(organization: Organization): String? {

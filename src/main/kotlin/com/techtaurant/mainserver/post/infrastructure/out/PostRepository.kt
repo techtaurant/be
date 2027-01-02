@@ -2,9 +2,11 @@ package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.techtaurant.mainserver.post.application.PostWithSortValue
 import com.techtaurant.mainserver.post.dto.PostCursor
+import com.techtaurant.mainserver.post.dto.PostForMessageSummary
 import com.techtaurant.mainserver.post.dto.PostForSitemap
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.PostPeriod
+import com.techtaurant.mainserver.post.entity.PostPublishTarget
 import com.techtaurant.mainserver.post.entity.PostSortType
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import java.time.Instant
@@ -114,6 +116,8 @@ interface PostRepository {
 
     fun existsById(id: UUID): Boolean
 
+    fun existsByIdForKeyShare(id: UUID): Boolean
+
     /**
      * 동적 조건으로 게시물 목록 조회
      *
@@ -128,6 +132,7 @@ interface PostRepository {
      * @param tagIds 태그 UUID 필터 (여러 개 전달 시 OR 조건)
      * @param keyword 제목 또는 본문 부분 일치 검색어 (null이면 미적용, 대소문자 무시)
      * @param organizationId 발행 조직 ID 필터 (null이면 미적용)
+     * @param publishTarget authorId 사용자의 발행 대상 필터 (null이면 미적용, statuses와 visibleToUserId 대신 viewerId에게 보이는 글만 조회)
      * @return 실제 정렬값을 포함한 게시물 목록
      */
     fun findPostsWithConditions(
@@ -143,13 +148,30 @@ interface PostRepository {
         viewerId: UUID? = null,
         keyword: String? = null,
         organizationId: UUID? = null,
+        publishTarget: PostPublishTarget? = null,
     ): List<PostWithSortValue>
+
+    fun countVisiblePostsByOrganizationIds(
+        organizationIds: List<UUID>,
+        viewerId: UUID?,
+    ): Map<UUID, Long>
+
+    fun countVisiblePostsByUserId(
+        userId: UUID,
+        viewerId: UUID?,
+    ): Map<PostPublishTarget, Long>
+
+    fun countVisiblePostsByTagId(
+        tagId: UUID,
+        viewerId: UUID?,
+    ): Long
 
     fun findPostDetailByIdForViewer(
         postId: UUID,
         viewerId: UUID?,
     ): Post?
 
+    /** 계정 삭제에 필요한 작성자의 글을 ID 오름차순으로 잠그고 같은 순서로 반환합니다. */
     fun findAllByAuthorId(authorId: UUID): List<Post>
 
     /**
@@ -209,6 +231,8 @@ interface PostRepository {
      */
     fun findPostByIdWithAuthorForUpdate(postId: UUID): Post?
 
+    fun findPostByIdWithAuthorForNoKeyUpdate(postId: UUID): Post?
+
     /**
      * 사이트맵에 필요한 PUBLISHED 게시글 ID와 실제 수정 시각만 ID 순서로 조회합니다.
      * 본문과 연관 엔티티는 조회하지 않으며, 마지막 ID 이후를 청크 단위로 반환합니다.
@@ -222,6 +246,12 @@ interface PostRepository {
     ): List<PostForSitemap>
 
     /**
+     * 메시지에 실을 글 요약에 필요한 값만 조회합니다. 상태와 관계없이 조회하며, 볼 수 있는 글인지는 호출부가 확인합니다.
+     * 본문은 통째로 읽지 않고 앞부분, 글자 수, 본문에 나온 순서대로의 첨부 ID만 읽습니다.
+     */
+    fun findPostsForMessageSummary(postIds: Collection<UUID>): List<PostForMessageSummary>
+
+    /**
      * 공개 가능한 게시물 목록을 ID 목록으로 조회합니다.
      *
      * @param postIds 게시물 ID 목록
@@ -230,7 +260,7 @@ interface PostRepository {
     fun findPublishedPostsByIdIn(postIds: List<UUID>): List<Post>
 
     /**
-     * 보관 기간이 지난 DRAFT 게시물 목록을 조회합니다.
+     * 보관 기간이 지난 DRAFT 게시물을 ID 오름차순으로 잠그고 같은 순서로 반환합니다.
      *
      * @param before 기준 시각 (이 시각 이전에 수정된 DRAFT 반환)
      * @param limit 조회 개수

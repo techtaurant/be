@@ -25,10 +25,11 @@ interface AdminCompanyControllerDocs {
         [
             ApiErrorCodeResponse(JwtStatus::class, ["AUTHENTICATION_REQUIRED", "ACCESS_DENIED"]),
             ApiErrorCodeResponse(UserStatus::class, ["USER_NAME_ALREADY_EXISTS"]),
-            ApiErrorCodeResponse(DefaultStatus::class, ["BAD_REQUEST", "UNKNOWN_EXCEPTION"]),
+            ApiErrorCodeResponse(DefaultStatus::class, ["BAD_REQUEST", "NOT_FOUND", "UNKNOWN_EXCEPTION"]),
         ],
     )
     fun createCompany(
+        @Parameter(hidden = true) userId: UUID,
         @Valid request: CreateCompanyRequest,
     ): ApiResponse<CompanyResponse>
 
@@ -62,7 +63,7 @@ interface AdminCompanyControllerDocs {
     @Operation(
         summary = "회사 삭제",
         description =
-            "관리자가 COMPANY 사용자를 삭제합니다. 이 admin company 삭제 동작에서만 회사가 연결한 Link 자체와 해당 Link의 모든 user_links 관계를 함께 삭제합니다.",
+            "회사를 삭제하면 등록자가 없는 회사 링크와 그 저장 기록을 삭제합니다. 사용자가 등록한 링크는 회사 연결만 끊고 다른 사용자의 저장은 유지합니다.",
     )
     @SwaggerApiResponse(responseCode = "204", description = "회사 삭제 성공")
     @ApiErrorCodeResponses(

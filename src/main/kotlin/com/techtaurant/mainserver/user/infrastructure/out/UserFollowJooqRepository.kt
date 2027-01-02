@@ -3,12 +3,11 @@ package com.techtaurant.mainserver.user.infrastructure.out
 import com.github.f4b6a3.uuid.UuidCreator
 import com.techtaurant.mainserver.jooq.tables.UserFollows.Companion.USER_FOLLOWS
 import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
-import com.techtaurant.mainserver.jooq.tables.records.UsersRecord
-import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.entity.UserFollow
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record
+import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import java.time.Instant
 import java.time.ZoneOffset
@@ -64,6 +63,18 @@ class UserFollowJooqRepository(
 
     override fun countByFollowingId(followingId: UUID): Long =
         dsl.fetchCount(USER_FOLLOWS, USER_FOLLOWS.FOLLOWING_ID.eq(followingId)).toLong()
+
+    override fun countByFollowingIds(followingIds: Collection<UUID>): Map<UUID, Long> {
+        if (followingIds.isEmpty()) {
+            return emptyMap()
+        }
+        return dsl.select(USER_FOLLOWS.FOLLOWING_ID, DSL.count())
+            .from(USER_FOLLOWS)
+            .where(USER_FOLLOWS.FOLLOWING_ID.`in`(followingIds))
+            .groupBy(USER_FOLLOWS.FOLLOWING_ID)
+            .fetch()
+            .associate { it.value1()!! to it.value2().toLong() }
+    }
 
     override fun findAllByFollowerIdOrderByCreatedAtDesc(followerId: UUID): List<UserFollow> =
         fetchUserFollows(USER_FOLLOWS.FOLLOWER_ID.eq(followerId), USER_FOLLOWS.CREATED_AT_UTC.desc())
@@ -130,19 +141,4 @@ class UserFollowJooqRepository(
             updatedAt = requireNotNull(followRecord.updatedAtUtc).toInstant()
         }
     }
-
-    private fun UsersRecord.toUser(): User =
-        User(
-            name = requireNotNull(name),
-            email = requireNotNull(email),
-            provider = requireNotNull(provider),
-            identifier = requireNotNull(identifier),
-            role = requireNotNull(role),
-            profileImageUrl = profileImageUrl.orEmpty(),
-            serviceProfileImageAttachmentId = serviceProfileImageAttachmentId,
-        ).apply {
-            id = requireNotNull(this@toUser.id)
-            createdAt = requireNotNull(createdAtUtc).toInstant()
-            updatedAt = requireNotNull(updatedAtUtc).toInstant()
-        }
 }

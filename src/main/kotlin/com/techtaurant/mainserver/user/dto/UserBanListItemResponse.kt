@@ -11,6 +11,8 @@ data class UserBanListItemResponse(
     val userId: UUID,
     @field:Schema(description = "차단 대상 사용자 이름")
     val name: String,
+    @field:Schema(description = "@를 뺀 차단 대상 사용자 아이디", example = "hana.dev", requiredMode = Schema.RequiredMode.REQUIRED)
+    val handle: String,
     @field:Schema(description = "차단 대상 사용자 프로필 이미지 URL", nullable = true)
     val profileImageUrl: String?,
     @field:Schema(description = "차단 시각")
@@ -24,6 +26,7 @@ data class UserBanListItemResponse(
             UserBanListItemResponse(
                 userId = userBan.bannedUser.id!!,
                 name = userBan.bannedUser.name,
+                handle = requireNotNull(userBan.bannedUser.handle),
                 profileImageUrl = profileImageUrl,
                 bannedAt = userBan.createdAt,
             )

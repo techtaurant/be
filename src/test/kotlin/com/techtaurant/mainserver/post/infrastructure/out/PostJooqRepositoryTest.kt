@@ -1,6 +1,8 @@
 package com.techtaurant.mainserver.post.infrastructure.out
 
 import com.techtaurant.mainserver.base.IntegrationTest
+import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
+import com.techtaurant.mainserver.organization.saveTestOrganization
 import com.techtaurant.mainserver.post.dto.PostCursor
 import com.techtaurant.mainserver.post.entity.Category
 import com.techtaurant.mainserver.post.entity.Post
@@ -52,6 +54,9 @@ class PostJooqRepositoryTest : IntegrationTest() {
     private lateinit var tagRepository: TagRepository
 
     @Autowired
+    private lateinit var organizationRepository: OrganizationRepository
+
+    @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
 
     private lateinit var userA: User
@@ -97,6 +102,41 @@ class PostJooqRepositoryTest : IntegrationTest() {
             )
     }
 
+    @Test
+    @DisplayName("조직 여러 개의 보이는 게시물 수를 한 번에 세고 게시물이 없는 조직은 0으로 돌려준다")
+    fun countVisiblePostsByOrganizationIds_multipleOrganizations_returnsCountPerOrganization() {
+        // Given
+        val organizationId = saveOrganization("첫 조직")
+        val otherOrganizationId = saveOrganization("둘째 조직")
+        val emptyOrganizationId = saveOrganization("글 없는 조직")
+        userBanRepository.save(UserBan(user = userA, bannedUser = userB))
+        saveOrganizationPost(organizationId, userA, PostStatusEnum.PUBLISHED)
+        saveOrganizationPost(organizationId, userA, PostStatusEnum.PRIVATE)
+        saveOrganizationPost(organizationId, userA, PostStatusEnum.DRAFT)
+        saveOrganizationPost(organizationId, userB, PostStatusEnum.PUBLISHED)
+        saveOrganizationPost(otherOrganizationId, userA, PostStatusEnum.PUBLISHED)
+
+        // When
+        val postCounts =
+            postRepository.countVisiblePostsByOrganizationIds(
+                organizationIds = listOf(organizationId, otherOrganizationId, emptyOrganizationId),
+                viewerId = userA.id,
+            )
+
+        // Then
+        assertThat(postCounts).isEqualTo(mapOf(organizationId to 2L, otherOrganizationId to 1L, emptyOrganizationId to 0L))
+    }
+
+    private fun saveOrganization(name: String): UUID = requireNotNull(organizationRepository.saveTestOrganization(name = name).id)
+
+    private fun saveOrganizationPost(
+        organizationId: UUID,
+        author: User,
+        status: PostStatusEnum,
+    ) {
+        postRepository.save(Post(title = "게시물", content = "내용", author = author, status = status, organizationId = organizationId))
+    }
+
     private fun createPost(
         author: User,
         status: PostStatusEnum = PostStatusEnum.PUBLISHED,
@@ -115,6 +155,22 @@ class PostJooqRepositoryTest : IntegrationTest() {
                 viewCount = viewCount,
                 likeCount = likeCount,
                 commentCount = commentCount,
+            ),
+        )
+
+    private fun createCategory(
+        path: String,
+        parent: Category? = null,
+        organizationId: UUID? = null,
+    ): Category =
+        categoryRepository.save(
+            Category(
+                user = userA.takeIf { organizationId == null },
+                name = path.substringAfterLast("/"),
+                path = path,
+                depth = path.split("/").size,
+                parent = parent,
+                organizationId = organizationId,
             ),
         )
 
@@ -392,6 +448,90 @@ class PostJooqRepositoryTest : IntegrationTest() {
 
             // then
             assertThat(result).hasSize(2)
+        }
+
+        @Test
+        @DisplayName("조직 카테고리로 거르면 다른 조직과 개인의 같은 경로 글은 빼고 그 조직의 하위 카테고리 글만 반환한다")
+        fun findPostsWithConditions_samePathOfOtherOwners_returnsOnlySelectedOwnerPosts() {
+            // given
+            val organizationId = organizationRepository.saveTestOrganization().id!!
+            val otherOrganizationId = organizationRepository.saveTestOrganization(name = "다른 조직").id!!
+            val javaCategory = createCategory("java", organizationId = organizationId)
+            val springCategory = createCategory("java/spring", parent = javaCategory, organizationId = organizationId)
+            val otherJavaCategory = createCategory("java", organizationId = otherOrganizationId)
+            val otherSpringCategory = createCategory("java/spring", parent = otherJavaCategory, organizationId = otherOrganizationId)
+            val personalSpringCategory = createCategory("java/spring", parent = createCategory("java"))
+            val organizationPost = createPost(userA, postCategory = springCategory)
+            createPost(userA, postCategory = otherSpringCategory)
+            createPost(userA, postCategory = personalSpringCategory)
+
+            // when
+            val result =
+                postRepository.findPostsWithConditions(
+                    cursor = null,
+                    size = 10,
+                    period = PostPeriod.ALL,
+                    sortType = PostSortType.LATEST,
+                    categoryId = javaCategory.id!!,
+                )
+
+            // then
+            assertThat(result).extracting("id").containsExactly(organizationPost.id)
+        }
+
+        @Test
+        @DisplayName("사용자 글을 카테고리와 기간 추천순으로 조회하면 하위 카테고리 글도 추천 수 순서에 맞게 반환한다")
+        fun findPostsWithConditions_likePeriodRankingWithCategoryId_ranksDescendantCategoryPosts() {
+            // given
+            val javaCategory = createCategory("java")
+            val springCategory = createCategory("java/spring", parent = javaCategory)
+            val mostLikedSpringPost = createPost(userA, postCategory = springCategory)
+            createDailyStats(mostLikedSpringPost, daysAgo = 0, likeCount = 5)
+            val javaPost = createPost(userA, postCategory = javaCategory)
+            createDailyStats(javaPost, daysAgo = 0, likeCount = 3)
+            val leastLikedSpringPost = createPost(userA, postCategory = springCategory)
+            createDailyStats(leastLikedSpringPost, daysAgo = 1, likeCount = 1)
+
+            // when
+            val result =
+                postRepository.findPostsWithConditions(
+                    cursor = null,
+                    size = 10,
+                    period = PostPeriod.WEEK,
+                    sortType = PostSortType.LIKE,
+                    authorId = userA.id!!,
+                    categoryId = javaCategory.id!!,
+                )
+
+            // then
+            assertThat(result).extracting("id").containsExactly(
+                mostLikedSpringPost.id,
+                javaPost.id,
+                leastLikedSpringPost.id,
+            )
+        }
+
+        @Test
+        @DisplayName("경로에 밑줄이 든 카테고리로 거르면 밑줄 자리만 다른 카테고리의 하위 글은 반환하지 않는다")
+        fun findPostsWithConditions_categoryPathWithUnderscore_doesNotMatchAsWildcard() {
+            // given
+            val underscoreCategory = createCategory("a_b")
+            val similarChildCategory = createCategory("axb/c", parent = createCategory("axb"))
+            val underscorePost = createPost(userA, postCategory = underscoreCategory)
+            createPost(userA, postCategory = similarChildCategory)
+
+            // when
+            val result =
+                postRepository.findPostsWithConditions(
+                    cursor = null,
+                    size = 10,
+                    period = PostPeriod.ALL,
+                    sortType = PostSortType.LATEST,
+                    categoryId = underscoreCategory.id!!,
+                )
+
+            // then
+            assertThat(result).extracting("id").containsExactly(underscorePost.id)
         }
     }
 

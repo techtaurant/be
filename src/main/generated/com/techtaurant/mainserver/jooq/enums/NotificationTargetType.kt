@@ -20,7 +20,11 @@ enum class NotificationTargetType(@get:JvmName("literal") public val literal: St
     POST("POST"),
     COMMENT("COMMENT"),
     ORGANIZATION("ORGANIZATION"),
-    SERIES("SERIES");
+    SERIES("SERIES"),
+    MESSAGE("MESSAGE"),
+    ORGANIZATION_INVITE("ORGANIZATION_INVITE"),
+    ORGANIZATION_JOIN_REQUEST("ORGANIZATION_JOIN_REQUEST"),
+    REVIEW_DRAFT("REVIEW_DRAFT");
     override fun getCatalog(): Catalog? = schema.catalog
     override fun getSchema(): Schema = Public.PUBLIC
     override fun getName(): String = "notification_target_type"

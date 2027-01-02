@@ -1,12 +1,13 @@
 package com.techtaurant.mainserver.series.infrastructure.out
 
+import com.techtaurant.mainserver.common.jooq.containsIgnoreCase
 import com.techtaurant.mainserver.common.lexorank.LexoRank
 import com.techtaurant.mainserver.jooq.tables.PostCoauthors.Companion.POST_COAUTHORS
 import com.techtaurant.mainserver.jooq.tables.Posts.Companion.POSTS
 import com.techtaurant.mainserver.jooq.tables.SeriesPosts.Companion.SERIES_POSTS
-import com.techtaurant.mainserver.jooq.tables.UserBans.Companion.USER_BANS
 import com.techtaurant.mainserver.jooq.tables.Users.Companion.USERS
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.post.infrastructure.out.visibleToViewerCondition
 import com.techtaurant.mainserver.series.dto.SeriesCandidatePostResponse
 import com.techtaurant.mainserver.series.entity.Series
 import org.jooq.Condition
@@ -89,18 +90,11 @@ class SeriesPostJooqRepository(
         if (seriesIds.isEmpty()) {
             return emptyList()
         }
-        val conditions = mutableListOf(SERIES_POSTS.SERIES_ID.`in`(seriesIds), visibleToViewerCondition(viewerId))
-        viewerId?.let { userId ->
-            conditions +=
-                DSL.notExists(
-                    DSL.selectOne().from(USER_BANS).where(USER_BANS.USER_ID.eq(userId)).and(USER_BANS.BANNED_USER_ID.eq(POSTS.AUTHOR_ID)),
-                )
-        }
-
         return dsl.select(SERIES_POSTS.SERIES_ID, SERIES_POSTS.POST_ID, SERIES_POSTS.RANK, POSTS.CREATED_AT_UTC)
             .from(SERIES_POSTS)
             .join(POSTS).on(POSTS.ID.eq(SERIES_POSTS.POST_ID))
-            .where(conditions)
+            .where(SERIES_POSTS.SERIES_ID.`in`(seriesIds))
+            .and(visibleToViewerCondition(viewerId))
             .orderBy(SERIES_POSTS.SERIES_ID, SERIES_POSTS.RANK, SERIES_POSTS.POST_ID)
             .fetch { record ->
                 VisibleSeriesPostProjection(
@@ -112,6 +106,30 @@ class SeriesPostJooqRepository(
             }
     }
 
+    override fun findVisibleNavigationPostsBySeriesIds(
+        seriesIds: Collection<UUID>,
+        viewerId: UUID?,
+    ): List<VisibleSeriesNavigationPostProjection> {
+        if (seriesIds.isEmpty()) {
+            return emptyList()
+        }
+        return dsl.select(SERIES_POSTS.SERIES_ID, SERIES_POSTS.POST_ID, POSTS.TITLE, POSTS.CREATED_AT_UTC, DSL.charLength(POSTS.CONTENT))
+            .from(SERIES_POSTS)
+            .join(POSTS).on(POSTS.ID.eq(SERIES_POSTS.POST_ID))
+            .where(SERIES_POSTS.SERIES_ID.`in`(seriesIds))
+            .and(visibleToViewerCondition(viewerId))
+            .orderBy(SERIES_POSTS.SERIES_ID, SERIES_POSTS.RANK, SERIES_POSTS.POST_ID)
+            .fetch { record ->
+                VisibleSeriesNavigationPostProjection(
+                    seriesId = requireNotNull(record.value1()),
+                    postId = requireNotNull(record.value2()),
+                    title = requireNotNull(record.value3()),
+                    postCreatedAt = requireNotNull(record.value4()).toInstant(),
+                    characterCount = requireNotNull(record.value5()),
+                )
+            }
+    }
+
     override fun deletePost(
         seriesId: UUID,
         postId: UUID,
@@ -119,6 +137,11 @@ class SeriesPostJooqRepository(
         dsl.deleteFrom(SERIES_POSTS)
             .where(SERIES_POSTS.SERIES_ID.eq(seriesId))
             .and(SERIES_POSTS.POST_ID.eq(postId))
+            .execute()
+
+    override fun deleteByPostId(postId: UUID): Int =
+        dsl.deleteFrom(SERIES_POSTS)
+            .where(SERIES_POSTS.POST_ID.eq(postId))
             .execute()
 
     override fun findCandidatePosts(
@@ -136,7 +159,7 @@ class SeriesPostJooqRepository(
             )
         val publishedCondition = POSTS.STATUS.eq(PostStatusEnum.PUBLISHED)
         val conditions = mutableListOf(publishedCondition, ownerPostCondition(series))
-        titleKeyword?.let { conditions += DSL.lower(POSTS.TITLE).like("%${escapeLikeWildcards(it.lowercase())}%", LIKE_ESCAPE_CHAR) }
+        titleKeyword?.let { conditions += containsIgnoreCase(POSTS.TITLE, it) }
 
         return dsl.select(POSTS.ID, POSTS.TITLE, USERS.ID, USERS.NAME, POSTS.CREATED_AT_UTC, alreadyInSeries, otherSeriesCount)
             .from(POSTS)
@@ -168,26 +191,5 @@ class SeriesPostJooqRepository(
                 DSL.selectOne().from(POST_COAUTHORS).where(POST_COAUTHORS.POST_ID.eq(POSTS.ID)).and(POST_COAUTHORS.USER_ID.eq(creatorId)),
             )
         return POSTS.AUTHOR_ID.eq(creatorId).or(isOwnerCoauthor).and(POSTS.ORGANIZATION_ID.isNull)
-    }
-
-    // 담긴 뒤 비공개로 바뀐 글은 쓴 사람에게만 보이고, 임시 저장 글은 누구에게도 보이지 않는다.
-    private fun visibleToViewerCondition(viewerId: UUID?): Condition {
-        val publishedCondition = POSTS.STATUS.eq(PostStatusEnum.PUBLISHED)
-        if (viewerId == null) {
-            return publishedCondition
-        }
-        return publishedCondition.or(
-            POSTS.AUTHOR_ID.eq(viewerId).and(POSTS.STATUS.eq(PostStatusEnum.PRIVATE)),
-        )
-    }
-
-    // 검색어에 든 LIKE 와일드카드를 글자 그대로 찾도록 이스케이프한다. 역슬래시를 먼저 바꿔야 이중 이스케이프를 피한다.
-    private fun escapeLikeWildcards(keyword: String): String =
-        keyword.replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_")
-
-    companion object {
-        private const val LIKE_ESCAPE_CHAR = '\\'
     }
 }

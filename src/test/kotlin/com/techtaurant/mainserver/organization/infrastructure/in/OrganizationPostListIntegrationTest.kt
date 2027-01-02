@@ -21,6 +21,8 @@ import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
 import io.restassured.http.ContentType
 import io.restassured.response.ValidatableResponse
 import org.hamcrest.Matchers.contains
+import org.hamcrest.Matchers.containsInAnyOrder
+import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.nullValue
 import org.jooq.DSLContext
@@ -114,6 +116,75 @@ class OrganizationPostListIntegrationTest : IntegrationTest() {
                 .path<String>("data.nextCursor")
         getOrganizationPosts(organization.id!!, viewer = null, "categoryId" to categoryId, "size" to 2, "cursor" to nextCursor)
             .body("data.content.id", contains(oldCategoryPostId.toString()))
+            .body("data.hasNext", equalTo(false))
+    }
+
+    @Test
+    @DisplayName("상위 카테고리로 거르면 하위 카테고리 글까지 주고 이름이 비슷한 카테고리 글은 주지 않는다")
+    fun getOrganizationPosts_parentCategory_includesDescendantCategoryPosts() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val author = saveMember(organization)
+        val javaCategoryId = dsl.saveTestOrganizationCategory(requireNotNull(organization.id), "java")
+        val javaPostId = createPost(author, organization.id, categoryPath = "java")
+        val springPostId = createPost(author, organization.id, categoryPath = "java/spring")
+        createPost(author, organization.id, categoryPath = "java2")
+
+        // When & Then
+        getOrganizationPosts(organization.id!!, viewer = null, "categoryId" to javaCategoryId)
+            .body("data.content.id", containsInAnyOrder(javaPostId.toString(), springPostId.toString()))
+    }
+
+    @Test
+    @DisplayName("없는 카테고리나 경로가 같은 다른 조직의 카테고리로 거르면 빈 목록을 준다")
+    fun getOrganizationPosts_missingOrOtherOwnersCategory_returnsEmptyList() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        createPost(saveMember(organization), organization.id, categoryPath = "java")
+        val otherOrganization = organizationRepository.saveTestOrganization(name = "다른 조직")
+        val otherOwnersCategoryId = dsl.saveTestOrganizationCategory(requireNotNull(otherOrganization.id), "java")
+
+        // When & Then
+        listOf(UUID.randomUUID(), otherOwnersCategoryId).forEach { categoryId ->
+            getOrganizationPosts(organization.id!!, viewer = null, "categoryId" to categoryId)
+                .body("data.content", empty<Any>())
+        }
+    }
+
+    @Test
+    @DisplayName("글이 하위 카테고리에만 있어도 상위 카테고리로 거르면 그 글을 준다")
+    fun getOrganizationPosts_postsOnlyInDescendantCategory_returnsDescendantCategoryPosts() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val author = saveMember(organization)
+        val javaCategoryId = dsl.saveTestOrganizationCategory(requireNotNull(organization.id), "java")
+        val springPostId = createPost(author, organization.id, categoryPath = "java/spring")
+
+        // When & Then
+        getOrganizationPosts(organization.id!!, viewer = null, "categoryId" to javaCategoryId)
+            .body("data.content.id", contains(springPostId.toString()))
+    }
+
+    @Test
+    @DisplayName("하위 카테고리 글이 섞여도 다음 페이지를 빠지거나 겹치는 글 없이 이어 준다")
+    fun getOrganizationPosts_descendantCategoryPostsWithCursor_continuesWithoutGapOrDuplicate() {
+        // Given
+        val organization = organizationRepository.saveTestOrganization()
+        val author = saveMember(organization)
+        val javaCategoryId = dsl.saveTestOrganizationCategory(requireNotNull(organization.id), "java")
+        val oldestSpringPostId = createPost(author, organization.id, categoryPath = "java/spring")
+        val javaPostId = createPost(author, organization.id, categoryPath = "java")
+        val latestSpringPostId = createPost(author, organization.id, categoryPath = "java/spring")
+
+        // When & Then
+        val nextCursor =
+            getOrganizationPosts(organization.id!!, viewer = null, "categoryId" to javaCategoryId, "size" to 2)
+                .body("data.content.id", contains(latestSpringPostId.toString(), javaPostId.toString()))
+                .body("data.hasNext", equalTo(true))
+                .extract()
+                .path<String>("data.nextCursor")
+        getOrganizationPosts(organization.id!!, viewer = null, "categoryId" to javaCategoryId, "size" to 2, "cursor" to nextCursor)
+            .body("data.content.id", contains(oldestSpringPostId.toString()))
             .body("data.hasNext", equalTo(false))
     }
 

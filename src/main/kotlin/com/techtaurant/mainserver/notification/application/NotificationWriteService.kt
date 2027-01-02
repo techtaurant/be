@@ -1,8 +1,11 @@
 package com.techtaurant.mainserver.notification.application
 
+import com.techtaurant.mainserver.notification.entity.Notification
 import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.notification.enums.NotificationType
+import com.techtaurant.mainserver.notification.infrastructure.out.NotificationRecipientRepository
 import com.techtaurant.mainserver.notification.infrastructure.out.NotificationRepository
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -12,6 +15,8 @@ import java.util.UUID
 class NotificationWriteService(
     private val notificationRepository: NotificationRepository,
     private val notificationCreator: NotificationCreator,
+    private val notificationRecipientRepository: NotificationRecipientRepository,
+    private val eventPublisher: ApplicationEventPublisher,
 ) {
     @Transactional
     fun createPostCommentNotification(
@@ -161,6 +166,20 @@ class NotificationWriteService(
         )
 
     @Transactional
+    fun deleteNotificationsByTargets(
+        targetType: NotificationTargetType,
+        targetIds: Collection<UUID>,
+    ) {
+        if (targetIds.isEmpty()) return
+
+        val recipientUserIds = notificationRecipientRepository.findUnreadRecipientUserIdsByTargetsForUpdate(targetType, targetIds)
+        notificationRepository.deleteByTargets(targetType, targetIds)
+        if (recipientUserIds.isNotEmpty()) {
+            eventPublisher.publishEvent(NotificationUnreadCountChangedEvent(recipientUserIds))
+        }
+    }
+
+    @Transactional
     fun deletePostLikeNotification(
         actorUserId: UUID,
         postId: UUID,
@@ -185,9 +204,17 @@ class NotificationWriteService(
         val notifications =
             notificationRepository.findAllByTypeAndActorAndTarget(type, actorUserId, targetType, targetId)
         if (notifications.isNotEmpty()) {
+            val recipientUserIds = getRecipientUserIds(notifications)
             notificationRepository.deleteAll(notifications)
+            eventPublisher.publishEvent(NotificationUnreadCountChangedEvent(recipientUserIds))
         }
     }
+
+    private fun getRecipientUserIds(notifications: List<Notification>): Set<UUID> =
+        notifications
+            .flatMap { notificationRecipientRepository.findAllByNotificationIdOrderByCreatedAtAsc(it.id!!) }
+            .map { it.recipientUser.id!! }
+            .toSet()
 
     private fun createActorOrganizationNotification(
         type: NotificationType,

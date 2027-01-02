@@ -20,8 +20,7 @@ import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationIn
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationJoinRequestRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
-import com.techtaurant.mainserver.user.application.UserProfileImageReadService
-import com.techtaurant.mainserver.user.application.UserReadService
+import com.techtaurant.mainserver.user.application.UserSummaryReadService
 import com.techtaurant.mainserver.user.entity.User
 import com.techtaurant.mainserver.user.enums.UserStatus
 import com.techtaurant.mainserver.user.infrastructure.out.UserRepository
@@ -38,8 +37,7 @@ class OrganizationInviteService(
     private val organizationInviteRepository: OrganizationInviteRepository,
     private val organizationJoinRequestRepository: OrganizationJoinRequestRepository,
     private val userRepository: UserRepository,
-    private val userReadService: UserReadService,
-    private val userProfileImageReadService: UserProfileImageReadService,
+    private val userSummaryReadService: UserSummaryReadService,
     private val notificationWriteService: NotificationWriteService,
 ) {
     // 같은 조직의 초대 보내기를 조직 행 잠금으로 줄 세운다.
@@ -85,14 +83,14 @@ class OrganizationInviteService(
         organizationMemberRepository.validateAdmin(organizationId, userId)
 
         val pendingInvites = findPendingInvites(organizationId)
-        val profileUserIds = pendingInvites.flatMap { listOf(it.invitee.id!!, it.inviter.id!!) }
-        val profileByUserId = userProfileImageReadService.getUserProfileImages(profileUserIds).associateBy { it.userId }
+        val inviteeAndInviterUserIds = pendingInvites.flatMap { listOf(it.invitee.id!!, it.inviter.id!!) }
+        val userSummaryByUserId = userSummaryReadService.getUserSummaries(inviteeAndInviterUserIds)
 
-        // 초대를 읽은 뒤 사용자가 삭제되면 초대도 함께 지워지므로, 프로필을 찾지 못한 초대는 목록에서 뺀다.
+        // 초대를 읽은 뒤 사용자가 삭제되면 초대도 함께 지워지므로, 사용자 요약을 찾지 못한 초대는 목록에서 뺀다.
         return pendingInvites.mapNotNull { invite ->
-            val inviteeProfile = profileByUserId[invite.invitee.id!!] ?: return@mapNotNull null
-            val inviterProfile = profileByUserId[invite.inviter.id!!] ?: return@mapNotNull null
-            OrganizationInviteResponse.from(invite = invite, inviteeProfile = inviteeProfile, inviterProfile = inviterProfile)
+            val invitee = userSummaryByUserId[invite.invitee.id!!] ?: return@mapNotNull null
+            val inviter = userSummaryByUserId[invite.inviter.id!!] ?: return@mapNotNull null
+            OrganizationInviteResponse.from(invite = invite, invitee = invitee, inviter = inviter)
         }
     }
 
@@ -119,23 +117,28 @@ class OrganizationInviteService(
     fun getInviteCandidates(
         userId: UUID,
         organizationId: UUID,
-        name: String,
+        keyword: String,
     ): List<OrganizationInviteCandidateResponse> {
         organizationRepository.getOrganization(organizationId)
         organizationMemberRepository.validateAdmin(organizationId, userId)
 
-        val users = userReadService.searchByName(name)
+        val candidateUserIds = userRepository.findAllByNameOrHandleContaining(keyword, INVITE_CANDIDATE_LIMIT).map { it.id!! }
+        val userSummaryByUserId = userSummaryReadService.getUserSummaries(candidateUserIds)
         val memberUserIds = findMemberUserIds(organizationId)
         val pendingInviteeUserIds = findPendingInvites(organizationId).map { it.invitee.id!! }.toSet()
+        val pendingRequesterUserIds = findPendingRequesterUserIds(organizationId)
 
-        return users.map { user ->
+        // 후보를 찾은 뒤 사용자가 삭제되면 사용자 요약을 찾지 못하므로 목록에서 뺀다.
+        return candidateUserIds.mapNotNull { candidateUserId ->
+            val user = userSummaryByUserId[candidateUserId] ?: return@mapNotNull null
             val state =
-                when (user.id) {
+                when (candidateUserId) {
                     in memberUserIds -> OrganizationInviteCandidateState.ALREADY_MEMBER
                     in pendingInviteeUserIds -> OrganizationInviteCandidateState.ALREADY_INVITED
+                    in pendingRequesterUserIds -> OrganizationInviteCandidateState.ALREADY_REQUESTED
                     else -> OrganizationInviteCandidateState.INVITABLE
                 }
-            OrganizationInviteCandidateResponse(userId = user.id, name = user.name, profileImageUrl = user.profileImageUrl, state = state)
+            OrganizationInviteCandidateResponse(user = user, state = state)
         }
     }
 
@@ -147,14 +150,13 @@ class OrganizationInviteService(
                 .filter { it.isPendingAt(now) }
         val organizationById =
             organizationRepository.findAllByIdIn(pendingInvites.map { it.organization.id!! }.toSet()).associateBy { it.id!! }
-        val inviterProfileByUserId =
-            userProfileImageReadService.getUserProfileImages(pendingInvites.map { it.inviter.id!! }).associateBy { it.userId }
+        val inviterSummaryByUserId = userSummaryReadService.getUserSummaries(pendingInvites.map { it.inviter.id!! })
 
         // 초대를 읽은 뒤 조직이나 초대한 사용자가 삭제되면 초대도 함께 지워지므로, 찾지 못한 초대는 목록에서 뺀다.
         return pendingInvites.mapNotNull { invite ->
             val organization = organizationById[invite.organization.id!!] ?: return@mapNotNull null
-            val inviterProfile = inviterProfileByUserId[invite.inviter.id!!] ?: return@mapNotNull null
-            ReceivedOrganizationInviteResponse.from(invite = invite, organization = organization, inviterProfile = inviterProfile)
+            val inviter = inviterSummaryByUserId[invite.inviter.id!!] ?: return@mapNotNull null
+            ReceivedOrganizationInviteResponse.from(invite = invite, organization = organization, inviter = inviter)
         }
     }
 
@@ -226,12 +228,15 @@ class OrganizationInviteService(
 
     // 없는 사용자 ID가 섞여 있으면 FK 위반(500)이 되므로, 초대를 하나도 만들지 않고 404로 끝낸다.
     private fun getUsers(userIds: List<UUID>): List<User> {
-        val userById = userRepository.findAllById(userIds).associateBy { it.id!! }
+        val userById = userRepository.findAllById(userIds).filterNot(User::isAgent).associateBy { it.id!! }
         return userIds.map { userById[it] ?: throw ApiException(UserStatus.USER_NOT_FOUND) }
     }
 
     private fun findMemberUserIds(organizationId: UUID): Set<UUID> =
         organizationMemberRepository.findAllByOrganizationId(organizationId).map { it.user.id!! }.toSet()
+
+    private fun findPendingRequesterUserIds(organizationId: UUID): Set<UUID> =
+        organizationJoinRequestRepository.findAllPendingByOrganizationId(organizationId, Instant.now()).map { it.requester.id!! }.toSet()
 
     private fun findPendingInvites(organizationId: UUID): List<OrganizationInvite> {
         val now = Instant.now()
@@ -286,5 +291,6 @@ class OrganizationInviteService(
 
     companion object {
         private val INVITE_VALID_DURATION: Duration = Duration.ofDays(7)
+        private const val INVITE_CANDIDATE_LIMIT = 20
     }
 }

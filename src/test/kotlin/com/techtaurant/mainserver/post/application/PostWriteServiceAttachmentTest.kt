@@ -4,6 +4,7 @@ import com.techtaurant.mainserver.attachment.application.AttachmentService
 import com.techtaurant.mainserver.attachment.enums.AttachmentReferenceType
 import com.techtaurant.mainserver.common.lock.DistributedLock
 import com.techtaurant.mainserver.notification.application.NotificationWriteService
+import com.techtaurant.mainserver.notification.enums.NotificationTargetType
 import com.techtaurant.mainserver.post.dto.CreatePostRequest
 import com.techtaurant.mainserver.post.dto.UpdatePostRequest
 import com.techtaurant.mainserver.post.entity.Post
@@ -55,6 +56,8 @@ class PostWriteServiceAttachmentTest {
             organizationFollowRepository = mockk(),
             postPermissionPolicy = PostPermissionPolicy(mockk(), emptyPostCoauthorRepository()),
             postCoauthorRepository = emptyPostCoauthorRepository(),
+            deletedPostRepository = mockk(relaxed = true),
+            postDraftSettingsRepository = mockk(relaxed = true),
             seriesPostService = mockk(),
         )
 
@@ -74,12 +77,12 @@ class PostWriteServiceAttachmentTest {
 
         every { userRepository.findById(author.id!!) } returns Optional.of(author)
         every { userFollowRepository.findFollowerIdsByFollowingId(author.id!!) } returns emptyList()
-        every { tagWriteService.resolveTags(any()) } returns emptySet()
-        every { attachmentService.claimTmpAttachments(any(), any(), any()) } just runs
-        every { attachmentService.confirmAttachmentsByIds(any(), any(), any()) } just runs
+        every { tagWriteService.resolveTags(any(), any()) } returns emptySet()
+        every { attachmentService.claimTmpAttachments(any(), any(), any(), any()) } just runs
+        every { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) } just runs
         every { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) } just runs
         every { attachmentService.deleteAttachmentsByReference(any(), any()) } just runs
-        every { postRepository.findPostByIdWithAuthorForUpdate(any()) } answers {
+        every { postRepository.findPostByIdWithAuthorForNoKeyUpdate(any()) } answers {
             postRepository.findPostByIdWithAuthor(firstArg())
         }
 
@@ -116,7 +119,7 @@ class PostWriteServiceAttachmentTest {
 
             // then
             assertThat(response.title).isEqualTo("수정 제목")
-            verify(exactly = 1) { postRepository.findPostByIdWithAuthorForUpdate(postId) }
+            verify(exactly = 1) { postRepository.findPostByIdWithAuthorForNoKeyUpdate(postId) }
         }
     }
 
@@ -154,6 +157,7 @@ class PostWriteServiceAttachmentTest {
             // then
             verify {
                 attachmentService.confirmAttachmentsByIds(
+                    author.id!!,
                     response.id,
                     AttachmentReferenceType.POST,
                     listOf(attachmentId, thumbnailAttachmentId),
@@ -190,7 +194,7 @@ class PostWriteServiceAttachmentTest {
 
             // then
             assertThat(savedPost?.thumbnailImage).isEqualTo(thumbnailAttachmentId)
-            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any()) }
+            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) }
         }
 
         @Test
@@ -212,6 +216,7 @@ class PostWriteServiceAttachmentTest {
             // then
             verify {
                 attachmentService.confirmAttachmentsByIds(
+                    author.id!!,
                     response.id,
                     AttachmentReferenceType.POST,
                     listOf(attachmentId),
@@ -239,6 +244,7 @@ class PostWriteServiceAttachmentTest {
             // then
             verify {
                 attachmentService.confirmAttachmentsByIds(
+                    author.id!!,
                     response.id,
                     AttachmentReferenceType.POST,
                     emptyList(),
@@ -264,6 +270,7 @@ class PostWriteServiceAttachmentTest {
             // then
             verify {
                 attachmentService.confirmAttachmentsByIds(
+                    author.id!!,
                     response.id,
                     AttachmentReferenceType.POST,
                     emptyList(),
@@ -347,6 +354,7 @@ class PostWriteServiceAttachmentTest {
             assertThat(post.thumbnailImage).isEqualTo(currentThumbnailAttachmentId)
             verify {
                 attachmentService.confirmAttachmentsByIds(
+                    author.id!!,
                     postId,
                     AttachmentReferenceType.POST,
                     listOf(remainingAttachmentId),
@@ -393,6 +401,7 @@ class PostWriteServiceAttachmentTest {
             // 나눠 호출하면 앞선 호출이 S3를 바꾼 뒤 뒤 호출의 검증이 실패할 수 있으므로 한 번에 넘긴다.
             verify(exactly = 1) {
                 attachmentService.confirmAttachmentsByIds(
+                    author.id!!,
                     postId,
                     AttachmentReferenceType.POST,
                     listOf(contentAttachmentId, thumbnailAttachmentId),
@@ -437,6 +446,7 @@ class PostWriteServiceAttachmentTest {
             // then
             verify {
                 attachmentService.confirmAttachmentsByIds(
+                    author.id!!,
                     postId,
                     AttachmentReferenceType.POST,
                     listOf(newAttachmentId),
@@ -489,6 +499,7 @@ class PostWriteServiceAttachmentTest {
             }
             verify {
                 attachmentService.confirmAttachmentsByIds(
+                    author.id!!,
                     postId,
                     AttachmentReferenceType.POST,
                     listOf(newAttachmentId),
@@ -525,6 +536,7 @@ class PostWriteServiceAttachmentTest {
             // then
             verify {
                 attachmentService.confirmAttachmentsByIds(
+                    author.id!!,
                     postId,
                     AttachmentReferenceType.POST,
                     emptyList(),
@@ -563,7 +575,7 @@ class PostWriteServiceAttachmentTest {
             )
 
             // then
-            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any()) }
+            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) }
             verify {
                 attachmentService.deleteOrphanedAttachmentsByIds(
                     postId,
@@ -601,7 +613,7 @@ class PostWriteServiceAttachmentTest {
             val response = postWriteService.updatePost(postId, request, author.id!!)
 
             // then
-            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any()) }
+            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) }
             verify {
                 attachmentService.deleteOrphanedAttachmentsByIds(
                     postId,
@@ -639,7 +651,7 @@ class PostWriteServiceAttachmentTest {
             )
 
             // then
-            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any()) }
+            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) }
             verify {
                 attachmentService.deleteOrphanedAttachmentsByIds(
                     postId,
@@ -686,7 +698,7 @@ class PostWriteServiceAttachmentTest {
         }
 
         @Test
-        @DisplayName("DRAFT 상태만 지정하면 생략한 첨부와 썸네일은 유지한다")
+        @DisplayName("DRAFT 게시물에 DRAFT 상태만 다시 보내면 생략한 첨부와 썸네일은 유지한다")
         fun updatePost_withDraftStatusOnly_keepsOmittedAttachmentsAndThumbnail() {
             // given
             val postId = UUID.randomUUID()
@@ -697,7 +709,7 @@ class PostWriteServiceAttachmentTest {
                     content = "기존 본문",
                     author = author,
                     thumbnailImage = currentThumbnailAttachmentId,
-                    status = PostStatusEnum.PUBLISHED,
+                    status = PostStatusEnum.DRAFT,
                 ).apply { id = postId }
 
             every { postRepository.findPostByIdWithAuthor(postId) } returns post
@@ -712,13 +724,13 @@ class PostWriteServiceAttachmentTest {
             // then
             assertThat(post.status).isEqualTo(PostStatusEnum.DRAFT)
             assertThat(post.thumbnailImage).isEqualTo(currentThumbnailAttachmentId)
-            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any()) }
+            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) }
             verify(exactly = 0) { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) }
         }
 
         @Test
-        @DisplayName("DRAFT로 전환하면서 본문과 첨부를 전달하면 썸네일만 저장하고 첨부를 확정하거나 정리하지 않는다")
-        fun updatePost_toDraftWithAttachmentFields_savesThumbnailAndSkipsConfirmAndCleanup() {
+        @DisplayName("DRAFT 게시물에 DRAFT 상태와 함께 본문과 첨부를 전달하면 썸네일만 저장하고 첨부를 확정하거나 정리하지 않는다")
+        fun updatePost_draftStatusWithAttachmentFields_savesThumbnailAndSkipsConfirmAndCleanup() {
             // given
             val postId = UUID.randomUUID()
             val newAttachmentId = UUID.randomUUID()
@@ -727,7 +739,7 @@ class PostWriteServiceAttachmentTest {
                     title = "기존 제목",
                     content = "기존 본문",
                     author = author,
-                    status = PostStatusEnum.PUBLISHED,
+                    status = PostStatusEnum.DRAFT,
                 ).apply { id = postId }
 
             every { postRepository.findPostByIdWithAuthor(postId) } returns post
@@ -746,7 +758,7 @@ class PostWriteServiceAttachmentTest {
 
             // then
             assertThat(post.thumbnailImage).isEqualTo(newAttachmentId)
-            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any()) }
+            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) }
             verify(exactly = 0) { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) }
         }
 
@@ -777,7 +789,7 @@ class PostWriteServiceAttachmentTest {
             )
 
             // then
-            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any()) }
+            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) }
             verify(exactly = 0) { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) }
         }
 
@@ -810,6 +822,7 @@ class PostWriteServiceAttachmentTest {
             // then
             verify {
                 attachmentService.confirmAttachmentsByIds(
+                    author.id!!,
                     postId,
                     AttachmentReferenceType.POST,
                     listOf(newThumbnailAttachmentId),
@@ -890,6 +903,7 @@ class PostWriteServiceAttachmentTest {
             // then
             verify {
                 attachmentService.confirmAttachmentsByIds(
+                    author.id!!,
                     postId,
                     AttachmentReferenceType.POST,
                     emptyList(),
@@ -923,6 +937,7 @@ class PostWriteServiceAttachmentTest {
                     status = PostStatusEnum.PUBLISHED,
                 ).apply { id = postId }
             every { postRepository.findPostByIdWithAuthorForUpdate(postId) } returns post
+            every { notificationWriteService.deleteNotificationsByTargets(NotificationTargetType.POST, listOf(postId)) } just runs
 
             // when
             postWriteService.deletePost(postId, author.id!!)

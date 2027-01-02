@@ -5,7 +5,11 @@ import org.assertj.core.api.Assertions.assertThat
 import org.jooq.EnumType
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver
 import org.springframework.jdbc.core.JdbcTemplate
 import java.util.UUID
 
@@ -67,6 +71,179 @@ class FlywayMigrationValidationTest : IntegrationTest() {
                 "idx_posts_title_lower_bigm",
                 "idx_posts_content_lower_bigm",
             )
+    }
+
+    @Test
+    @DisplayName("부제 검색 색인은 발행한 글의 소문자 부제만 담는 유효한 pg_bigm 색인이다")
+    fun postSubtitleSearchIndex_afterMigration_isValidForPublishedPostsOnly() {
+        // Given
+        val indexName = "idx_posts_subtitle_lower_bigm"
+
+        // When
+        val definitions =
+            jdbcTemplate.queryForList(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = to_regclass(?) AND indisvalid",
+                String::class.java,
+                indexName,
+            )
+
+        // Then
+        assertThat(definitions).containsExactly(
+            "CREATE INDEX $indexName ON public.posts USING gin (lower((subtitle)::text) gin_bigm_ops) " +
+                "WHERE (status = 'PUBLISHED'::post_status)",
+        )
+    }
+
+    @Test
+    @DisplayName("부제 검색 색인은 IF NOT EXISTS 없이 CREATE INDEX CONCURRENTLY 한 문장으로 만든다")
+    fun postSubtitleSearchIndex_migration_createsConcurrentlyInSingleStatement() {
+        // Given
+        val indexName = "idx_posts_subtitle_lower_bigm"
+        val migrations = PathMatchingResourcePatternResolver().getResources("classpath*:db/migration/V*__*.sql")
+
+        // When
+        val statements =
+            migrations.map { it.getContentAsString(Charsets.UTF_8) }
+                .filter { indexName in it }
+                .flatMap { it.replace(Regex("--[^\\n]*"), "").split(';') }
+                .map { it.trim().replace(Regex("\\s+"), " ") }
+                .filter { it.isNotEmpty() }
+
+        // Then
+        assertThat(statements).singleElement().asString().startsWithIgnoringCase("CREATE INDEX CONCURRENTLY $indexName ")
+    }
+
+    @Test
+    @DisplayName("메시지 검색 색인은 지우지 않은 메시지와 답글의 검색어를 소문자로 담는 유효한 pg_bigm 색인이다")
+    fun messageSearchIndex_afterMigration_isValidForUndeletedMessagesOnly() {
+        // Given
+        val indexName = "idx_messages_search_text_lower_bigm"
+
+        // When
+        val definitions =
+            jdbcTemplate.queryForList(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = to_regclass(?) AND indisvalid",
+                String::class.java,
+                indexName,
+            )
+
+        // Then
+        assertThat(definitions).containsExactly(
+            "CREATE INDEX $indexName ON public.messages USING gin (lower(search_text) gin_bigm_ops) WHERE (deleted_at_utc IS NULL)",
+        )
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(
+        "title, lower((title)::text)",
+        "summary, lower(summary)",
+        "canonical_url, lower(SUBSTRING(canonical_url FROM 9))",
+    )
+    @DisplayName("링크 검색 색인은 제목, 설명, https://를 뺀 주소를 소문자로 담는 유효한 pg_bigm 색인이다")
+    fun linkSearchIndex_afterMigration_isValidForSearchExpression(
+        column: String,
+        expression: String,
+    ) {
+        // Given
+        val indexName = "idx_links_${column}_lower_bigm"
+
+        // When
+        val definitions =
+            jdbcTemplate.queryForList(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = to_regclass(?) AND indisvalid",
+                String::class.java,
+                indexName,
+            )
+
+        // Then
+        assertThat(definitions).containsExactly("CREATE INDEX $indexName ON public.links USING gin ($expression gin_bigm_ops)")
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = ["name", "description"])
+    @DisplayName("방 이름과 소개 검색 색인은 각 칸을 소문자로 바꿔 담는 유효한 pg_bigm 색인이다")
+    fun roomSearchIndex_afterMigration_isValidForLowercaseColumn(column: String) {
+        // Given
+        val indexName = "idx_tags_${column}_lower_bigm"
+
+        // When
+        val definitions =
+            jdbcTemplate.queryForList(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = to_regclass(?) AND indisvalid",
+                String::class.java,
+                indexName,
+            )
+
+        // Then
+        assertThat(definitions).containsExactly("CREATE INDEX $indexName ON public.tags USING gin (lower(($column)::text) gin_bigm_ops)")
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = ["name", "description"])
+    @DisplayName("방 이름과 소개 검색 색인은 각각 IF NOT EXISTS 없이 CREATE INDEX CONCURRENTLY 한 문장으로 만든다")
+    fun roomSearchIndex_migration_createsConcurrentlyInSingleStatement(column: String) {
+        // Given
+        val indexName = "idx_tags_${column}_lower_bigm"
+        val migrations = PathMatchingResourcePatternResolver().getResources("classpath*:db/migration/V*__*.sql")
+
+        // When
+        val statements =
+            migrations.map { it.getContentAsString(Charsets.UTF_8) }
+                .filter { indexName in it }
+                .flatMap { it.replace(Regex("--[^\\n]*"), "").split(';') }
+                .map { it.trim().replace(Regex("\\s+"), " ") }
+                .filter { it.isNotEmpty() }
+
+        // Then
+        assertThat(statements).singleElement().asString().startsWithIgnoringCase("CREATE INDEX CONCURRENTLY $indexName ")
+    }
+
+    @Test
+    @DisplayName("사용자 이름 검색 마이그레이션은 lower(name)에 유효한 pg_bigm 인덱스를 생성한다")
+    fun userNameBigmSearchIndexMigrationCreatesValidIndex() {
+        val validIndexDefinitions =
+            jdbcTemplate.queryForList(
+                """
+                SELECT pg_get_indexdef(indexrelid)
+                FROM pg_index
+                WHERE indexrelid = to_regclass('idx_users_name_lower_bigm')
+                  AND indisvalid
+                """.trimIndent(),
+                String::class.java,
+            )
+
+        assertThat(validIndexDefinitions)
+            .singleElement()
+            .asString()
+            .endsWith("ON public.users USING gin (lower((name)::text) gin_bigm_ops)")
+    }
+
+    @Test
+    @DisplayName("사용자 아이디와 소개 검색 마이그레이션은 두 칸에 유효한 pg_bigm 인덱스를 생성한다")
+    fun userSearchIndexes_afterMigration_areValidForHandleAndBio() {
+        // Given
+        val handleIndex = "idx_users_handle_lower_bigm"
+        val bioIndex = "idx_users_bio_lower_bigm"
+
+        // When
+        val validIndexDefinitions =
+            jdbcTemplate.queryForList(
+                """
+                SELECT pg_get_indexdef(indexrelid)
+                FROM pg_index
+                WHERE indexrelid IN (to_regclass(?), to_regclass(?))
+                  AND indisvalid
+                """.trimIndent(),
+                String::class.java,
+                handleIndex,
+                bioIndex,
+            )
+
+        // Then
+        assertThat(validIndexDefinitions).containsExactlyInAnyOrder(
+            "CREATE INDEX $handleIndex ON public.users USING gin (lower((handle)::text) gin_bigm_ops)",
+            "CREATE INDEX $bioIndex ON public.users USING gin (lower((bio)::text) gin_bigm_ops)",
+        )
     }
 
     @Test
@@ -277,6 +454,24 @@ class FlywayMigrationValidationTest : IntegrationTest() {
         )
     }
 
+    @Test
+    @DisplayName("홈 피드의 수 정렬 색인은 지우지 않은 맨 위 메시지를 수, 올린 시각, id의 내림차순으로 담는다")
+    fun feedCountSortIndexesAreValidPartialIndexes() {
+        val definitions =
+            jdbcTemplate.queryForList(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indisvalid AND indrelid = 'messages'::regclass",
+                String::class.java,
+            )
+
+        assertThat(definitions).contains(
+            *listOf("view_count", "like_count", "reply_count")
+                .map {
+                    "CREATE INDEX idx_messages_root_$it ON public.messages USING btree ($it DESC, created_at_utc DESC, id DESC) " +
+                        "WHERE ((parent_message_id IS NULL) AND (deleted_at_utc IS NULL))"
+                }.toTypedArray(),
+        )
+    }
+
     private fun assertTemporalColumnsInSync(
         tableName: String,
         id: UUID,
@@ -306,6 +501,7 @@ class FlywayMigrationValidationTest : IntegrationTest() {
     companion object {
         private val entityBaseTables =
             listOf(
+                "agent_tokens",
                 "attachments",
                 "categories",
                 "comment_like_log",
@@ -318,6 +514,8 @@ class FlywayMigrationValidationTest : IntegrationTest() {
                 "link_read_log",
                 "link_view_log",
                 "links",
+                "message_like_log",
+                "messages",
                 "notification_arguments",
                 "notification_recipients",
                 "notifications",
@@ -331,6 +529,8 @@ class FlywayMigrationValidationTest : IntegrationTest() {
                 "post_read_log",
                 "post_view_log",
                 "posts",
+                "room_members",
+                "room_reply_notices",
                 "series",
                 "tags",
                 "user_bans",
@@ -343,17 +543,28 @@ class FlywayMigrationValidationTest : IntegrationTest() {
 
         private val extraInstantColumns =
             listOf(
+                TemporalColumn("agent_tokens", "expires_at_utc"),
+                TemporalColumn("agent_tokens", "last_used_at_utc"),
+                TemporalColumn("agent_tokens", "revoked_at_utc"),
                 TemporalColumn("comments", "deleted_at_utc"),
+                TemporalColumn("deleted_posts", "deleted_at_utc"),
                 TemporalColumn("link_crawl_batches", "last_triggered_at_utc"),
                 TemporalColumn("link_crawl_failed_jobs", "last_failed_at_utc"),
                 TemporalColumn("link_crawl_failed_jobs", "resolved_at_utc"),
                 TemporalColumn("link_crawl_runs", "started_at_utc"),
                 TemporalColumn("link_crawl_runs", "finished_at_utc"),
                 TemporalColumn("links", "published_at_utc"),
+                TemporalColumn("message_mentions", "created_at_utc"),
+                TemporalColumn("message_reposts", "created_at_utc"),
+                TemporalColumn("message_rooms", "created_at_utc"),
+                TemporalColumn("messages", "deleted_at_utc"),
                 TemporalColumn("notification_recipients", "read_at_utc"),
+                TemporalColumn("organization_invites", "expires_at_utc"),
                 TemporalColumn("organization_join_requests", "resolved_at_utc"),
                 TemporalColumn("post_coauthors", "created_at_utc"),
                 TemporalColumn("posts", "stats_updated_at_utc"),
+                TemporalColumn("room_members", "joined_at_utc"),
+                TemporalColumn("room_members", "last_read_at_utc"),
                 TemporalColumn("user_refresh_tokens", "expires_at"),
             )
     }

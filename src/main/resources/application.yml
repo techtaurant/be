@@ -20,6 +20,10 @@ spring:
 
     jackson:
         time-zone: UTC
+        deserialization:
+            fail-on-trailing-tokens: true
+            fail-on-numbers-for-enums: true
+            fail-on-null-for-primitives: true
 
     flyway:
         enabled: true
@@ -58,6 +62,7 @@ app:
 # Logging
 logging:
     level:
+        org.springframework.security.web.FilterChainProxy: INFO
         root: ${LOG_LEVEL:INFO}
 
 management:
@@ -116,6 +121,11 @@ jwt:
     secret: ${JWT_SECRET}
     access-token-expire-ms: ${JWT_ACCESS_TOKEN_EXPIRE_MS:3600000}
     refresh-token-expire-ms: ${JWT_REFRESH_TOKEN_EXPIRE_MS:604800000}
+
+# Realtime
+realtime:
+    max-connections: ${REALTIME_MAX_CONNECTIONS:500}
+    max-connections-per-user: ${REALTIME_MAX_CONNECTIONS_PER_USER:10}
 
 # Cookie
 cookie:

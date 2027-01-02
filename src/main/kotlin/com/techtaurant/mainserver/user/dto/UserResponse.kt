@@ -16,6 +16,10 @@ data class UserResponse(
     val email: String,
     @field:Schema(description = "프로필 이미지 URL", example = "https://example.com/profile.jpg")
     val profileImageUrl: String,
+    @field:Schema(description = "@를 뺀 아이디", example = "hana.dev")
+    val handle: String,
+    @field:Schema(description = "프로필 소개 (없으면 null)", example = "백엔드 개발자입니다", nullable = true)
+    val bio: String?,
 ) {
     companion object {
         fun from(
@@ -27,6 +31,8 @@ data class UserResponse(
                 name = user.name,
                 email = user.email,
                 profileImageUrl = profileImageUrl,
+                handle = requireNotNull(user.handle),
+                bio = user.bio,
             )
         }
     }

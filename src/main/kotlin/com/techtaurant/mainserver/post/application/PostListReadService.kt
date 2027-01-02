@@ -9,6 +9,7 @@ import com.techtaurant.mainserver.post.dto.PostListData
 import com.techtaurant.mainserver.post.dto.PostListItemResponse
 import com.techtaurant.mainserver.post.entity.Post
 import com.techtaurant.mainserver.post.entity.PostPeriod
+import com.techtaurant.mainserver.post.entity.PostPublishTarget
 import com.techtaurant.mainserver.post.entity.PostSortType
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.series.infrastructure.out.SeriesPostRepository
@@ -58,6 +59,7 @@ class PostListReadService(
      * @param currentUserId 현재 로그인 사용자 ID (비회원이면 null)
      * @param authorId 작성자 필터 (null이면 전체 조회)
      * @param categoryId 카테고리 필터 (null이면 전체, authorId 지정 시에만 적용)
+     * @param publishTarget 발행 대상 필터 (null이면 작성한 글 전체, authorId 지정 시에만 적용)
      * @param tagIds 태그 UUID 필터 (여러 개 전달 시 OR 조건)
      * @param keyword 제목 또는 본문 부분 일치 검색어 (null이면 미적용)
      * @return 커서 기반 페이지 응답
@@ -70,10 +72,11 @@ class PostListReadService(
         currentUserId: UUID? = null,
         authorId: UUID? = null,
         categoryId: UUID? = null,
+        publishTarget: PostPublishTarget? = null,
         tagIds: List<UUID>? = null,
         keyword: String? = null,
     ): CursorPageResponse<PostListItemResponse> {
-        val visibilityScope = PostVisibilityScope.from(currentUserId = currentUserId, authorId = authorId)
+        val visibilityScope = PostVisibilityScope.from(currentUserId = currentUserId, authorId = authorId, publishTarget = publishTarget)
         val postPage =
             getPostPage(
                 cursor = cursor,
@@ -188,6 +191,7 @@ class PostListReadService(
                 viewerId = visibilityScope.viewerId,
                 keyword = keyword,
                 organizationId = visibilityScope.organizationId,
+                publishTarget = visibilityScope.publishTarget,
             )
         val hasNext = sortedPosts.size > size
         val contentWithSortValues = sortedPosts.take(size)
@@ -219,7 +223,7 @@ class PostListReadService(
         )
     }
 
-    private fun emptyPostPage(): CursorPageResponse<Post> =
+    private fun <T> emptyPostPage(): CursorPageResponse<T> =
         CursorPageResponse(
             content = emptyList(),
             nextCursor = null,
@@ -238,7 +242,7 @@ class PostListReadService(
      * 최근 수정일 기준 내림차순으로 정렬됩니다.
      *
      * @param userId 사용자 ID
-     * @param cursor 커서 문자열 (형식: "updatedAt_id", 없으면 첫 페이지)
+     * @param cursor 커서 문자열 (형식: "updatedAt_id", 없으면 첫 페이지, 읽을 수 없으면 빈 페이지)
      * @param size 페이지 크기
      * @return DRAFT 게시물 목록 커서 페이지
      */
@@ -250,13 +254,19 @@ class PostListReadService(
         cursor: String?,
         size: Int,
     ): CursorPageResponse<DraftListItemResponse> {
+        val draftCursor = cursor?.let { parseDraftCursor(it) }
+
+        if (cursor != null && draftCursor == null) {
+            return emptyPostPage()
+        }
+
         deleteExpiredDraftsBeforeListing(userId)
 
         val posts =
-            if (cursor == null) {
+            if (draftCursor == null) {
                 postRepository.findDraftsByAuthorFirstPage(userId, size + 1)
             } else {
-                val (cursorUpdatedAt, cursorId) = parseDraftCursor(cursor)
+                val (cursorUpdatedAt, cursorId) = draftCursor
                 postRepository.findDraftsByAuthorWithCursor(userId, cursorUpdatedAt, cursorId, size + 1)
             }
 
@@ -278,11 +288,12 @@ class PostListReadService(
         )
     }
 
-    private fun parseDraftCursor(cursor: String): Pair<Instant, UUID> {
-        val parts = cursor.split("_")
-        val id = UUID.fromString(parts[1])
-        return Pair(parseCursorInstant(parts[0]), id)
-    }
+    private fun parseDraftCursor(cursor: String): Pair<Instant, UUID>? =
+        runCatching {
+            val parts = cursor.split("_")
+            val id = UUID.fromString(parts[1])
+            Pair(parseCursorInstant(parts[0]), id)
+        }.getOrNull()
 
     private fun parseCursorInstant(value: String): Instant = value.toLongOrNull()?.let(Instant::ofEpochMilli) ?: Instant.parse(value)
 

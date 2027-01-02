@@ -4,6 +4,7 @@ import com.techtaurant.mainserver.link.dto.LinkCursor
 import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.enums.LinkPeriod
 import com.techtaurant.mainserver.link.enums.LinkSortType
+import java.time.Instant
 import java.util.Optional
 import java.util.UUID
 
@@ -11,6 +12,38 @@ interface LinkRepository {
     fun save(link: Link): Link
 
     fun saveAndFlush(link: Link): Link
+
+    fun insertIfAbsent(link: Link): Boolean
+
+    fun insertLinkTags(
+        linkId: UUID,
+        tagIds: Collection<UUID>,
+    )
+
+    fun countRegistrationsSince(
+        registrantUserId: UUID,
+        since: Instant,
+    ): Int
+
+    fun fillCanonicalUrlIfAbsent(
+        linkId: UUID,
+        canonicalUrl: String,
+    ): Boolean
+
+    fun claimPreview(linkId: UUID): LinkPreviewAttempt?
+
+    fun completePreview(
+        attempt: LinkPreviewAttempt,
+        title: String?,
+        summary: String,
+    )
+
+    fun failPreview(attempt: LinkPreviewAttempt)
+
+    fun preparePreviewRetries(limit: Int): List<UUID>
+
+    // 삭제 후보 링크를 ID 순으로 FOR UPDATE 잠근 뒤 별도 쿼리로 삭제된 메시지까지 참조를 확인한다.
+    fun findIdsReferencedByMessages(linkIds: Collection<UUID>): Set<UUID>
 
     fun delete(link: Link)
 
@@ -53,7 +86,11 @@ interface LinkRepository {
         tag: String?,
     ): List<RankedLinkId>
 
+    fun countPublicLinksByTag(tag: String): Long
+
     fun findByUrl(url: String): Link?
+
+    fun findByCanonicalUrl(canonicalUrl: String): Link?
 
     fun findByIdWithTags(linkId: UUID): Link?
 
@@ -61,8 +98,28 @@ interface LinkRepository {
 
     fun findAllByConnectedUserIdWithTags(companyUserId: UUID): List<Link>
 
+    fun findLinkSummariesByIds(linkIds: List<UUID>): List<LinkSummary>
+
     fun findAllByIdInWithTags(linkIds: List<UUID>): List<Link>
 }
+
+class LinkPreviewAttempt(
+    val linkId: UUID,
+    val url: String,
+    val count: Int,
+) {
+    companion object {
+        const val MAX_ATTEMPTS = 3
+    }
+}
+
+data class LinkSummary(
+    val id: UUID,
+    val title: String,
+    val summary: String,
+    val url: String,
+    val canonicalUrl: String?,
+)
 
 /**
  * 정렬 순서대로 조회된 링크 ID와 실제 정렬값

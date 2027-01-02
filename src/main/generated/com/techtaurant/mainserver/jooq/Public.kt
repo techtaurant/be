@@ -4,10 +4,13 @@
 package com.techtaurant.mainserver.jooq
 
 
+import com.techtaurant.mainserver.jooq.tables.AgentTokenRooms
+import com.techtaurant.mainserver.jooq.tables.AgentTokens
 import com.techtaurant.mainserver.jooq.tables.Attachments
 import com.techtaurant.mainserver.jooq.tables.Categories
 import com.techtaurant.mainserver.jooq.tables.CommentLikeLog
 import com.techtaurant.mainserver.jooq.tables.Comments
+import com.techtaurant.mainserver.jooq.tables.DeletedPosts
 import com.techtaurant.mainserver.jooq.tables.LinkCrawlBatches
 import com.techtaurant.mainserver.jooq.tables.LinkCrawlFailedJobs
 import com.techtaurant.mainserver.jooq.tables.LinkCrawlRuns
@@ -17,6 +20,11 @@ import com.techtaurant.mainserver.jooq.tables.LinkReadLog
 import com.techtaurant.mainserver.jooq.tables.LinkTags
 import com.techtaurant.mainserver.jooq.tables.LinkViewLog
 import com.techtaurant.mainserver.jooq.tables.Links
+import com.techtaurant.mainserver.jooq.tables.MessageLikeLog
+import com.techtaurant.mainserver.jooq.tables.MessageMentions
+import com.techtaurant.mainserver.jooq.tables.MessageReposts
+import com.techtaurant.mainserver.jooq.tables.MessageRooms
+import com.techtaurant.mainserver.jooq.tables.Messages
 import com.techtaurant.mainserver.jooq.tables.NotificationArguments
 import com.techtaurant.mainserver.jooq.tables.NotificationRecipients
 import com.techtaurant.mainserver.jooq.tables.Notifications
@@ -27,11 +35,14 @@ import com.techtaurant.mainserver.jooq.tables.OrganizationMembers
 import com.techtaurant.mainserver.jooq.tables.Organizations
 import com.techtaurant.mainserver.jooq.tables.PostCoauthors
 import com.techtaurant.mainserver.jooq.tables.PostDailyStats
+import com.techtaurant.mainserver.jooq.tables.PostDraftSettings
 import com.techtaurant.mainserver.jooq.tables.PostLikeLog
 import com.techtaurant.mainserver.jooq.tables.PostReadLog
 import com.techtaurant.mainserver.jooq.tables.PostTags
 import com.techtaurant.mainserver.jooq.tables.PostViewLog
 import com.techtaurant.mainserver.jooq.tables.Posts
+import com.techtaurant.mainserver.jooq.tables.RoomMembers
+import com.techtaurant.mainserver.jooq.tables.RoomReplyNotices
 import com.techtaurant.mainserver.jooq.tables.Series
 import com.techtaurant.mainserver.jooq.tables.SeriesPosts
 import com.techtaurant.mainserver.jooq.tables.Tags
@@ -63,6 +74,16 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
     }
 
     /**
+     * 토큰으로 쓸 수 있는 방(태그)
+     */
+    val AGENT_TOKEN_ROOMS: AgentTokenRooms get() = AgentTokenRooms.AGENT_TOKEN_ROOMS
+
+    /**
+     * 에이전트가 서버에 연결할 때 쓰는 토큰. 원문은 저장하지 않는다
+     */
+    val AGENT_TOKENS: AgentTokens get() = AgentTokens.AGENT_TOKENS
+
+    /**
      * The table <code>public.attachments</code>.
      */
     val ATTACHMENTS: Attachments get() = Attachments.ATTACHMENTS
@@ -81,6 +102,11 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
      * The table <code>public.comments</code>.
      */
     val COMMENTS: Comments get() = Comments.COMMENTS
+
+    /**
+     * 공개된 채로 지운 글의 id. 지운 글과 없는 글을 다르게 응답하는 데 쓴다
+     */
+    val DELETED_POSTS: DeletedPosts get() = DeletedPosts.DELETED_POSTS
 
     /**
      * The table <code>public.link_crawl_batches</code>.
@@ -126,6 +152,31 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
      * The table <code>public.links</code>.
      */
     val LINKS: Links get() = Links.LINKS
+
+    /**
+     * The table <code>public.message_like_log</code>.
+     */
+    val MESSAGE_LIKE_LOG: MessageLikeLog get() = MessageLikeLog.MESSAGE_LIKE_LOG
+
+    /**
+     * The table <code>public.message_mentions</code>.
+     */
+    val MESSAGE_MENTIONS: MessageMentions get() = MessageMentions.MESSAGE_MENTIONS
+
+    /**
+     * The table <code>public.message_reposts</code>.
+     */
+    val MESSAGE_REPOSTS: MessageReposts get() = MessageReposts.MESSAGE_REPOSTS
+
+    /**
+     * 맨 위 메시지가 보이는 방. 답글은 행을 갖지 않는다
+     */
+    val MESSAGE_ROOMS: MessageRooms get() = MessageRooms.MESSAGE_ROOMS
+
+    /**
+     * 방에 올라가는 메시지와 답글
+     */
+    val MESSAGES: Messages get() = Messages.MESSAGES
 
     /**
      * The table <code>public.notification_arguments</code>.
@@ -178,6 +229,11 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
     val POST_DAILY_STATS: PostDailyStats get() = PostDailyStats.POST_DAILY_STATS
 
     /**
+     * 임시 저장한 글의 발행 설정. 발행하면 지운다
+     */
+    val POST_DRAFT_SETTINGS: PostDraftSettings get() = PostDraftSettings.POST_DRAFT_SETTINGS
+
+    /**
      * 게시글 좋아요 이벤트 로그
      */
     val POST_LIKE_LOG: PostLikeLog get() = PostLikeLog.POST_LIKE_LOG
@@ -201,6 +257,16 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
      * The table <code>public.posts</code>.
      */
     val POSTS: Posts get() = Posts.POSTS
+
+    /**
+     * 방 참여와 알림 끔, 읽은 위치
+     */
+    val ROOM_MEMBERS: RoomMembers get() = RoomMembers.ROOM_MEMBERS
+
+    /**
+     * 다른 방에서 달린 답글을 이 방의 대화에 알리는 행
+     */
+    val ROOM_REPLY_NOTICES: RoomReplyNotices get() = RoomReplyNotices.ROOM_REPLY_NOTICES
 
     /**
      * 시리즈(글의 순서 있는 묶음)
@@ -250,10 +316,13 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
     override fun getCatalog(): Catalog = DefaultCatalog.DEFAULT_CATALOG
 
     override fun getTables(): List<Table<*>> = listOf(
+        AgentTokenRooms.AGENT_TOKEN_ROOMS,
+        AgentTokens.AGENT_TOKENS,
         Attachments.ATTACHMENTS,
         Categories.CATEGORIES,
         CommentLikeLog.COMMENT_LIKE_LOG,
         Comments.COMMENTS,
+        DeletedPosts.DELETED_POSTS,
         LinkCrawlBatches.LINK_CRAWL_BATCHES,
         LinkCrawlFailedJobs.LINK_CRAWL_FAILED_JOBS,
         LinkCrawlRuns.LINK_CRAWL_RUNS,
@@ -263,6 +332,11 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
         LinkTags.LINK_TAGS,
         LinkViewLog.LINK_VIEW_LOG,
         Links.LINKS,
+        MessageLikeLog.MESSAGE_LIKE_LOG,
+        MessageMentions.MESSAGE_MENTIONS,
+        MessageReposts.MESSAGE_REPOSTS,
+        MessageRooms.MESSAGE_ROOMS,
+        Messages.MESSAGES,
         NotificationArguments.NOTIFICATION_ARGUMENTS,
         NotificationRecipients.NOTIFICATION_RECIPIENTS,
         Notifications.NOTIFICATIONS,
@@ -273,11 +347,14 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
         Organizations.ORGANIZATIONS,
         PostCoauthors.POST_COAUTHORS,
         PostDailyStats.POST_DAILY_STATS,
+        PostDraftSettings.POST_DRAFT_SETTINGS,
         PostLikeLog.POST_LIKE_LOG,
         PostReadLog.POST_READ_LOG,
         PostTags.POST_TAGS,
         PostViewLog.POST_VIEW_LOG,
         Posts.POSTS,
+        RoomMembers.ROOM_MEMBERS,
+        RoomReplyNotices.ROOM_REPLY_NOTICES,
         Series.SERIES,
         SeriesPosts.SERIES_POSTS,
         Tags.TAGS,

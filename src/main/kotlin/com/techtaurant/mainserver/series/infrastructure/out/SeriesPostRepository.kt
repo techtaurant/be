@@ -31,11 +31,19 @@ interface SeriesPostRepository {
         viewerId: UUID?,
     ): List<VisibleSeriesPostProjection>
 
+    // findVisiblePostsBySeriesIds와 같은 글을 같은 순서로 돌려주되, 제목과 본문 글자 수를 함께 읽는다. 본문은 옮겨 오지 않고 DB에서 글자 수만 센다.
+    fun findVisibleNavigationPostsBySeriesIds(
+        seriesIds: Collection<UUID>,
+        viewerId: UUID?,
+    ): List<VisibleSeriesNavigationPostProjection>
+
     // 시리즈에서 글을 뺀다. 빠진 자리의 순서는 당기지 않으며, 지운 연결 수를 돌려준다.
     fun deletePost(
         seriesId: UUID,
         postId: UUID,
     ): Int
+
+    fun deleteByPostId(postId: UUID): Int
 
     // 조직 시리즈면 그 조직 글을, 개인 시리즈면 주인이 쓰거나 공동 저자로 참여한 개인 글을 발행 글 중에서 최신순으로 찾는다.
     fun findCandidatePosts(

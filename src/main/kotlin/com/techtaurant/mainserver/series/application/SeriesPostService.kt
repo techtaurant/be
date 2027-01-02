@@ -7,6 +7,7 @@ import com.techtaurant.mainserver.post.enums.PostStatus
 import com.techtaurant.mainserver.post.enums.PostStatusEnum
 import com.techtaurant.mainserver.post.infrastructure.out.PostCoauthorRepository
 import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
+import com.techtaurant.mainserver.series.dto.CreateSeriesRequest
 import com.techtaurant.mainserver.series.dto.SeriesCandidatePostResponse
 import com.techtaurant.mainserver.series.dto.SeriesPostRankRequest
 import com.techtaurant.mainserver.series.entity.Series
@@ -30,6 +31,7 @@ class SeriesPostService(
     private val postRepository: PostRepository,
     private val seriesPermissionPolicy: SeriesPermissionPolicy,
     private val postCoauthorRepository: PostCoauthorRepository,
+    private val seriesWriteService: SeriesWriteService,
 ) {
     @Transactional
     fun addPosts(
@@ -56,25 +58,23 @@ class SeriesPostService(
     /**
      * 글쓰기·글 수정에서 고른 시리즈 목록에 맞춰 글을 담거나 뺀다. 새로 고른 시리즈에는 맨 뒤에 담고, 담기 규칙은 글 추가 API와 같다.
      * 목록에서 빠진 시리즈 중 요청한 사람이 글을 담고 뺄 수 없는 시리즈(공동 저자의 개인 시리즈 등)는 글쓰기 화면에 나오지 않으므로 그대로 둔다.
+     * 목록이 없으면 담긴 시리즈를 그대로 두고, 새 시리즈 이름이 있으면 시리즈를 만들어 함께 담는다.
      */
     @Transactional
     fun replacePostSeries(
         userId: UUID,
         post: Post,
-        requestedSeriesIds: List<UUID>,
+        requestedSeriesIds: List<UUID>?,
+        newSeriesTitle: String?,
     ) {
-        val postId = post.id!!
-        val currentSeriesIds = seriesPostRepository.findSeriesIdsByPostId(postId).toSet()
-        val addedSeriesIds = requestedSeriesIds.toSet() - currentSeriesIds
-        val removedSeriesIds = currentSeriesIds - requestedSeriesIds.toSet()
-
-        // 여러 시리즈 행을 잠그므로 같은 시리즈들을 함께 바꾸는 요청끼리 서로 기다리며 멈추지 않도록 ID 순으로 잠근다.
-        (addedSeriesIds + removedSeriesIds).sorted().forEach { seriesId ->
-            if (seriesId in addedSeriesIds) {
-                appendPostToSeries(userId, seriesId, post)
-            } else {
-                removePostFromEditableSeries(userId, seriesId, postId)
-            }
+        requestedSeriesIds?.let { seriesIds -> replaceWithRequestedSeries(userId, post, seriesIds) }
+        newSeriesTitle?.let { title ->
+            val createdSeries =
+                seriesWriteService.createSeries(
+                    userId,
+                    CreateSeriesRequest(organizationId = post.organizationId, title = title),
+                )
+            appendPostToSeries(userId, createdSeries.id, post)
         }
     }
 
@@ -88,6 +88,12 @@ class SeriesPostService(
         if (seriesPostRepository.deletePost(seriesId, postId) == 0) {
             throw ApiException(SeriesStatus.SERIES_POST_NOT_FOUND)
         }
+    }
+
+    // 글의 조직이 바뀌면 담을 수 있는 시리즈도 모두 바뀌므로, 요청한 사람이 다룰 수 없는 시리즈에서도 뺀다.
+    @Transactional
+    fun removePostFromAllSeries(postId: UUID) {
+        seriesPostRepository.deleteByPostId(postId)
     }
 
     /**
@@ -121,6 +127,26 @@ class SeriesPostService(
         val series = seriesRepository.findById(seriesId) ?: throw ApiException(SeriesStatus.SERIES_NOT_FOUND)
         validatePostEditor(series, userId)
         return seriesPostRepository.findCandidatePosts(series, titleKeyword?.takeIf { it.isNotBlank() })
+    }
+
+    private fun replaceWithRequestedSeries(
+        userId: UUID,
+        post: Post,
+        requestedSeriesIds: List<UUID>,
+    ) {
+        val postId = post.id!!
+        val currentSeriesIds = seriesPostRepository.findSeriesIdsByPostId(postId).toSet()
+        val addedSeriesIds = requestedSeriesIds.toSet() - currentSeriesIds
+        val removedSeriesIds = currentSeriesIds - requestedSeriesIds.toSet()
+
+        // 여러 시리즈 행을 잠그므로 같은 시리즈들을 함께 바꾸는 요청끼리 서로 기다리며 멈추지 않도록 ID 순으로 잠근다.
+        (addedSeriesIds + removedSeriesIds).sorted().forEach { seriesId ->
+            if (seriesId in addedSeriesIds) {
+                appendPostToSeries(userId, seriesId, post)
+            } else {
+                removePostFromEditableSeries(userId, seriesId, postId)
+            }
+        }
     }
 
     private fun appendPostToSeries(

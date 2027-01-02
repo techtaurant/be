@@ -42,6 +42,8 @@ class PostDetailReadServiceTest {
             postOrganizationResolver = PostOrganizationResolver(mockk(), attachmentService),
             postCoauthorResolver = PostCoauthorResolver(emptyPostCoauthorRepository(), mockk(), userProfileImageResolver),
             postCoauthorRepository = emptyPostCoauthorRepository(),
+            deletedPostRepository = mockk(),
+            postDraftSettingsResolver = mockk(relaxed = true),
         )
 
     private lateinit var author: User

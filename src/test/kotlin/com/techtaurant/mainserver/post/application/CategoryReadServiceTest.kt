@@ -34,6 +34,8 @@ class CategoryReadServiceTest {
             id = UUID.randomUUID()
         }
 
+    private val viewerId = UUID.randomUUID()
+
     private fun createProjection(
         id: UUID,
         name: String,
@@ -65,14 +67,14 @@ class CategoryReadServiceTest {
             // given
             val rootId = UUID.randomUUID()
             val childId = UUID.randomUUID()
-            every { categoryRepository.findByUserIdAndPathPrefixWithPostCount(user.id!!, "java") } returns
+            every { categoryRepository.findByUserIdAndPathPrefixWithPostCount(user.id!!, "java", viewerId) } returns
                 listOf(
                     createProjection(rootId, "java", "java", 1, null, 7L),
                     createProjection(childId, "spring", "java/spring", 2, rootId, 5L),
                 )
 
             // when
-            val result = categoryReadService.searchByPath(user.id!!, "java")
+            val result = categoryReadService.searchByPath(user.id!!, "java", viewerId)
 
             // then
             assertThat(result).hasSize(2)
@@ -88,11 +90,11 @@ class CategoryReadServiceTest {
         fun searchByPath_returnsZeroWhenCategoryHasNoPosts() {
             // given
             val categoryId = UUID.randomUUID()
-            every { categoryRepository.findByUserIdWithPostCount(user.id!!) } returns
+            every { categoryRepository.findByUserIdWithPostCount(user.id!!, viewerId) } returns
                 listOf(createProjection(categoryId, "kotlin", "kotlin", 1, null, 0L))
 
             // when
-            val result = categoryReadService.searchByPath(user.id!!, null)
+            val result = categoryReadService.searchByPath(user.id!!, null, viewerId)
 
             // then
             assertThat(result).hasSize(1)
@@ -103,10 +105,10 @@ class CategoryReadServiceTest {
         @DisplayName("카테고리가 없으면 빈 목록을 반환한다")
         fun searchByPath_returnsEmptyWhenNoCategories() {
             // given
-            every { categoryRepository.findByUserIdWithPostCount(user.id!!) } returns emptyList()
+            every { categoryRepository.findByUserIdWithPostCount(user.id!!, viewerId) } returns emptyList()
 
             // when
-            val result = categoryReadService.searchByPath(user.id!!, null)
+            val result = categoryReadService.searchByPath(user.id!!, null, viewerId)
 
             // then
             assertThat(result).isEmpty()

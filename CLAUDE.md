@@ -19,5 +19,5 @@
 - `dev`에 들어간 마이그레이션 파일은 이름, 내용, 주석을 고치지 않는다. 고칠 것이 있으면 새 마이그레이션을 더한다.
 - 이미 있는 테이블에 인덱스를 더할 때는 `CREATE INDEX CONCURRENTLY` 한 문장만 담은 파일을 따로 만든다.
 - 배포 중에는 이전 버전과 새 버전이 함께 돈다. 새 컬럼은 `NULL`을 허용하거나 기본값을 둔다. 컬럼과 테이블은 그것을 쓰는 코드가 배포에서 빠진 뒤의 PR에서 지운다.
-- `src/main/generated`는 손으로 고치거나 합치지 않는다. 충돌하면 `dev`의 파일을 받고 `git fetch origin dev` 뒤에 `./gradlew jooqCodegen`으로 다시 만든다. 이 작업은 마이그레이션이 `origin/dev`와 맞는지도 검사한다.
+- `src/main/generated`는 손으로 고치거나 합치지 않는다. 충돌하면 `dev`의 파일을 받고 `git fetch origin dev` 뒤에 `./gradlew jooqCodegen`으로 다시 만든다. 이 작업은 마이그레이션이 `origin/dev`와 맞는지도 검사한다. 통합 브랜치로 보내는 작업은 `./gradlew jooqCodegen -PmigrationBase=origin/integration/buzzet-refactoring`으로 기준을 바꾼다.
 - 조회에 jOOQ `asterisk()`를 쓰지 않고 `fields()`나 `selectFrom`을 쓴다. jOOQ는 결과를 순서로 꺼내므로, `테이블.*`로 읽는 이전 버전은 컬럼이 늘면 뒤 테이블의 값을 밀려 읽는다.

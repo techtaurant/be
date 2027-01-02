@@ -22,12 +22,22 @@ class TagReadService(
         size: Int,
     ): CursorPageResponse<TagResponse> {
         val limit = size + 1
+        val tagCursor = cursor?.let { parseCursor(it) }
+
+        if (cursor != null && tagCursor == null) {
+            return CursorPageResponse(
+                content = emptyList(),
+                nextCursor = null,
+                hasNext = false,
+                size = 0,
+            )
+        }
 
         val searchedTags =
-            if (cursor == null) {
+            if (tagCursor == null) {
                 tagRepository.findAllWithPostCount(name, limit)
             } else {
-                val (lastPostCount, lastTagId) = parseCursor(cursor)
+                val (lastPostCount, lastTagId) = tagCursor
                 tagRepository.findAllWithPostCountAfterCursor(name, lastPostCount, lastTagId, limit)
             }
 
@@ -51,16 +61,16 @@ class TagReadService(
     }
 
     /**
-     * 커서 파싱: "{postCount}_{tagId}" → (lastPostCount, lastTagId)
+     * 커서 파싱: "{postCount}_{tagId}" → (lastPostCount, lastTagId), 읽을 수 없으면 null
      *
      * 커서는 마지막으로 조회한 태그의 정보를 담고 있으며,
      * 다음 페이지 조회 시 이 값보다 뒤에 있는 항목들을 가져옴
      */
-    private fun parseCursor(cursor: String): Pair<Long, java.util.UUID> {
-        val parts = cursor.split(CURSOR_DELIMITER, limit = 2)
-        require(parts.size == 2) { "Invalid cursor format" }
-        return Pair(parts[0].toLong(), java.util.UUID.fromString(parts[1]))
-    }
+    private fun parseCursor(cursor: String): Pair<Long, java.util.UUID>? =
+        runCatching {
+            val parts = cursor.split(CURSOR_DELIMITER, limit = 2)
+            Pair(parts[0].toLong(), java.util.UUID.fromString(parts[1]))
+        }.getOrNull()
 
     private fun TagWithPostCountProjection.toResponse() =
         TagResponse(

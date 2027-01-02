@@ -9,6 +9,7 @@ import com.techtaurant.mainserver.organization.dto.OrganizationInviteResponse
 import com.techtaurant.mainserver.security.SecurityConstants
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Pattern
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.validation.annotation.Validated
@@ -61,8 +62,11 @@ class OrganizationInviteManagementController(
     override fun getInviteCandidates(
         @AuthenticationPrincipal userId: UUID,
         @PathVariable organizationId: UUID,
-        @NotBlank @RequestParam name: String,
+        @RequestParam
+        @NotBlank
+        @Pattern(regexp = "(?sU).*[^\\s\\x1C-\\x1F].*", message = "{jakarta.validation.constraints.NotBlank.message}")
+        keyword: String,
     ): ApiResponse<List<OrganizationInviteCandidateResponse>> {
-        return ApiResponse.ok(organizationInviteService.getInviteCandidates(userId, organizationId, name))
+        return ApiResponse.ok(organizationInviteService.getInviteCandidates(userId, organizationId, keyword))
     }
 }

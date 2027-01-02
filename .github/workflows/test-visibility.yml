@@ -14,6 +14,8 @@ permissions:
 jobs:
     test:
         runs-on: ubuntu-latest
+        env:
+            MIGRATION_BASE_BRANCH: ${{ github.event.pull_request.stack.base.ref || github.base_ref }}
 
         steps:
             - name: Checkout Code
@@ -34,13 +36,13 @@ jobs:
                   cache: gradle
 
             - name: 마이그레이션과 jOOQ 생성 코드 검사
-              if: github.base_ref == 'dev' || github.event.pull_request.stack.base.ref == 'dev'
+              if: env.MIGRATION_BASE_BRANCH == 'dev' || env.MIGRATION_BASE_BRANCH == 'integration/buzzet-refactoring'
               run: |
-                  git fetch --depth=1 origin +dev:refs/remotes/origin/dev
-                  ./gradlew jooqCodegen
+                  git fetch --depth=1 origin "+${MIGRATION_BASE_BRANCH}:refs/remotes/origin/${MIGRATION_BASE_BRANCH}"
+                  ./gradlew jooqCodegen "-PmigrationBase=origin/${MIGRATION_BASE_BRANCH}"
                   git add --intent-to-add src/main/generated
                   if ! git diff --exit-code --stat -- src/main/generated; then
-                      echo "::error::생성 코드가 마이그레이션과 다릅니다. \`./gradlew jooqCodegen\`을 돌려 함께 커밋하세요."
+                      echo "::error::생성 코드가 마이그레이션과 다릅니다. \`./gradlew jooqCodegen -PmigrationBase=origin/${MIGRATION_BASE_BRANCH}\`을 돌려 함께 커밋하세요."
                       exit 1
                   fi
 

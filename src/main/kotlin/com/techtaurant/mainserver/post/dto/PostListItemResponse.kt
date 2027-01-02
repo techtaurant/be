@@ -14,8 +14,12 @@ data class PostListItemResponse(
     val id: UUID,
     @field:Schema(description = "게시물 제목")
     val title: String,
+    @field:Schema(description = "게시물 부제 (없으면 null)", nullable = true)
+    val subtitle: String?,
     @field:Schema(description = "게시물 내용 일부 (최대 2000자)")
     val content: String,
+    @field:Schema(description = "읽는 데 걸리는 시간(분). 전체 본문 500자마다 1분으로 올림하며 빈 본문은 0", example = "7")
+    val readingMinutes: Int,
     @field:Schema(description = "작성자 ID")
     val authorId: UUID,
     @field:Schema(description = "작성자 이름")
@@ -28,6 +32,8 @@ data class PostListItemResponse(
     val coauthors: List<PostCoauthorResponse>,
     @field:Schema(description = "게시물 썸네일 이미지 URL")
     val thumbnailUrl: String,
+    @field:Schema(description = "지정한 대표 이미지나 본문 이미지가 있는지 여부. false면 thumbnailUrl은 기본 이미지이므로 쓰지 않는다")
+    val hasThumbnail: Boolean,
     @field:Schema(description = "게시물 카테고리")
     val category: CategoryResponse?,
     @field:Schema(description = "로그인한 사용자가 읽은 게시물인지 여부")
@@ -84,13 +90,16 @@ data class PostListItemResponse(
             return PostListItemResponse(
                 id = postId,
                 title = post.title,
+                subtitle = post.subtitle,
                 content = post.content.take(POST_LIST_CONTENT_MAX_LENGTH),
+                readingMinutes = post.readingMinutes,
                 authorId = authorId,
                 authorName = post.author.name,
                 authorProfileImageUrl = data.authorProfileImageUrlByUserId[authorId] ?: post.author.getFallbackProfileImageUrl(),
                 organization = post.organizationId?.let { data.organizationByOrganizationId[it] },
                 coauthors = data.coauthorsByPostId[postId].orEmpty(),
                 thumbnailUrl = metadata.thumbnailUrl,
+                hasThumbnail = metadata.hasThumbnail,
                 category = post.category?.let(CategoryResponse::from),
                 isRead = data.viewerStateByPostId[postId]?.isRead ?: false,
                 tags = post.tags.map { PostListTagResponse.from(it) },

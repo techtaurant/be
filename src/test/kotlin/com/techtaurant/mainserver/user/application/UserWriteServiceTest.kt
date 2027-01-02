@@ -21,7 +21,11 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.dao.DataIntegrityViolationException
+import java.util.Locale
 import java.util.Optional
 import java.util.UUID
 import kotlin.reflect.full.memberFunctions
@@ -52,9 +56,10 @@ class UserWriteServiceTest {
                 identifier = "google-${UUID.randomUUID()}",
                 role = UserRole.USER,
                 profileImageUrl = "https://example.com/default-profile.jpg",
+                handle = "hana.dev",
             ).apply { id = UUID.randomUUID() }
 
-        every { userRepository.findById(user.id!!) } returns Optional.of(user)
+        every { userRepository.findByIdForUpdate(user.id!!) } returns Optional.of(user)
         every {
             userResponseAssembler.assemble(any<User>())
         } answers {
@@ -63,8 +68,41 @@ class UserWriteServiceTest {
         }
         every { userRepository.save(any()) } answers { firstArg() }
         every { userTokenRepository.deleteAllByUserId(any()) } returns 0
-        every { attachmentService.confirmAttachmentsByIds(any(), any(), any()) } just runs
+        every { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) } just runs
         every { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) } just runs
+    }
+
+    @ParameterizedTest
+    @CsvSource("UK_USERS_NAME, USER_NAME_ALREADY_EXISTS", "UK_USERS_HANDLE, USER_HANDLE_ALREADY_EXISTS")
+    @DisplayName("프로필 수정 중 원인 예외에 대문자로 적힌 이름과 아이디 제약을 구별한다")
+    fun updateMe_nestedUniqueViolation_returnsMatchingConflict(
+        constraint: String,
+        expected: UserStatus,
+    ) {
+        // Given
+        val cause = IllegalStateException("duplicate key violates unique constraint $constraint", IllegalStateException())
+        every { userRepository.save(any()) } throws DataIntegrityViolationException("update failed", cause)
+        val request = UpdateUserRequest(name = "새이름", handle = "new-handle")
+
+        // When
+        val error = assertThrows<ApiException> { userWriteService.updateMe(user.id!!, request) }
+
+        // Then
+        assertThat(error.status).isEqualTo(expected)
+    }
+
+    @Test
+    @DisplayName("프로필 수정 중 아이디 형식 제약을 위반하면 중복으로 처리하지 않고 원래 오류를 전달한다")
+    fun updateMe_otherConstraintViolation_rethrowsOriginalException() {
+        // Given
+        val failure = DataIntegrityViolationException("violates check constraint ck_users_handle_format")
+        every { userRepository.save(any()) } throws failure
+
+        // When
+        val error = assertThrows<DataIntegrityViolationException> { userWriteService.updateMe(user.id!!, UpdateUserRequest(name = "새이름")) }
+
+        // Then
+        assertThat(error).isSameAs(failure)
     }
 
     @Test
@@ -79,7 +117,7 @@ class UserWriteServiceTest {
         assertThat(user.name).isEqualTo("새이름")
         assertThat(response.name).isEqualTo("새이름")
 
-        verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any()) }
+        verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) }
         verify(exactly = 0) { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) }
     }
 
@@ -96,6 +134,7 @@ class UserWriteServiceTest {
         assertThat(user.serviceProfileImageAttachmentId).isEqualTo(attachmentId)
         verify {
             attachmentService.confirmAttachmentsByIds(
+                requesterUserId = user.id!!,
                 referenceId = user.id!!,
                 referenceType = AttachmentReferenceType.USER,
                 attachmentIds = listOf(attachmentId),
@@ -126,7 +165,7 @@ class UserWriteServiceTest {
 
         // then
         assertThat(user.serviceProfileImageAttachmentId).isEqualTo(existingAttachmentId)
-        verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any()) }
+        verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) }
         verify(exactly = 0) { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) }
     }
 
@@ -161,6 +200,24 @@ class UserWriteServiceTest {
             .isInstanceOf(ApiException::class.java)
             .extracting { (it as ApiException).status }
             .isEqualTo(UserStatus.USER_NAME_ALREADY_EXISTS)
+    }
+
+    @Test
+    @DisplayName("서버의 언어가 터키어여도 아이디의 대문자 I를 영문 소문자 i로 바꾼다")
+    fun updateMe_turkishDefaultLocale_convertsHandleToEnglishLowercase() {
+        // given
+        val defaultLocale = Locale.getDefault()
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+
+        // when
+        try {
+            userWriteService.updateMe(userId = user.id!!, request = UpdateUserRequest(handle = "HANA_KIM"))
+        } finally {
+            Locale.setDefault(defaultLocale)
+        }
+
+        // then
+        assertThat(user.handle).isEqualTo("hana_kim")
     }
 
     @Test
@@ -199,7 +256,7 @@ class UserWriteServiceTest {
                 function.name == "updateUserRole"
             } ?: error("updateUserRole 메서드가 없습니다")
         val missingUserId = UUID.randomUUID()
-        every { userRepository.findById(missingUserId) } returns Optional.empty()
+        every { userRepository.findByIdForUpdate(missingUserId) } returns Optional.empty()
 
         assertThatThrownBy {
             method.call(userWriteService, missingUserId, UserRole.ADMIN)

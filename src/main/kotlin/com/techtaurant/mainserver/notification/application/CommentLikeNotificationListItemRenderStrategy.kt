@@ -7,7 +7,8 @@ import org.springframework.stereotype.Component
 internal class CommentLikeNotificationListItemRenderStrategy : NotificationListItemRenderStrategy {
     override val type: NotificationType = NotificationType.COMMENT_LIKE
 
-    override val requiredTargets: Set<NotificationTargetKey<*>> = setOf(NotificationTargetKeys.USER)
+    override val requiredTargets: Set<NotificationTargetKey<*>> =
+        setOf(NotificationTargetKeys.USER, NotificationTargetKeys.POST, NotificationTargetKeys.COMMENT)
 
     override fun buildMessage(command: NotificationListItemRenderCommand): NotificationListItemMessage {
         val actor = command.target(NotificationTargetKeys.USER)
@@ -16,10 +17,13 @@ internal class CommentLikeNotificationListItemRenderStrategy : NotificationListI
             messageKey = MESSAGE_KEY,
             messageArguments = listOf(actor?.name.orEmpty()),
             thumbnailSource = NotificationThumbnailSource.ActorProfileImage(actor),
+            actionMessageKey = ACTION_MESSAGE_KEY,
+            contentPreview = command.commentPreview(),
         )
     }
 
     private companion object {
         const val MESSAGE_KEY = "notification.payload.comment-like"
+        const val ACTION_MESSAGE_KEY = "notification.action.comment-like"
     }
 }

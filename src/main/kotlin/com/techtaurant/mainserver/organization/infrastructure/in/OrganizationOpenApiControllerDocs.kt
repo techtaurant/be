@@ -37,7 +37,7 @@ interface OrganizationOpenApiControllerDocs {
 
     @Operation(
         summary = "조직 멤버 목록 조회",
-        description = "조직의 멤버를 가입일 오름차순으로 조회합니다. 이름, 프로필 이미지, 조직 안의 역할, 가입 시각, 글 수를 돌려주며 비로그인 사용자도 조회할 수 있습니다",
+        description = "조직의 멤버를 가입일 오름차순으로 조회합니다. 이름, 아이디, 프로필 이미지, 조직 안의 역할, 가입 시각, 글 수를 돌려주며 비로그인 사용자도 조회할 수 있습니다",
     )
     @SwaggerApiResponse(responseCode = "200", description = "조회 성공")
     @ApiErrorResponses(
@@ -60,9 +60,10 @@ interface OrganizationOpenApiControllerDocs {
         jwts = [JwtStatus.ACCESS_TOKEN_EXPIRED],
         organizations = [OrganizationStatus.ORGANIZATION_NOT_FOUND],
     )
-    fun searchCategories(
+    fun searchOrganizationCategories(
         @Parameter(description = "조직 ID") organizationId: UUID,
         @Parameter(description = "카테고리 path prefix (해당 경로로 시작하는 카테고리 검색)", example = "java/spring") path: String?,
+        @Parameter(hidden = true) currentUserId: UUID?,
     ): ApiResponse<List<CategoryResponse>>
 
     @Operation(
@@ -78,13 +79,13 @@ interface OrganizationOpenApiControllerDocs {
         jwts = [JwtStatus.ACCESS_TOKEN_EXPIRED],
         organizations = [OrganizationStatus.ORGANIZATION_NOT_FOUND],
     )
-    fun getPosts(
+    fun getOrganizationPosts(
         @Parameter(description = "조직 ID") organizationId: UUID,
         @Parameter(description = "이전 응답의 nextCursor (첫 페이지는 생략)") cursor: String?,
         @Parameter(description = "페이지 크기 (1-100, 기본값 20)") @Min(1) @Max(100) size: Int,
         @Parameter(description = "기간 필터 (WEEK: 7일, MONTH: 30일, YEAR: 365일, ALL: 전체)") period: PostPeriod,
         @Parameter(description = "정렬 기준 (LATEST: 작성일 최신순, UPDATED: 최근 수정순, VIEW: 조회순, LIKE: 추천순, COMMENT: 댓글순)") sort: PostSortType,
-        @Parameter(description = "조직 카테고리 ID 필터 (생략 시 전체)") categoryId: UUID?,
+        @Parameter(description = "조직 카테고리 ID 필터 (하위 카테고리의 글을 포함한다, 생략 시 전체)") categoryId: UUID?,
         @Parameter(hidden = true) currentUserId: UUID?,
     ): ApiResponse<CursorPageResponse<PostListItemResponse>>
 }

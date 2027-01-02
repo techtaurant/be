@@ -179,6 +179,12 @@ open class Posts(
      */
     val ORGANIZATION_ID: TableField<PostsRecord, UUID?> = createField(DSL.name("organization_id"), SQLDataType.UUID, this, "글을 발행한 조직(개인 글이면 NULL)")
 
+    /**
+     * The column <code>public.posts.subtitle</code>. 글 목록과 메시지 카드에서 제목 아래에 보이는
+     * 부제(없으면 NULL)
+     */
+    val SUBTITLE: TableField<PostsRecord, String?> = createField(DSL.name("subtitle"), SQLDataType.VARCHAR(200), this, "글 목록과 메시지 카드에서 제목 아래에 보이는 부제(없으면 NULL)")
+
     private constructor(alias: Name, aliased: Table<PostsRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<PostsRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<PostsRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)

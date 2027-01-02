@@ -13,7 +13,9 @@ import java.util.UUID
  *
  * @property id 게시물 ID
  * @property title 게시물 제목
+ * @property subtitle 게시물 부제 (없으면 null)
  * @property content 게시물 본문
+ * @property readingMinutes 읽는 데 걸리는 시간(분)
  * @property author 작성자 정보
  * @property organization 게시물이 발행된 조직 정보 (개인 글이면 null)
  * @property coauthors 공동 저자 목록 (지정된 순서, 없으면 빈 배열)
@@ -29,6 +31,7 @@ import java.util.UUID
  * @property canDelete 현재 사용자가 삭제할 수 있는 게시물인지 여부 (비회원은 항상 false)
  * @property thumbnailAttachmentId 대표 썸네일로 지정된 첨부 ID
  * @property attachmentPresignedUrls attachmentId와 presigned URL 매핑 목록
+ * @property draftSettings 작성자가 연 임시 저장 글의 발행 설정 (그 밖에는 null)
  * @property createdAt 작성일
  * @property updatedAt 수정일
  */
@@ -38,8 +41,12 @@ data class PostDetailResponse(
     val id: UUID,
     @field:Schema(description = "게시물 제목")
     val title: String,
+    @field:Schema(description = "게시물 부제 (없으면 null)", nullable = true)
+    val subtitle: String?,
     @field:Schema(description = "게시물 본문")
     val content: String,
+    @field:Schema(description = "읽는 데 걸리는 시간(분). 전체 본문 500자마다 1분으로 올림하며 빈 본문은 0", example = "7")
+    val readingMinutes: Int,
     @field:Schema(description = "작성자 정보")
     val author: AuthorResponse,
     @field:Schema(description = "게시물이 발행된 조직 정보 (개인 글이면 null)", nullable = true)
@@ -76,6 +83,8 @@ data class PostDetailResponse(
     val thumbnailAttachmentId: UUID?,
     @field:Schema(description = "attachmentId와 presigned URL 매핑 목록")
     val attachmentPresignedUrls: List<PostDetailAttachmentPresignedUrlResponse>,
+    @field:Schema(description = "임시 저장 글의 발행 설정 (임시 저장 글이 아니거나 조회한 사람이 작성자가 아니면 null)", nullable = true)
+    val draftSettings: PostDraftSettingsResponse?,
     @field:Schema(description = "작성일")
     val createdAt: Instant,
     @field:Schema(description = "수정일")
@@ -92,6 +101,7 @@ data class PostDetailResponse(
          * @param canDelete 현재 사용자가 삭제할 수 있는 게시물인지 여부
          * @param organization 게시물이 발행된 조직 정보 (개인 글이면 null)
          * @param coauthors 공동 저자 목록 (지정된 순서)
+         * @param draftSettings 작성자가 연 임시 저장 글의 발행 설정 (그 밖에는 null)
          * @param attachmentPresignedUrls attachmentId와 presigned URL 매핑 목록
          * @return 게시물 상세 응답 DTO
          */
@@ -104,13 +114,16 @@ data class PostDetailResponse(
             authorProfileImageUrl: String,
             organization: PostOrganizationResponse?,
             coauthors: List<PostCoauthorResponse>,
+            draftSettings: PostDraftSettingsResponse?,
             content: String = post.content,
             attachmentPresignedUrls: List<PostDetailAttachmentPresignedUrlResponse> = emptyList(),
         ): PostDetailResponse =
             PostDetailResponse(
                 id = post.id!!,
                 title = post.title,
+                subtitle = post.subtitle,
                 content = content,
+                readingMinutes = post.readingMinutes,
                 author = AuthorResponse.from(post.author, authorProfileImageUrl),
                 organization = organization,
                 coauthors = coauthors,
@@ -126,6 +139,7 @@ data class PostDetailResponse(
                 canDelete = canDelete,
                 thumbnailAttachmentId = post.thumbnailImage,
                 attachmentPresignedUrls = attachmentPresignedUrls,
+                draftSettings = draftSettings,
                 createdAt = post.createdAt,
                 updatedAt = post.updatedAt,
             )
@@ -157,6 +171,7 @@ data class PostDetailAttachmentPresignedUrlResponse(
  * @property id 작성자 ID
  * @property name 작성자 이름
  * @property profileImageUrl 프로필 이미지 URL
+ * @property isAgent 에이전트 계정인지 여부
  */
 @Schema(description = "작성자 정보")
 data class AuthorResponse(
@@ -166,6 +181,8 @@ data class AuthorResponse(
     val name: String,
     @field:Schema(description = "프로필 이미지 URL")
     val profileImageUrl: String,
+    @field:Schema(description = "에이전트 계정인지 여부", example = "false", requiredMode = Schema.RequiredMode.REQUIRED)
+    val isAgent: Boolean,
 ) {
     companion object {
         fun from(
@@ -176,6 +193,7 @@ data class AuthorResponse(
                 id = user.id!!,
                 name = user.name,
                 profileImageUrl = profileImageUrl,
+                isAgent = user.isAgent,
             )
     }
 }

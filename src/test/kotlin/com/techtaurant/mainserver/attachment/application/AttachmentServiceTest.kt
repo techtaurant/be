@@ -8,6 +8,8 @@ import com.techtaurant.mainserver.attachment.enums.AttachmentStatus
 import com.techtaurant.mainserver.attachment.infrastructure.out.AttachmentRepository
 import com.techtaurant.mainserver.common.exception.ApiException
 import com.techtaurant.mainserver.common.status.DefaultStatus
+import com.techtaurant.mainserver.post.infrastructure.out.PostCoauthorRepository
+import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -29,16 +31,21 @@ import java.util.UUID
 class AttachmentServiceTest {
     private val attachmentRepository: AttachmentRepository = mockk()
     private val s3StorageService: S3StorageService = mockk()
+    private val postRepository: PostRepository = mockk(relaxed = true)
+    private val postCoauthorRepository: PostCoauthorRepository = mockk(relaxed = true)
     private val presignedUrlExpireMinutes = 10L
 
     private val attachmentService =
         AttachmentService(
             attachmentRepository = attachmentRepository,
             s3StorageService = s3StorageService,
+            postRepository = postRepository,
+            postCoauthorRepository = postCoauthorRepository,
             presignedUrlExpireMinutes = presignedUrlExpireMinutes,
         )
 
     private val postId = UUID.randomUUID()
+    private val uploaderId = UUID.randomUUID()
 
     // 파괴적 S3 삭제는 커밋 직전으로 미뤄지므로, 단위 테스트도 트랜잭션 동기화를 활성화해야 콜백이 등록된다.
     @BeforeEach
@@ -69,6 +76,7 @@ class AttachmentServiceTest {
             originalFileName = objectKey.substringAfterLast("/"),
             contentType = "image/jpeg",
             fileSize = 1024L,
+            uploaderId = uploaderId,
         ).apply { id = UUID.randomUUID() }
 
     @Nested
@@ -98,20 +106,21 @@ class AttachmentServiceTest {
         @DisplayName("TMP 상태의 Attachment를 생성하고 Presigned URL을 반환한다")
         fun issuePresignedUploadUrl_validRequest_returnsTmpAttachmentWithPresignedUrl() {
             // given & when
-            val response = attachmentService.issuePresignedUploadUrl(request)
+            val response = attachmentService.issuePresignedUploadUrl(uploaderId, request)
 
             // then
             assertThat(response.presignedUrl).isEqualTo("https://s3.example.com/presigned")
             assertThat(response.objectKey).startsWith("tmp/")
             assertThat(response.objectKey).endsWith("photo.jpg")
             assertThat(response.attachmentId).isNotNull()
+            assertThat(attachmentSlot.captured.uploaderId).isEqualTo(uploaderId)
         }
 
         @Test
         @DisplayName("objectKey는 tmp/{uuid}/{fileName} 형식으로 생성된다")
         fun issuePresignedUploadUrl_validRequest_generatesCorrectObjectKeyFormat() {
             // given & when
-            val response = attachmentService.issuePresignedUploadUrl(request)
+            val response = attachmentService.issuePresignedUploadUrl(uploaderId, request)
 
             // then
             val parts = response.objectKey.split("/")
@@ -124,7 +133,7 @@ class AttachmentServiceTest {
         @DisplayName("Presigned URL 생성 시 요청의 contentType, 파일 크기, 만료 시간을 전달한다")
         fun issuePresignedUploadUrl_validRequest_passesCorrectParamsToS3() {
             // given & when
-            attachmentService.issuePresignedUploadUrl(request)
+            attachmentService.issuePresignedUploadUrl(uploaderId, request)
 
             // then
             verify {
@@ -144,7 +153,7 @@ class AttachmentServiceTest {
             val pdfRequest = request.copy(fileName = "doc.pdf", contentType = "application/pdf")
 
             // when & then
-            val exception = assertThrows<ApiException> { attachmentService.issuePresignedUploadUrl(pdfRequest) }
+            val exception = assertThrows<ApiException> { attachmentService.issuePresignedUploadUrl(uploaderId, pdfRequest) }
 
             assertThat(exception.status).isEqualTo(DefaultStatus.BAD_REQUEST)
             verify(exactly = 0) { attachmentRepository.save(any()) }
@@ -157,7 +166,7 @@ class AttachmentServiceTest {
             val svgRequest = request.copy(fileName = "icon.svg", contentType = "image/svg+xml")
 
             // when & then
-            val exception = assertThrows<ApiException> { attachmentService.issuePresignedUploadUrl(svgRequest) }
+            val exception = assertThrows<ApiException> { attachmentService.issuePresignedUploadUrl(uploaderId, svgRequest) }
 
             assertThat(exception.status).isEqualTo(DefaultStatus.BAD_REQUEST)
         }
@@ -169,7 +178,7 @@ class AttachmentServiceTest {
             val videoRequest = request.copy(fileName = "clip.mp4", contentType = "video/mp4")
 
             // when & then
-            val exception = assertThrows<ApiException> { attachmentService.issuePresignedUploadUrl(videoRequest) }
+            val exception = assertThrows<ApiException> { attachmentService.issuePresignedUploadUrl(uploaderId, videoRequest) }
 
             assertThat(exception.status).isEqualTo(DefaultStatus.BAD_REQUEST)
         }
@@ -181,7 +190,7 @@ class AttachmentServiceTest {
             val upperCaseRequest = request.copy(fileName = "photo.png", contentType = "IMAGE/PNG")
 
             // when
-            attachmentService.issuePresignedUploadUrl(upperCaseRequest)
+            attachmentService.issuePresignedUploadUrl(uploaderId, upperCaseRequest)
 
             // then
             assertThat(attachmentSlot.captured.contentType).isEqualTo("image/png")
@@ -202,7 +211,7 @@ class AttachmentServiceTest {
             val paddedRequest = request.copy(fileName = "photo.png", contentType = " image/png\r\n")
 
             // when
-            attachmentService.issuePresignedUploadUrl(paddedRequest)
+            attachmentService.issuePresignedUploadUrl(uploaderId, paddedRequest)
 
             // then
             assertThat(attachmentSlot.captured.contentType).isEqualTo("image/png")
@@ -238,6 +247,7 @@ class AttachmentServiceTest {
         fun confirmAttachmentsByIds_emptyIds_skipsS3Calls() {
             // given & when
             attachmentService.confirmAttachmentsByIds(
+                requesterUserId = uploaderId,
                 referenceId = postId,
                 referenceType = AttachmentReferenceType.POST,
                 attachmentIds = emptyList(),
@@ -258,6 +268,7 @@ class AttachmentServiceTest {
             val exception =
                 assertThrows<ApiException> {
                     attachmentService.confirmAttachmentsByIds(
+                        requesterUserId = uploaderId,
                         referenceId = postId,
                         referenceType = AttachmentReferenceType.POST,
                         attachmentIds = listOf(missingAttachmentId),
@@ -279,6 +290,7 @@ class AttachmentServiceTest {
             val exception =
                 assertThrows<ApiException> {
                     attachmentService.confirmAttachmentsByIds(
+                        requesterUserId = uploaderId,
                         referenceId = postId,
                         referenceType = AttachmentReferenceType.POST,
                         attachmentIds = listOf(tmpAttachment.id!!, missingAttachmentId),
@@ -303,6 +315,7 @@ class AttachmentServiceTest {
             val exception =
                 assertThrows<ApiException> {
                     attachmentService.confirmAttachmentsByIds(
+                        requesterUserId = uploaderId,
                         referenceId = postId,
                         referenceType = AttachmentReferenceType.POST,
                         attachmentIds = listOf(foreignAttachment.id!!),
@@ -327,6 +340,7 @@ class AttachmentServiceTest {
             val exception =
                 assertThrows<ApiException> {
                     attachmentService.confirmAttachmentsByIds(
+                        requesterUserId = uploaderId,
                         referenceId = postId,
                         referenceType = AttachmentReferenceType.POST,
                         attachmentIds = listOf(claimedTmpAttachment.id!!),
@@ -352,6 +366,7 @@ class AttachmentServiceTest {
             val exception =
                 assertThrows<ApiException> {
                     attachmentService.confirmAttachmentsByIds(
+                        requesterUserId = uploaderId,
                         referenceId = postId,
                         referenceType = AttachmentReferenceType.POST,
                         attachmentIds = listOf(userTypeAttachment.id!!),
@@ -377,6 +392,7 @@ class AttachmentServiceTest {
             val exception =
                 assertThrows<ApiException> {
                     attachmentService.confirmAttachmentsByIds(
+                        requesterUserId = uploaderId,
                         referenceId = postId,
                         referenceType = AttachmentReferenceType.POST,
                         attachmentIds = listOf(tmpAttachment.id!!),
@@ -407,6 +423,7 @@ class AttachmentServiceTest {
             // when & then
             assertThrows<ApiException> {
                 attachmentService.confirmAttachmentsByIds(
+                    requesterUserId = uploaderId,
                     referenceId = postId,
                     referenceType = AttachmentReferenceType.POST,
                     attachmentIds = listOf(uploadedAttachment.id!!, tmpAttachment.id!!),
@@ -426,6 +443,7 @@ class AttachmentServiceTest {
 
             // when
             attachmentService.confirmAttachmentsByIds(
+                requesterUserId = uploaderId,
                 referenceId = postId,
                 referenceType = AttachmentReferenceType.POST,
                 attachmentIds = listOf(ownedAttachment.id!!),
@@ -444,6 +462,7 @@ class AttachmentServiceTest {
 
             // when
             attachmentService.confirmAttachmentsByIds(
+                requesterUserId = uploaderId,
                 referenceId = postId,
                 referenceType = AttachmentReferenceType.POST,
                 attachmentIds = listOf(tmpAttachment.id!!),
@@ -467,6 +486,7 @@ class AttachmentServiceTest {
 
             // when
             attachmentService.confirmAttachmentsByIds(
+                requesterUserId = uploaderId,
                 referenceId = postId,
                 referenceType = AttachmentReferenceType.POST,
                 attachmentIds = listOf(tmpAttachment.id!!),
@@ -486,6 +506,7 @@ class AttachmentServiceTest {
 
             // when
             attachmentService.confirmAttachmentsByIds(
+                requesterUserId = uploaderId,
                 referenceId = postId,
                 referenceType = AttachmentReferenceType.POST,
                 attachmentIds = listOf(tmpAttachment.id!!),
@@ -508,6 +529,7 @@ class AttachmentServiceTest {
             every { attachmentRepository.findAllById(listOf(userAttachment.id!!)) } returns listOf(userAttachment)
 
             attachmentService.confirmAttachmentsByIds(
+                requesterUserId = uploaderId,
                 referenceId = userId,
                 referenceType = AttachmentReferenceType.USER,
                 attachmentIds = listOf(userAttachment.id!!),
@@ -539,6 +561,7 @@ class AttachmentServiceTest {
 
             // when
             attachmentService.claimTmpAttachments(
+                requesterUserId = uploaderId,
                 referenceId = postId,
                 referenceType = AttachmentReferenceType.POST,
                 attachmentIds = listOf(tmpAttachment.id!!),
@@ -556,6 +579,7 @@ class AttachmentServiceTest {
         fun claimTmpAttachments_emptyIds_skipsLookup() {
             // when
             attachmentService.claimTmpAttachments(
+                requesterUserId = uploaderId,
                 referenceId = postId,
                 referenceType = AttachmentReferenceType.POST,
                 attachmentIds = emptyList(),
@@ -578,6 +602,7 @@ class AttachmentServiceTest {
             val exception =
                 assertThrows<ApiException> {
                     attachmentService.claimTmpAttachments(
+                        requesterUserId = uploaderId,
                         referenceId = postId,
                         referenceType = AttachmentReferenceType.POST,
                         attachmentIds = listOf(claimedAttachment.id!!),
@@ -599,6 +624,7 @@ class AttachmentServiceTest {
             val exception =
                 assertThrows<ApiException> {
                     attachmentService.claimTmpAttachments(
+                        requesterUserId = uploaderId,
                         referenceId = postId,
                         referenceType = AttachmentReferenceType.POST,
                         attachmentIds = listOf(unknownAttachmentId),
@@ -618,6 +644,7 @@ class AttachmentServiceTest {
 
             // when
             attachmentService.claimTmpAttachments(
+                requesterUserId = uploaderId,
                 referenceId = postId,
                 referenceType = AttachmentReferenceType.POST,
                 attachmentIds = listOf(confirmedAttachment.id!!),
@@ -708,12 +735,30 @@ class AttachmentServiceTest {
             } returns "https://preview-url"
 
             // when
-            val result = attachmentService.issueTmpPreviewUrl(tmpAttachment.id!!)
+            val result = attachmentService.issueTmpPreviewUrl(uploaderId, tmpAttachment.id!!)
 
             // then
             assertThat(result.attachmentId).isEqualTo(tmpAttachment.id)
             assertThat(result.objectKey).isEqualTo(tmpAttachment.objectKey)
             assertThat(result.presignedUrl).isEqualTo("https://preview-url")
+        }
+
+        @Test
+        @DisplayName("올린 사람이 아닌 사용자가 연결 전 이미지를 미리 보면 404를 반환한다")
+        fun issueTmpPreviewUrl_unlinkedImageOfAnotherUser_returnsNotFound() {
+            // Given
+            val image = makeAttachment("tmp/image.jpg", AttachmentStatus.TMP, referenceId = null)
+            every { attachmentRepository.findAllById(listOf(image.id!!)) } returns listOf(image)
+            every { s3StorageService.exists(image.objectKey) } returns true
+            every { s3StorageService.generatePresignedDownloadUrl(any(), any()) } returns "https://preview-url"
+
+            // When
+            val error = assertThrows<ApiException> { attachmentService.issueTmpPreviewUrl(UUID.randomUUID(), image.id!!) }
+
+            // Then
+            assertThat(error.status).isEqualTo(DefaultStatus.NOT_FOUND)
+            verify(exactly = 0) { s3StorageService.exists(any()) }
+            verify(exactly = 0) { s3StorageService.generatePresignedDownloadUrl(any(), any()) }
         }
 
         @Test
@@ -724,7 +769,7 @@ class AttachmentServiceTest {
             every { attachmentRepository.findAllById(listOf(confirmedAttachment.id!!)) } returns listOf(confirmedAttachment)
 
             // when & then
-            assertThatThrownBy { attachmentService.issueTmpPreviewUrl(confirmedAttachment.id!!) }
+            assertThatThrownBy { attachmentService.issueTmpPreviewUrl(uploaderId, confirmedAttachment.id!!) }
                 .isInstanceOf(ApiException::class.java)
                 .hasMessage("TMP 상태의 첨부파일만 미리보기 URL을 발급할 수 있습니다")
         }
@@ -754,6 +799,7 @@ class AttachmentServiceTest {
             // when
             val result =
                 attachmentService.issueTmpPreviewUrls(
+                    uploaderId,
                     AttachmentPreviewUrlsRequest(listOf(secondAttachment.id!!, firstAttachment.id!!)),
                 )
 

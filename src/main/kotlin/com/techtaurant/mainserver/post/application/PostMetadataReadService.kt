@@ -37,7 +37,7 @@ class PostMetadataReadService(
         return posts.map { post ->
             val postId = post.id!!
             val attachments = attachmentsByPostId[postId].orEmpty()
-            val thumbnailUrl = resolveThumbnailUrl(post, attachments, presignedUrlByAttachmentId)
+            val thumbnailUrl = findThumbnailUrl(post, attachments, presignedUrlByAttachmentId)
 
             PostMetadataResponse(
                 postId = postId,
@@ -45,7 +45,8 @@ class PostMetadataReadService(
                 likeCount = post.likeCount,
                 commentCount = post.commentCount,
                 status = post.status,
-                thumbnailUrl = thumbnailUrl,
+                thumbnailUrl = thumbnailUrl ?: "$baseUrl$defaultThumbnailUrl",
+                hasThumbnail = thumbnailUrl != null,
                 attachmentPresignedUrls = buildAttachmentPresignedUrls(attachments, presignedUrlByAttachmentId),
             )
         }
@@ -60,14 +61,14 @@ class PostMetadataReadService(
         return attachmentService.generatePresignedDownloadUrlMapByAttachments(attachments)
     }
 
-    private fun resolveThumbnailUrl(
+    private fun findThumbnailUrl(
         post: Post,
         attachments: List<Attachment>,
         presignedUrlByAttachmentId: Map<UUID, String>,
-    ): String {
+    ): String? {
         val thumbnailAttachment = postThumbnailResolver.resolve(post, attachments)
 
-        return thumbnailAttachment?.id?.let { presignedUrlByAttachmentId[it] } ?: "$baseUrl$defaultThumbnailUrl"
+        return thumbnailAttachment?.id?.let { presignedUrlByAttachmentId[it] }
     }
 
     private fun buildAttachmentPresignedUrls(

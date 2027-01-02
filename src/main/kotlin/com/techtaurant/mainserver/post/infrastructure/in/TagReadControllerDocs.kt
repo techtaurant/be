@@ -9,6 +9,8 @@ import com.techtaurant.mainserver.post.dto.TagResponse
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 import io.swagger.v3.oas.annotations.responses.ApiResponse as SwaggerApiResponse
 
 @Tag(name = "태그", description = "태그 API")
@@ -29,6 +31,6 @@ interface TagReadControllerDocs {
     fun getTags(
         @Parameter(description = "검색할 태그 이름 (부분 일치)") name: String?,
         @Parameter(description = "다음 페이지 커서 (첫 페이지는 null)") cursor: String?,
-        @Parameter(description = "페이지 크기 (기본값: 20)") size: Int,
+        @Parameter(description = "페이지 크기 (1-100, 기본값 20)") @Min(1) @Max(100) size: Int,
     ): ApiResponse<CursorPageResponse<TagResponse>>
 }

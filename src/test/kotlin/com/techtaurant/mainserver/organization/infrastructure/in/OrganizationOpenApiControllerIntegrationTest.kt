@@ -7,6 +7,11 @@ import com.techtaurant.mainserver.organization.enums.OrganizationRole
 import com.techtaurant.mainserver.organization.enums.OrganizationStatus
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationMemberRepository
 import com.techtaurant.mainserver.organization.infrastructure.out.OrganizationRepository
+import com.techtaurant.mainserver.organization.saveTestOrganizationCategory
+import com.techtaurant.mainserver.post.entity.Category
+import com.techtaurant.mainserver.post.entity.Post
+import com.techtaurant.mainserver.post.enums.PostStatusEnum
+import com.techtaurant.mainserver.post.infrastructure.out.PostRepository
 import com.techtaurant.mainserver.security.enums.OAuthProvider
 import com.techtaurant.mainserver.security.jwt.JwtConstants
 import com.techtaurant.mainserver.security.jwt.JwtTokenProvider
@@ -17,6 +22,7 @@ import io.restassured.RestAssured.given
 import io.restassured.response.ValidatableResponse
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.nullValue
+import org.jooq.DSLContext
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -38,6 +44,12 @@ class OrganizationOpenApiControllerIntegrationTest : IntegrationTest() {
 
     @Autowired
     private lateinit var jwtTokenProvider: JwtTokenProvider
+
+    @Autowired
+    private lateinit var postRepository: PostRepository
+
+    @Autowired
+    private lateinit var dsl: DSLContext
 
     @Test
     @DisplayName("비로그인 사용자는 조직 프로필과 멤버 수를 보고 viewerRole은 null이다")
@@ -107,6 +119,42 @@ class OrganizationOpenApiControllerIntegrationTest : IntegrationTest() {
         getOrganization(UUID.randomUUID(), viewer = null)
             .statusCode(HttpStatus.NOT_FOUND.value())
             .body("status", equalTo(OrganizationStatus.ORGANIZATION_NOT_FOUND.getCustomStatusCode()))
+    }
+
+    @Test
+    @DisplayName("글쓴이가 조직을 조회하면 카테고리가 없는 글과 본인의 비공개 글까지 센 postCount를 받는다")
+    fun getOrganization_author_countsVisiblePostsIncludingUncategorized() {
+        // Given
+        val author = saveUser()
+        val organizationId = requireNotNull(saveOrganization("테크식당").id)
+        val categoryId = dsl.saveTestOrganizationCategory(organizationId, "java")
+        val category =
+            Category(
+                user = null,
+                name = "java",
+                path = "java",
+                depth = 1,
+                organizationId = organizationId,
+            ).apply { id = categoryId }
+        savePost(author, organizationId, category)
+        savePost(author, organizationId, category, PostStatusEnum.PRIVATE)
+        savePost(author, organizationId, category = null)
+
+        // When & Then
+        getOrganization(organizationId, viewer = author)
+            .statusCode(HttpStatus.OK.value())
+            .body("data.postCount", equalTo(3))
+    }
+
+    private fun savePost(
+        author: User,
+        organizationId: UUID,
+        category: Category?,
+        status: PostStatusEnum = PostStatusEnum.PUBLISHED,
+    ) {
+        postRepository.save(
+            Post(title = "제목", content = "본문", author = author, category = category, status = status, organizationId = organizationId),
+        )
     }
 
     private fun getOrganization(

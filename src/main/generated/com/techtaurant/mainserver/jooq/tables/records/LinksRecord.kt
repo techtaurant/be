@@ -5,6 +5,7 @@ package com.techtaurant.mainserver.jooq.tables.records
 
 
 import com.techtaurant.mainserver.jooq.tables.Links
+import com.techtaurant.mainserver.link.enums.LinkPreviewStatus
 
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -68,6 +69,26 @@ open class LinksRecord() : UpdatableRecordImpl<LinksRecord>(Links.LINKS) {
         set(value): Unit = set(11, value)
         get(): OffsetDateTime? = get(11) as OffsetDateTime?
 
+    open var canonicalUrl: String?
+        set(value): Unit = set(12, value)
+        get(): String? = get(12) as String?
+
+    open var previewStatus: LinkPreviewStatus?
+        set(value): Unit = set(13, value)
+        get(): LinkPreviewStatus? = get(13) as LinkPreviewStatus?
+
+    open var registrantUserId: UUID?
+        set(value): Unit = set(14, value)
+        get(): UUID? = get(14) as UUID?
+
+    open var previewAttemptCount: Int?
+        set(value): Unit = set(15, value)
+        get(): Int? = get(15) as Int?
+
+    open var previewAttemptedAtUtc: OffsetDateTime?
+        set(value): Unit = set(16, value)
+        get(): OffsetDateTime? = get(16) as OffsetDateTime?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -77,7 +98,7 @@ open class LinksRecord() : UpdatableRecordImpl<LinksRecord>(Links.LINKS) {
     /**
      * Create a detached, initialised LinksRecord
      */
-    constructor(id: UUID? = null, title: String? = null, url: String? = null, summary: String? = null, publishedAt: LocalDateTime? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, viewCount: Long? = null, likeCount: Long? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, publishedAtUtc: OffsetDateTime? = null): this() {
+    constructor(id: UUID? = null, title: String? = null, url: String? = null, summary: String? = null, publishedAt: LocalDateTime? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, viewCount: Long? = null, likeCount: Long? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, publishedAtUtc: OffsetDateTime? = null, canonicalUrl: String? = null, previewStatus: LinkPreviewStatus? = null, registrantUserId: UUID? = null, previewAttemptCount: Int? = null, previewAttemptedAtUtc: OffsetDateTime? = null): this() {
         this.id = id
         this.title = title
         this.url = url
@@ -90,6 +111,11 @@ open class LinksRecord() : UpdatableRecordImpl<LinksRecord>(Links.LINKS) {
         this.createdAtUtc = createdAtUtc
         this.updatedAtUtc = updatedAtUtc
         this.publishedAtUtc = publishedAtUtc
+        this.canonicalUrl = canonicalUrl
+        this.previewStatus = previewStatus
+        this.registrantUserId = registrantUserId
+        this.previewAttemptCount = previewAttemptCount
+        this.previewAttemptedAtUtc = previewAttemptedAtUtc
         resetChangedOnNotNull()
     }
 }

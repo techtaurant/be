@@ -10,6 +10,7 @@ import com.techtaurant.mainserver.user.dto.CreateUserTokenRequest
 import com.techtaurant.mainserver.user.dto.UserTokenResponse
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
+import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -29,9 +30,10 @@ class AdminCompanyController(
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     override fun createCompany(
+        @AuthenticationPrincipal userId: UUID,
         @Valid @RequestBody request: CreateCompanyRequest,
     ): ApiResponse<CompanyResponse> {
-        return ApiResponse.created(companyAdminService.createCompany(request))
+        return ApiResponse.created(companyAdminService.createCompany(userId, request))
     }
 
     @ApiErrorResponses(includeAuthenticationErrors = true)

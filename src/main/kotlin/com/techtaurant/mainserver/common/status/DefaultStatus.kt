@@ -11,6 +11,8 @@ enum class DefaultStatus(
     CREATED(201, 201, "Created"),
     BAD_REQUEST(400, 400, "Wrong Request"),
     NOT_FOUND(404, 404, "Not Found"),
+    METHOD_NOT_ALLOWED(405, 405, "Method Not Allowed"),
+    UNSUPPORTED_MEDIA_TYPE(415, 415, "Unsupported Media Type"),
     SERVER_ERROR(500, 500, "Server Error"),
     UNKNOWN_EXCEPTION(500, 998, "Unknown exception occurred"),
 
