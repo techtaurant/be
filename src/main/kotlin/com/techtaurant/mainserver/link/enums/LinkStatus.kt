@@ -18,6 +18,7 @@ enum class LinkStatus(
     LINK_CRAWL_FAILED_JOB_NOT_FOUND(HttpStatus.NOT_FOUND.value(), 6009, "링크 수집 실패 잡을 찾을 수 없습니다"),
     LINK_CRAWL_FAILED_JOB_ALREADY_RESOLVED(HttpStatus.CONFLICT.value(), 6010, "이미 해소된 링크 수집 실패 잡입니다"),
     INVALID_LINK_URL(HttpStatus.BAD_REQUEST.value(), 6011, "등록할 수 없는 링크 주소입니다"),
+    LINK_REGISTRATION_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS.value(), 6012, "하루에 등록할 수 있는 링크 수를 넘었습니다"),
     ;
 
     override fun getHttpStatusCode(): Int {
