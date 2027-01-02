@@ -68,7 +68,7 @@ class UserWriteServiceTest {
         }
         every { userRepository.save(any()) } answers { firstArg() }
         every { userTokenRepository.deleteAllByUserId(any()) } returns 0
-        every { attachmentService.confirmAttachmentsByIds(any(), any(), any()) } just runs
+        every { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) } just runs
         every { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) } just runs
     }
 
@@ -117,7 +117,7 @@ class UserWriteServiceTest {
         assertThat(user.name).isEqualTo("새이름")
         assertThat(response.name).isEqualTo("새이름")
 
-        verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any()) }
+        verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) }
         verify(exactly = 0) { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) }
     }
 
@@ -134,6 +134,7 @@ class UserWriteServiceTest {
         assertThat(user.serviceProfileImageAttachmentId).isEqualTo(attachmentId)
         verify {
             attachmentService.confirmAttachmentsByIds(
+                requesterUserId = user.id!!,
                 referenceId = user.id!!,
                 referenceType = AttachmentReferenceType.USER,
                 attachmentIds = listOf(attachmentId),
@@ -164,7 +165,7 @@ class UserWriteServiceTest {
 
         // then
         assertThat(user.serviceProfileImageAttachmentId).isEqualTo(existingAttachmentId)
-        verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any()) }
+        verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) }
         verify(exactly = 0) { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) }
     }
 

@@ -318,7 +318,7 @@ class PostSeriesIntegrationTest : IntegrationTest() {
         val author = userRepository.saveTestUser()
         val postId = createPost(author, emptyMap())
         val currentImageId = saveCurrentThumbnail(postId)
-        val uploadedImageId = saveUploadedImage()
+        val uploadedImageId = saveUploadedImage(author)
         val othersSeriesId = savePersonalSeries(userRepository.saveTestUser())
 
         // When
@@ -339,7 +339,7 @@ class PostSeriesIntegrationTest : IntegrationTest() {
         val author = userRepository.saveTestUser()
         val postId = createPost(author, emptyMap())
         val currentImageId = saveCurrentThumbnail(postId)
-        val uploadedImageId = saveUploadedImage()
+        val uploadedImageId = saveUploadedImage(author)
 
         // When
         val response =
@@ -422,9 +422,9 @@ class PostSeriesIntegrationTest : IntegrationTest() {
         return currentImageId
     }
 
-    private fun saveUploadedImage(): UUID {
+    private fun saveUploadedImage(uploader: User): UUID {
         doReturn(true).`when`(s3StorageService).exists(anyString())
-        return attachmentRepository.saveTestAttachment(referenceType = AttachmentReferenceType.POST).id!!
+        return attachmentRepository.saveTestAttachment(referenceType = AttachmentReferenceType.POST, uploaderId = uploader.id).id!!
     }
 
     private fun assertImagesUntouched(

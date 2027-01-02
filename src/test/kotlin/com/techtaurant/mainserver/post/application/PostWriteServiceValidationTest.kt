@@ -91,8 +91,8 @@ class PostWriteServiceValidationTest {
         every { userRepository.findById(author.id!!) } returns Optional.of(author)
         every { userFollowRepository.findFollowerIdsByFollowingId(author.id!!) } returns emptyList()
         every { tagWriteService.resolveTags(any(), any()) } returns emptySet()
-        every { attachmentService.claimTmpAttachments(any(), any(), any()) } just runs
-        every { attachmentService.confirmAttachmentsByIds(any(), any(), any()) } just runs
+        every { attachmentService.claimTmpAttachments(any(), any(), any(), any()) } just runs
+        every { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) } just runs
         every { attachmentService.deleteOrphanedAttachmentsByIds(any(), any(), any()) } just runs
         every { postRepository.findPostByIdWithAuthorForNoKeyUpdate(any()) } answers {
             postRepository.findPostByIdWithAuthor(firstArg())
@@ -143,7 +143,7 @@ class PostWriteServiceValidationTest {
             // then
             assertThat(response.title).isEqualTo("새 게시물")
             assertThat(response.content).isEqualTo("Empty")
-            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any()) }
+            verify(exactly = 0) { attachmentService.confirmAttachmentsByIds(any(), any(), any(), any()) }
         }
 
         @Test

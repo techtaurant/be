@@ -1496,6 +1496,7 @@ class PostDraftIntegrationTest : IntegrationTest() {
                 originalFileName = "image.jpg",
                 contentType = "image/jpeg",
                 fileSize = 1024L,
+                uploaderId = author.id,
             ),
         ).id!!
 

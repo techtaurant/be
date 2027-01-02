@@ -12,6 +12,7 @@ fun AttachmentRepository.saveTestAttachment(
     referenceType: AttachmentReferenceType = AttachmentReferenceType.ORGANIZATION,
     objectKey: String = "tmp/${UUID.randomUUID()}/logo.png",
     status: AttachmentStatus = AttachmentStatus.TMP,
+    uploaderId: UUID? = null,
 ): Attachment =
     save(
         Attachment(
@@ -22,5 +23,6 @@ fun AttachmentRepository.saveTestAttachment(
             originalFileName = "logo.png",
             contentType = "image/png",
             fileSize = 1024L,
+            uploaderId = uploaderId,
         ),
     )
