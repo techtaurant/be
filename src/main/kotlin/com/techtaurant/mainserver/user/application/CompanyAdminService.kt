@@ -47,7 +47,10 @@ class CompanyAdminService(
     private val notificationWriteService: NotificationWriteService,
 ) {
     @Transactional
-    fun createCompany(request: CreateCompanyRequest): CompanyResponse {
+    fun createCompany(
+        userId: UUID,
+        request: CreateCompanyRequest,
+    ): CompanyResponse {
         val normalizedName = request.name.trim()
         val normalizedEmail = request.email.trim()
 
@@ -68,7 +71,6 @@ class CompanyAdminService(
                 identifier = "company:${UUID.randomUUID()}",
                 role = UserRole.COMPANY,
                 profileImageUrl = request.profileImageUrl?.trim().orEmpty(),
-                serviceProfileImageAttachmentId = attachmentId,
             )
 
         val savedCompany =
@@ -83,10 +85,13 @@ class CompanyAdminService(
 
         if (attachmentId != null) {
             attachmentService.confirmAttachmentsByIds(
+                requesterUserId = userId,
                 referenceId = savedCompany.id ?: throw ApiException(UserStatus.ID_NOT_FOUND),
                 referenceType = AttachmentReferenceType.USER,
                 attachmentIds = listOf(attachmentId),
             )
+            savedCompany.serviceProfileImageAttachmentId = attachmentId
+            userRepository.save(savedCompany)
         }
 
         return CompanyResponse.from(userResponseAssembler.assemble(savedCompany))

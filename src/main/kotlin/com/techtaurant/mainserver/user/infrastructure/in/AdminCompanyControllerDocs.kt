@@ -25,10 +25,11 @@ interface AdminCompanyControllerDocs {
         [
             ApiErrorCodeResponse(JwtStatus::class, ["AUTHENTICATION_REQUIRED", "ACCESS_DENIED"]),
             ApiErrorCodeResponse(UserStatus::class, ["USER_NAME_ALREADY_EXISTS"]),
-            ApiErrorCodeResponse(DefaultStatus::class, ["BAD_REQUEST", "UNKNOWN_EXCEPTION"]),
+            ApiErrorCodeResponse(DefaultStatus::class, ["BAD_REQUEST", "NOT_FOUND", "UNKNOWN_EXCEPTION"]),
         ],
     )
     fun createCompany(
+        @Parameter(hidden = true) userId: UUID,
         @Valid request: CreateCompanyRequest,
     ): ApiResponse<CompanyResponse>
 

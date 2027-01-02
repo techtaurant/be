@@ -31,6 +31,7 @@ class AttachmentJooqRepository(
             .set(ATTACHMENTS.ORIGINAL_FILE_NAME, attachment.originalFileName)
             .set(ATTACHMENTS.CONTENT_TYPE, attachment.contentType)
             .set(ATTACHMENTS.FILE_SIZE, attachment.fileSize)
+            .set(ATTACHMENTS.UPLOADER_ID, attachment.uploaderId)
             .set(ATTACHMENTS.CREATED_AT_UTC, attachment.createdAt.atOffset(ZoneOffset.UTC))
             .set(ATTACHMENTS.UPDATED_AT_UTC, now)
             .onConflict(ATTACHMENTS.ID)
@@ -175,6 +176,7 @@ class AttachmentJooqRepository(
             originalFileName = requireNotNull(originalFileName),
             contentType = requireNotNull(contentType),
             fileSize = requireNotNull(fileSize),
+            uploaderId = uploaderId,
         ).apply {
             id = requireNotNull(this@toAttachment.id)
             createdAt = requireNotNull(createdAtUtc).toInstant()

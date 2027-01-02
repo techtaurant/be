@@ -44,7 +44,7 @@ class PostDraftWriteService(
                 author = author,
                 status = PostStatusEnum.DRAFT,
             )
-        return saveDraft(draft, request)
+        return saveDraft(userId, draft, request)
     }
 
     @Transactional
@@ -65,7 +65,7 @@ class PostDraftWriteService(
         draft.subtitle = normalizeSubtitle(request.subtitle)
         draft.content = request.content
         clearPublishLinks(draft)
-        return saveDraft(draft, request)
+        return saveDraft(userId, draft, request)
     }
 
     // 조직과 공동 저자를 비운 글은 조직이나 공동 저자의 시리즈에 담길 수 없으므로, 작성자가 다룰 수 없는 시리즈에서도 뺀다.
@@ -80,6 +80,7 @@ class PostDraftWriteService(
     private fun normalizeSubtitle(rawSubtitle: String): String? = rawSubtitle.trim().ifEmpty { null }
 
     private fun saveDraft(
+        userId: UUID,
         draft: Post,
         request: SavePostDraftRequest,
     ): SavedPostDraftResponse {
@@ -88,6 +89,7 @@ class PostDraftWriteService(
 
         val contentAttachmentIds = request.attachmentIds.intersect(draft.referencedAttachmentIds().toSet())
         attachmentService.claimTmpAttachments(
+            requesterUserId = userId,
             referenceId = postId,
             referenceType = AttachmentReferenceType.POST,
             attachmentIds = (contentAttachmentIds + listOfNotNull(request.thumbnailAttachmentId)).toList(),

@@ -140,6 +140,12 @@ open class Attachments(
      */
     val UPDATED_AT_UTC: TableField<AttachmentsRecord, OffsetDateTime?> = createField(DSL.name("updated_at_utc"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "")
 
+    /**
+     * The column <code>public.attachments.uploader_id</code>. 업로드 URL을 발급받아 파일을
+     * 올린 사용자 ID(기록이 없는 첨부는 NULL)
+     */
+    val UPLOADER_ID: TableField<AttachmentsRecord, UUID?> = createField(DSL.name("uploader_id"), SQLDataType.UUID, this, "업로드 URL을 발급받아 파일을 올린 사용자 ID(기록이 없는 첨부는 NULL)")
+
     private constructor(alias: Name, aliased: Table<AttachmentsRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<AttachmentsRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<AttachmentsRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)

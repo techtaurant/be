@@ -276,12 +276,16 @@ class ExpiredDraftCleanupIntegrationTest : IntegrationTest() {
      * 첨부를 보관 기간 안쪽으로 만들어, 삭제 근거가 첨부의 만료가 아니라 임시저장의 만료임을 드러냅니다.
      */
     private fun claimTmpAttachment(draftId: UUID): UUID {
-        val attachmentId = saveTmpAttachment(createdAt = daysAgo(1))
-        attachmentService.claimTmpAttachments(draftId, AttachmentReferenceType.POST, listOf(attachmentId))
+        val uploaderId = UUID.randomUUID()
+        val attachmentId = saveTmpAttachment(createdAt = daysAgo(1), uploaderId = uploaderId)
+        attachmentService.claimTmpAttachments(uploaderId, draftId, AttachmentReferenceType.POST, listOf(attachmentId))
         return attachmentId
     }
 
-    private fun saveTmpAttachment(createdAt: Instant): UUID =
+    private fun saveTmpAttachment(
+        createdAt: Instant,
+        uploaderId: UUID? = null,
+    ): UUID =
         attachmentRepository.save(
             Attachment(
                 referenceId = null,
@@ -291,6 +295,7 @@ class ExpiredDraftCleanupIntegrationTest : IntegrationTest() {
                 originalFileName = "image.jpg",
                 contentType = "image/jpeg",
                 fileSize = 1024L,
+                uploaderId = uploaderId,
             ).apply { this.createdAt = createdAt },
         ).id!!
 

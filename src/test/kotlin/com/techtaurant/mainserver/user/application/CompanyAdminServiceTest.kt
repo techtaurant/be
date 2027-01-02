@@ -89,7 +89,7 @@ class CompanyAdminServiceTest {
         val request = CreateCompanyRequest(name = "회사", email = "company@example.com")
 
         // When
-        val error = assertThrows<DataIntegrityViolationException> { companyAdminService.createCompany(request) }
+        val error = assertThrows<DataIntegrityViolationException> { companyAdminService.createCompany(UUID.randomUUID(), request) }
 
         // Then
         assertThat(error).isSameAs(failure)

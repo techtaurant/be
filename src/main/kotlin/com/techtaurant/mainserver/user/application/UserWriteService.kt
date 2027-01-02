@@ -46,6 +46,7 @@ class UserWriteService(
 
             if (attachmentId != null) {
                 attachmentService.confirmAttachmentsByIds(
+                    requesterUserId = userId,
                     referenceId = userId,
                     referenceType = AttachmentReferenceType.USER,
                     attachmentIds = listOf(attachmentId),

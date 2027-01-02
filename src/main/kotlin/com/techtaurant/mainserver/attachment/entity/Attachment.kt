@@ -19,6 +19,7 @@ import java.util.UUID
  * @property originalFileName 원본 파일명
  * @property contentType MIME 타입 (예: image/jpeg)
  * @property fileSize 파일 크기 (bytes)
+ * @property uploaderId 업로드 URL을 발급받은 사용자 ID (기록이 없으면 null)
  */
 class Attachment(
     var referenceId: UUID? = null,
@@ -28,4 +29,5 @@ class Attachment(
     var originalFileName: String,
     var contentType: String,
     var fileSize: Long,
+    val uploaderId: UUID? = null,
 ) : EntityBase()
