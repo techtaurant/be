@@ -41,6 +41,8 @@ import com.techtaurant.mainserver.jooq.tables.PostReadLog
 import com.techtaurant.mainserver.jooq.tables.PostTags
 import com.techtaurant.mainserver.jooq.tables.PostViewLog
 import com.techtaurant.mainserver.jooq.tables.Posts
+import com.techtaurant.mainserver.jooq.tables.ReviewDraftTags
+import com.techtaurant.mainserver.jooq.tables.ReviewDrafts
 import com.techtaurant.mainserver.jooq.tables.RoomMembers
 import com.techtaurant.mainserver.jooq.tables.RoomReplyNotices
 import com.techtaurant.mainserver.jooq.tables.Series
@@ -259,6 +261,16 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
     val POSTS: Posts get() = Posts.POSTS
 
     /**
+     * The table <code>public.review_draft_tags</code>.
+     */
+    val REVIEW_DRAFT_TAGS: ReviewDraftTags get() = ReviewDraftTags.REVIEW_DRAFT_TAGS
+
+    /**
+     * 에이전트가 올려 사람의 검토를 기다리거나 처리된 글 초안
+     */
+    val REVIEW_DRAFTS: ReviewDrafts get() = ReviewDrafts.REVIEW_DRAFTS
+
+    /**
      * 방 참여와 알림 끔, 읽은 위치
      */
     val ROOM_MEMBERS: RoomMembers get() = RoomMembers.ROOM_MEMBERS
@@ -353,6 +365,8 @@ open class Public : SchemaImpl("public", DefaultCatalog.DEFAULT_CATALOG) {
         PostTags.POST_TAGS,
         PostViewLog.POST_VIEW_LOG,
         Posts.POSTS,
+        ReviewDraftTags.REVIEW_DRAFT_TAGS,
+        ReviewDrafts.REVIEW_DRAFTS,
         RoomMembers.ROOM_MEMBERS,
         RoomReplyNotices.ROOM_REPLY_NOTICES,
         Series.SERIES,
