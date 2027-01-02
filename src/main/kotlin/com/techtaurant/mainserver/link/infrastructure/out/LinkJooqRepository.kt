@@ -78,14 +78,24 @@ class LinkJooqRepository(
         insertLinkTags(linkId, addedTagIds)
     }
 
-    private fun insertLinkTags(
+    override fun insertLinkTags(
         linkId: UUID,
         tagIds: Collection<UUID>,
     ) {
-        tagIds.forEach { tagId ->
-            dsl.insertInto(LINK_TAGS).set(LINK_TAGS.LINK_ID, linkId).set(LINK_TAGS.TAG_ID, tagId).execute()
-        }
+        if (tagIds.isEmpty()) return
+        dsl.insertInto(LINK_TAGS, LINK_TAGS.LINK_ID, LINK_TAGS.TAG_ID)
+            .valuesOfRows(tagIds.map { DSL.row(linkId, it) })
+            .execute()
     }
+
+    override fun countRegistrationsSince(
+        registrantUserId: UUID,
+        since: Instant,
+    ): Int =
+        dsl.fetchCount(
+            LINKS,
+            LINKS.REGISTRANT_USER_ID.eq(registrantUserId).and(LINKS.CREATED_AT_UTC.ge(since.atOffset(ZoneOffset.UTC))),
+        )
 
     override fun saveAndFlush(link: Link): Link = save(link)
 

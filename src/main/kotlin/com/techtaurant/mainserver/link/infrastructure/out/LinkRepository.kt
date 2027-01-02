@@ -4,6 +4,7 @@ import com.techtaurant.mainserver.link.dto.LinkCursor
 import com.techtaurant.mainserver.link.entity.Link
 import com.techtaurant.mainserver.link.enums.LinkPeriod
 import com.techtaurant.mainserver.link.enums.LinkSortType
+import java.time.Instant
 import java.util.Optional
 import java.util.UUID
 
@@ -13,6 +14,16 @@ interface LinkRepository {
     fun saveAndFlush(link: Link): Link
 
     fun insertIfAbsent(link: Link): Boolean
+
+    fun insertLinkTags(
+        linkId: UUID,
+        tagIds: Collection<UUID>,
+    )
+
+    fun countRegistrationsSince(
+        registrantUserId: UUID,
+        since: Instant,
+    ): Int
 
     fun fillCanonicalUrlIfAbsent(
         linkId: UUID,
