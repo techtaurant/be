@@ -27,17 +27,17 @@ class AttachmentController(
     override fun issueTmpPreviewUrls(
         @AuthenticationPrincipal userId: UUID,
         @Valid @RequestBody request: AttachmentPreviewUrlsRequest,
-    ): ApiResponse<List<AttachmentPreviewUrlResponse>> = ApiResponse.ok(attachmentService.issueTmpPreviewUrls(request))
+    ): ApiResponse<List<AttachmentPreviewUrlResponse>> = ApiResponse.ok(attachmentService.issueTmpPreviewUrls(userId, request))
 
     @GetMapping("/{attachmentId}/preview-url")
     override fun issueTmpPreviewUrl(
         @AuthenticationPrincipal userId: UUID,
         @PathVariable attachmentId: UUID,
-    ): ApiResponse<AttachmentPreviewUrlResponse> = ApiResponse.ok(attachmentService.issueTmpPreviewUrl(attachmentId))
+    ): ApiResponse<AttachmentPreviewUrlResponse> = ApiResponse.ok(attachmentService.issueTmpPreviewUrl(userId, attachmentId))
 
     @PostMapping("/presigned-url")
     override fun issuePresignedUploadUrl(
         @AuthenticationPrincipal userId: UUID,
         @Valid @RequestBody request: PresignedUrlRequest,
-    ): ApiResponse<PresignedUrlResponse> = ApiResponse.ok(attachmentService.issuePresignedUploadUrl(request))
+    ): ApiResponse<PresignedUrlResponse> = ApiResponse.ok(attachmentService.issuePresignedUploadUrl(userId, request))
 }

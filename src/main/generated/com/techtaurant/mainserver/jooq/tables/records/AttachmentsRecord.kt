@@ -70,6 +70,10 @@ open class AttachmentsRecord() : UpdatableRecordImpl<AttachmentsRecord>(Attachme
         set(value): Unit = set(11, value)
         get(): OffsetDateTime? = get(11) as OffsetDateTime?
 
+    open var uploaderId: UUID?
+        set(value): Unit = set(12, value)
+        get(): UUID? = get(12) as UUID?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -79,7 +83,7 @@ open class AttachmentsRecord() : UpdatableRecordImpl<AttachmentsRecord>(Attachme
     /**
      * Create a detached, initialised AttachmentsRecord
      */
-    constructor(id: UUID? = null, referenceId: UUID? = null, referenceType: AttachmentReferenceType? = null, objectKey: String? = null, status: AttachmentStatus? = null, originalFileName: String? = null, contentType: String? = null, fileSize: Long? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null): this() {
+    constructor(id: UUID? = null, referenceId: UUID? = null, referenceType: AttachmentReferenceType? = null, objectKey: String? = null, status: AttachmentStatus? = null, originalFileName: String? = null, contentType: String? = null, fileSize: Long? = null, createdAt: LocalDateTime? = null, updatedAt: LocalDateTime? = null, createdAtUtc: OffsetDateTime? = null, updatedAtUtc: OffsetDateTime? = null, uploaderId: UUID? = null): this() {
         this.id = id
         this.referenceId = referenceId
         this.referenceType = referenceType
@@ -92,6 +96,7 @@ open class AttachmentsRecord() : UpdatableRecordImpl<AttachmentsRecord>(Attachme
         this.updatedAt = updatedAt
         this.createdAtUtc = createdAtUtc
         this.updatedAtUtc = updatedAtUtc
+        this.uploaderId = uploaderId
         resetChangedOnNotNull()
     }
 }

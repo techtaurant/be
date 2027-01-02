@@ -124,12 +124,14 @@ class PostWriteService(
             // DRAFT는 확정하지 않고 소유만 기록해 첨부를 tmp 경로에 남긴다.
             // 확정하면 objectKey가 tmp/에서 벗어나 재진입 시 TMP 미리보기 URL 발급이 거절된다.
             attachmentService.claimTmpAttachments(
+                requesterUserId = userId,
                 referenceId = savedPost.id!!,
                 referenceType = AttachmentReferenceType.POST,
                 attachmentIds = attachmentIds,
             )
         } else {
             attachmentService.confirmAttachmentsByIds(
+                requesterUserId = userId,
                 referenceId = savedPost.id!!,
                 referenceType = AttachmentReferenceType.POST,
                 attachmentIds = attachmentIds,
@@ -236,6 +238,7 @@ class PostWriteService(
                 // 그때 롤백된 DB와 이미 변경된 S3가 어긋난다.
                 if (attachmentIds != null || thumbnailAttachmentId != null) {
                     attachmentService.confirmAttachmentsByIds(
+                        requesterUserId = userId,
                         referenceId = postId,
                         referenceType = AttachmentReferenceType.POST,
                         attachmentIds =
@@ -263,6 +266,7 @@ class PostWriteService(
             // 본문에서 참조가 끊긴 첨부는 여기서 지우지 않는다. 편집 중 되돌리기를 막게 되고,
             // 발행 시 orphan 정리와 보관 기간 배치가 그 역할을 이미 맡고 있다.
             attachmentService.claimTmpAttachments(
+                requesterUserId = userId,
                 referenceId = postId,
                 referenceType = AttachmentReferenceType.POST,
                 attachmentIds =
