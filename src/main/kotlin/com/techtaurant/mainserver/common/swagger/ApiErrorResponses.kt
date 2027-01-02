@@ -2,6 +2,7 @@ package com.techtaurant.mainserver.common.swagger
 
 import com.techtaurant.mainserver.agent.enums.AgentStatus
 import com.techtaurant.mainserver.comment.enums.CommentStatus
+import com.techtaurant.mainserver.common.lock.LockStatus
 import com.techtaurant.mainserver.common.status.DefaultStatus
 import com.techtaurant.mainserver.link.enums.LinkStatus
 import com.techtaurant.mainserver.message.enums.MessageStatus
@@ -23,6 +24,7 @@ annotation class ApiErrorResponses(
     val defaults: Array<DefaultStatus> = [],
     val jwts: Array<JwtStatus> = [],
     val links: Array<LinkStatus> = [],
+    val locks: Array<LockStatus> = [],
     val messages: Array<MessageStatus> = [],
     val oauths: Array<OAuthStatus> = [],
     val organizations: Array<OrganizationStatus> = [],
